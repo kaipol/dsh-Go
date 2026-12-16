@@ -24,6 +24,9 @@ DSH Go 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 | 想做的事 | 入口和操作 |
 | --- | --- |
 | 使用电脑或服务器上的 DSH | 在[远程主机](docs/guide/zh/03-engine-hosts.md)里添加 SSH 主机，或用 [DSHarness Remote](https://github.com/liguobao/ds-harness-remote) 登录或扫码配对。从对话列表底部切换主机。 |
+| 在手机上打开 ZCode 桌面工作区 | 进入「全部功能 › 工具 › ZCode」，扫描桌面二维码或粘贴工作区链接，核对后点**确认并连接**。 |
+
+[ZCode 远程](docs/guide/zh/14-all-features.md#zcode-远程)支持手动双向传递文字。先点选 ZCode 消息输入框，再点**带到 ZCode**，核对最近一轮 DSH 请求和回复后填入。反向操作时，选中网页文字并点**带回 DSH**，确认后放入当前对话或新对话的草稿。两边都由你手动发送。对话不会自动同步，双方不共用会话 ID，也不传递附件、工具状态或审批。
 
 ### 手机操控与 Root Shell
 

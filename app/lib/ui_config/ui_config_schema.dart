@@ -150,6 +150,7 @@ abstract final class UiSchema {
     'search',
     'notifications',
     'workspaces',
+    'zcode-remote',
     'general',
     'account',
     'remote',

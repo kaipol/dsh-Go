@@ -16,7 +16,7 @@ A `SECURITY.md` file does not enable GitHub’s private vulnerability reporting 
 ## What to include
 
 - App version, build number and relevant engine or plugin versions. Include the commit for source-level reports.
-- Android version, device ABI and the connection in use, such as the local engine, SSH or DSH Remote.
+- Android version, device ABI and the connection in use, such as the local engine, SSH, DSH Remote or a ZCode Remote workspace.
 - Impact, preconditions and minimal steps to reproduce the issue.
 - A reproduction using fictional content, test accounts or synthetic fixtures, plus only the necessary redacted logs.
 - What you have and have not verified, including results from other versions if available.
@@ -31,6 +31,7 @@ Only reproduce issues using your own devices, accounts and data or in environmen
 
 - The local engine can run tools and load plugins. Model requests and screen content needed for phone control may reach the configured provider. See [What the app sends](docs/guide/en/11-faq.md#what-the-app-sends).
 - [Root Shell](docs/guide/en/04-phone-control.md#root-shell) is off by default. Each command requires a separate prompt on the phone, including in FULL mode. Root commands can change system state. Stopping a command cannot reverse changes already made.
+- [ZCode Remote](docs/guide/en/14-all-features.md#zcode-remote) transfers text only when the user confirms. Reviewed DSH text goes to the focused ZCode editor, and selected workspace text returns as an unsent DSH draft. The apps do not automatically sync conversations or share session IDs. Treat connection links and QR codes as credentials.
 
 ## Handling and disclosure
 

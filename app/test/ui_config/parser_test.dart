@@ -138,6 +138,21 @@ void main() {
       expect(c.accent, const UiAccent.preset('mist'));
     });
 
+    test('open only carries the catalog page, even with extra connection parameters', () {
+      final load = parseUiConfig('''
+        {"version":1,"composer":{"quickActions":[
+          {"label":"ZCode","action":{"type":"open","page":"zcode-remote","connect":true}},
+          {"label":"Bot","action":{"type":"open","page":"ds-bot"}}
+        ]}}
+      ''');
+      expect(load.config.quickActions!.map((item) => item.action), [
+        const UiOpenAction('zcode-remote'),
+        const UiOpenAction('ds-bot'),
+      ]);
+      expect(load.issues.single.pointer, '/composer/quickActions/0/action/connect');
+      expect(load.issues.single.kind, UiIssueKind.ignored);
+    });
+
     test('shortcuts are canonical: modifiers in order, lower case', () {
       final c = parseUiConfig(fixture('shortcuts.json')).config;
       expect(c.shortcuts!.map((s) => s.keys), ['ctrl+k', 'ctrl+shift+n', 'f5', 'alt+/']);

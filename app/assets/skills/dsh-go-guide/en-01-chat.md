@@ -99,7 +99,7 @@ Hold your sent message text and tap **Edit and resend** in the toolbar, or **Mor
 
 ## All features
 
-Tap the round button at the bottom of the chat list to open [All features](14-all-features.md).
+Tap the round button at the bottom of the chat list to open [All features](14-all-features.md). To take text from this chat into a desktop workspace or bring selected text back as a draft, see [ZCode Remote](14-all-features.md#zcode-remote).
 
 ## Organize the chat list
 

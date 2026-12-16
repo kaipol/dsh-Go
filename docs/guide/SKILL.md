@@ -1,7 +1,7 @@
 ---
 # dsh-go:managed — the dsh-go app keeps this skill up to date; delete this line to keep your own edits.
 name: dsh-go-guide
-description: 用户问 dsh-Go 安卓 App 怎么用时先读这份中英双语指南。涵盖对话与朗读、模型、本机引擎、远程主机与备份、手机操控、Root Shell 逐条确认、网页版、插件、主题、DS Bot、子代理、终端、工作区、自动化任务及设置。Use this Android guide for questions about using dsh-Go, finding settings, approving Root Shell commands, or understanding what a reset or deletion affects.
+description: 用户问 dsh-Go 安卓 App 怎么用时先读这份中英双语指南。涵盖对话与朗读、模型、本机引擎、远程主机与备份、手机操控、Root Shell 逐条确认、ZCode 远程工作区与手动传递文字、网页版、插件、主题、DS Bot、子代理、终端、工作区、自动化任务及设置。Use this Android guide for questions about using dsh-Go, finding settings, connecting to ZCode Remote, moving text between editors, approving Root Shell commands, or understanding what a reset or deletion affects.
 whenToUse: The user asks how to use the dsh-go app (手机 App) itself. Not for changing the app's layout (dsh-go-ui) or writing a plugin (dsh-go-plugin).
 ---
 
@@ -16,4 +16,4 @@ whenToUse: The user asks how to use the dsh-go app (手机 App) itself. Not for 
 5. 涉及删除、重置、卸载、授予权限、放宽确认的，先讲清后果：删什么、留什么、能否撤销。
 6. 只读不改：不替用户改设置、不执行命令、不操作手机、不安装或卸载任何东西。用户让你直接改，告诉他在哪里改。
 7. 用户的 App 版本（设置里的「版本」）和 README 的适用版本不同，或描述和界面对不上时，说明界面可能已经更新，以 App 为准。
-8. 手机操控、后台运行、本机引擎与更新按 Android 使用说明回答。解释 Root Shell 时提醒用户默认关闭、每条命令都要单独确认。
+8. 手机操控、后台运行、本机引擎与更新按 Android 使用说明回答。解释 Root Shell 时提醒用户默认关闭、每条命令都要单独确认。解释 ZCode 远程时说明文字由用户主动交接，草稿仍需手动发送，对话不会自动同步。

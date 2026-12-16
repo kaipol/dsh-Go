@@ -144,7 +144,7 @@
         "session-detail", "artifacts", "files", "terminal", "export", "jobs", "plan-goal", "skills",
         "subagents", "reference", "schedules", "permission", "agent-presets", "models", "subagent-settings",
         "agent-loop", "shell-settings", "web-search", "plugins", "plugin-inventory", "cordis", "agent-team",
-        "cot-translation", "ds-bot", "search", "notifications", "workspaces",
+        "cot-translation", "ds-bot", "search", "notifications", "workspaces", "zcode-remote",
         "general", "account", "remote", "phone", "engine", "diagnostics", "web",
         "new-chat", "settings"
       ]

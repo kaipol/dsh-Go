@@ -17693,6 +17693,174 @@ class L10nEn extends L10n {
       'Paired, but couldn’t save the computer’s fingerprint. Generate a new QR code and scan again.';
 
   @override
+  String get catalogZCode => 'ZCode';
+
+  @override
+  String get catalogZCodeSummary => 'Connect to a ZCode desktop remote workspace.';
+
+  @override
+  String get zcodeRemoteTitle => 'ZCode Remote';
+
+  @override
+  String get zcodeRemoteAndroidOnly => 'Available on Android only.';
+
+  @override
+  String get zcodeRemoteSubtitle => 'Connect to an existing desktop remote workspace.';
+
+  @override
+  String get zcodeRemoteConnectDesktop => 'Connect to desktop';
+
+  @override
+  String get zcodeRemoteScanDesktop => 'Scan desktop QR code';
+
+  @override
+  String get zcodeRemotePasteLink => 'Paste desktop remote link';
+
+  @override
+  String get zcodeRemoteRecognizeLink => 'Recognize link';
+
+  @override
+  String get zcodeRemoteRememberLink => 'Remember link securely';
+
+  @override
+  String get zcodeRemoteRememberHint => 'Reconnect on a later launch. The URL can contain a session key.';
+
+  @override
+  String get zcodeRemoteRecognizedSession => 'Recognized session';
+
+  @override
+  String zcodeRemoteWorkspace(String host) {
+    return '$host · ZCode Remote workspace';
+  }
+
+  @override
+  String get zcodeRemoteConfirmConnect => 'Confirm and connect';
+
+  @override
+  String get zcodeRemoteScanTitle => 'Scan ZCode QR code';
+
+  @override
+  String get zcodeRemoteScannerUnavailable => 'QR scanner is unavailable.';
+
+  @override
+  String get zcodeRemoteCameraPermission => 'Camera permission is needed to scan a desktop QR code.';
+
+  @override
+  String get zcodeRemoteReturnTitle => 'Return to connection page?';
+
+  @override
+  String get zcodeRemoteReturnBody => 'Save any work you need before closing this page.';
+
+  @override
+  String get zcodeRemoteStay => 'Stay here';
+
+  @override
+  String get zcodeRemoteReturn => 'Return';
+
+  @override
+  String get zcodeRemoteRetry => 'Retry';
+
+  @override
+  String get zcodeRemoteNativeDownloadsUnavailable => 'Native downloads are unavailable on this device.';
+
+  @override
+  String get zcodeRemoteSecureStorageReadFailed => 'Could not read the saved link from secure storage.';
+
+  @override
+  String get zcodeRemoteSecureStorageClearFailed => 'Could not clear the saved link.';
+
+  @override
+  String get zcodeRemoteSecureStorageWriteFailed =>
+      'The link could not be saved securely; connecting without remembering it.';
+
+  @override
+  String get zcodeRemotePasteFirst => 'Paste or scan a ZCode remote link first.';
+
+  @override
+  String get zcodeRemoteHttpsOnly => 'Only HTTPS links are supported.';
+
+  @override
+  String get zcodeRemoteUserInfoUnsupported => 'Links containing user information are not supported.';
+
+  @override
+  String get zcodeRemoteOfficialHostOnly => 'This is not an official ZCode remote host.';
+
+  @override
+  String get zcodeRemoteDefaultPortOnly => 'Only the default HTTPS port is supported.';
+
+  @override
+  String get zcodeRemoteWorkspaceLinkOnly => 'This is not a ZCode remote workspace link.';
+
+  @override
+  String get zcodeRemoteLinkInvalid => 'The link is not valid.';
+
+  @override
+  String get zcodeRemoteBlockedPage => 'Blocked a page outside the official ZCode workspace.';
+
+  @override
+  String get zcodeRemoteLoadFailed => 'The ZCode workspace could not be loaded.';
+
+  @override
+  String get zcodeRemoteTlsFailed => 'TLS validation failed. The connection was blocked.';
+
+  @override
+  String get zcodeRemoteHttpAuthUnsupported => 'The ZCode workspace requested an unsupported HTTP login.';
+
+  @override
+  String get zcodeRemoteOpenFailed => 'The ZCode workspace could not be opened.';
+
+  @override
+  String get zcodeRemoteRendererStopped => 'The WebView renderer stopped. Return and reconnect to reopen it.';
+
+  @override
+  String get zcodeHandoffToDesktop => 'Continue in ZCode';
+
+  @override
+  String get zcodeHandoffToPhone => 'Continue in DSH';
+
+  @override
+  String get zcodeHandoffUser => 'My request';
+
+  @override
+  String get zcodeHandoffReply => 'DSH reply';
+
+  @override
+  String get zcodeHandoffDesktopHelp =>
+      'Review the latest turn. Select the ZCode message editor before inserting, or copy the text and paste it yourself.';
+
+  @override
+  String get zcodeHandoffPhoneHelp =>
+      'Select text on the page first or paste it below. Confirm to return to a DSH draft.';
+
+  @override
+  String get zcodeHandoffHint => 'Paste or type the context to continue with';
+
+  @override
+  String get zcodeHandoffReview =>
+      'Check for private details. Only text is transferred. You can edit it before sending.';
+
+  @override
+  String get zcodeHandoffFiltered => 'Recognized sensitive text was removed. Review and confirm again.';
+
+  @override
+  String get zcodeHandoffInsert => 'Insert in ZCode';
+
+  @override
+  String get zcodeHandoffInserted => 'Text inserted. Review and send it in ZCode.';
+
+  @override
+  String get zcodeHandoffFocus => 'Select the ZCode editor first, or use copy and paste.';
+
+  @override
+  String get zcodeHandoffCopied => 'Copied. Paste the text in ZCode.';
+
+  @override
+  String get zcodeHandoffChanged => 'The page, host or chat changed. Select the text again.';
+
+  @override
+  String get zcodeHandoffSource => 'Context from ZCode:';
+
+  @override
   String get stateWorkspaceFilesHint => 'Files uploaded to the current workspace:';
 
   @override

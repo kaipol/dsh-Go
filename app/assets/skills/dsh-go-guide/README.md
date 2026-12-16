@@ -15,6 +15,7 @@
 - [常见问题](zh/11-faq.md) — 连接、后台运行、引擎启动、手机操控、插件、诊断与数据处理
 - [DS Bot](zh/12-bots.md) — 手机端支持、引用片段、工作目录与复制 Bot
 - [全部功能](zh/14-all-features.md) — 对话工具、自动化、插件面板与常用设置
+- [ZCode 远程](zh/14-all-features.md#zcode-远程) — 连接桌面工作区，手动把文字填入 ZCode 输入框或带回 DSH 草稿
 - [子代理与智能体团队](zh/15-agents.md) — 子代理谱系、团队分工、按对话开关团队与子代理设置
 - [终端](zh/16-terminal.md) — 对话的终端、页签、按键与命令执行位置
 - [工作区](zh/17-workspaces.md) — 添加与切换目录、从 DeepSeek 导入对话、预览文件、重命名、置顶、分组与移除
@@ -33,6 +34,7 @@
 - [Troubleshooting](en/11-faq.md) — connection, background operation, engine startup, phone control, plugins, diagnostics and data use
 - [DS Bot](en/12-bots.md) — mobile support, quoting passages, working directories and duplicating a Bot
 - [All features](en/14-all-features.md) — chat tools, automation, plugin panels and settings shortcuts
+- [ZCode Remote](en/14-all-features.md#zcode-remote) — connect to a desktop workspace and manually transfer text into the ZCode editor or back to a DSH draft
 - [Subagents and agent teams](en/15-agents.md) — subagent lineage, roles, per-chat team switching and subagent settings
 - [Terminal](en/16-terminal.md) — chat terminals, tabs, keys and where commands run
 - [Workspaces](en/17-workspaces.md) — adding and switching folders, importing DeepSeek chats, previewing files, renaming, pinning, grouping and removing folders

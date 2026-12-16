@@ -77,6 +77,7 @@ Ensure the plugin is enabled and restart the engine if prompted. Native UI requi
 
 - Even when the engine runs on this phone, model requests go to the provider you choose. Phone control may also send relevant screen content and recognized text to that model. Check prompts and attachments before sending.
 - If the current host supports **Upload chat logs to DeepSeek**, you can review or change it here. Check the setting again when you switch hosts.
+- [ZCode Remote](14-all-features.md#zcode-remote) transfers the text in the preview only when you choose to do so. Remove private details before confirming. Conversations do not sync automatically.
 
 ## Local text recognition and Google ML Kit
 

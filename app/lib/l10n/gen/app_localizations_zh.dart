@@ -16825,6 +16825,170 @@ class L10nZh extends L10n {
   String get remotePairErrPinSave => '已配对，但电脑指纹保存失败。请在电脑重新生成二维码再扫一次';
 
   @override
+  String get catalogZCode => 'ZCode';
+
+  @override
+  String get catalogZCodeSummary => '连接到 ZCode 桌面远程工作区。';
+
+  @override
+  String get zcodeRemoteTitle => 'ZCode 远程';
+
+  @override
+  String get zcodeRemoteAndroidOnly => '仅限 Android 使用。';
+
+  @override
+  String get zcodeRemoteSubtitle => '连接到已有的桌面远程工作区。';
+
+  @override
+  String get zcodeRemoteConnectDesktop => '连接桌面';
+
+  @override
+  String get zcodeRemoteScanDesktop => '扫描桌面二维码';
+
+  @override
+  String get zcodeRemotePasteLink => '粘贴桌面远程链接';
+
+  @override
+  String get zcodeRemoteRecognizeLink => '识别链接';
+
+  @override
+  String get zcodeRemoteRememberLink => '安全保存链接';
+
+  @override
+  String get zcodeRemoteRememberHint => '下次启动时可重新连接。URL 可能包含会话密钥。';
+
+  @override
+  String get zcodeRemoteRecognizedSession => '已识别的会话';
+
+  @override
+  String zcodeRemoteWorkspace(String host) {
+    return '$host · ZCode 远程工作区';
+  }
+
+  @override
+  String get zcodeRemoteConfirmConnect => '确认并连接';
+
+  @override
+  String get zcodeRemoteScanTitle => '扫描 ZCode 二维码';
+
+  @override
+  String get zcodeRemoteScannerUnavailable => '二维码扫描器不可用。';
+
+  @override
+  String get zcodeRemoteCameraPermission => '扫描桌面二维码需要相机权限。';
+
+  @override
+  String get zcodeRemoteReturnTitle => '返回连接页面？';
+
+  @override
+  String get zcodeRemoteReturnBody => '关闭当前网页前，请先保存需要的内容。';
+
+  @override
+  String get zcodeRemoteStay => '留在此处';
+
+  @override
+  String get zcodeRemoteReturn => '返回';
+
+  @override
+  String get zcodeRemoteRetry => '重试';
+
+  @override
+  String get zcodeRemoteNativeDownloadsUnavailable => '此设备不支持原生下载。';
+
+  @override
+  String get zcodeRemoteSecureStorageReadFailed => '无法从安全存储读取已保存的链接。';
+
+  @override
+  String get zcodeRemoteSecureStorageClearFailed => '无法清除已保存的链接。';
+
+  @override
+  String get zcodeRemoteSecureStorageWriteFailed => '无法安全保存链接；本次将不保存链接并继续连接。';
+
+  @override
+  String get zcodeRemotePasteFirst => '请先粘贴或扫描 ZCode 远程链接。';
+
+  @override
+  String get zcodeRemoteHttpsOnly => '仅支持 HTTPS 链接。';
+
+  @override
+  String get zcodeRemoteUserInfoUnsupported => '不支持包含用户信息的链接。';
+
+  @override
+  String get zcodeRemoteOfficialHostOnly => '这不是 ZCode 官方远程主机。';
+
+  @override
+  String get zcodeRemoteDefaultPortOnly => '仅支持 HTTPS 默认端口。';
+
+  @override
+  String get zcodeRemoteWorkspaceLinkOnly => '这不是 ZCode 远程工作区链接。';
+
+  @override
+  String get zcodeRemoteLinkInvalid => '链接无效。';
+
+  @override
+  String get zcodeRemoteBlockedPage => '已阻止打开 ZCode 官方工作区以外的页面。';
+
+  @override
+  String get zcodeRemoteLoadFailed => '无法加载 ZCode 工作区。';
+
+  @override
+  String get zcodeRemoteTlsFailed => 'TLS 验证失败，连接已阻止。';
+
+  @override
+  String get zcodeRemoteHttpAuthUnsupported => 'ZCode 工作区请求了不受支持的 HTTP 登录。';
+
+  @override
+  String get zcodeRemoteOpenFailed => '无法打开 ZCode 工作区。';
+
+  @override
+  String get zcodeRemoteRendererStopped => 'WebView 渲染器已停止。返回并重新连接以重新打开。';
+
+  @override
+  String get zcodeHandoffToDesktop => '带到 ZCode';
+
+  @override
+  String get zcodeHandoffToPhone => '带回 DSH';
+
+  @override
+  String get zcodeHandoffUser => '我的请求';
+
+  @override
+  String get zcodeHandoffReply => 'DSH 回复';
+
+  @override
+  String get zcodeHandoffDesktopHelp => '可编辑最近一轮对话。先点选 ZCode 的消息输入框，再填入文本。也可以复制后手动粘贴。';
+
+  @override
+  String get zcodeHandoffPhoneHelp => '先在网页选中要带回的文本，或在下方粘贴。确认后将返回 DSH 草稿。';
+
+  @override
+  String get zcodeHandoffHint => '粘贴或输入要继续处理的内容';
+
+  @override
+  String get zcodeHandoffReview => '请检查隐私信息。只交接文字，发送前仍可修改。';
+
+  @override
+  String get zcodeHandoffFiltered => '已遮挡识别到的敏感内容，请核对后再次确认。';
+
+  @override
+  String get zcodeHandoffInsert => '填入 ZCode';
+
+  @override
+  String get zcodeHandoffInserted => '已填入，请在 ZCode 中确认发送。';
+
+  @override
+  String get zcodeHandoffFocus => '请先点选 ZCode 输入框，或用复制和粘贴。';
+
+  @override
+  String get zcodeHandoffCopied => '已复制，可粘贴到 ZCode。';
+
+  @override
+  String get zcodeHandoffChanged => '页面、主机或对话已变更，请重新选择。';
+
+  @override
+  String get zcodeHandoffSource => '来自 ZCode 的上下文：';
+
+  @override
   String get stateWorkspaceFilesHint => '已上传到当前工作区的文件：';
 
   @override

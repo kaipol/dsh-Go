@@ -35,6 +35,7 @@ The bundled runtime uses DSH `0.3.0-rc.1` and Node.js `24.22.3`. Builds and CI s
 ## Verify Android behavior
 
 - [Root Shell](docs/guide/en/04-phone-control.md#root-shell) is off by default. Verify that the phone prompts before every command, including in FULL mode, and that cancelling the prompt prevents execution. Stopping a command cannot undo changes already made.
+- [ZCode Remote](docs/guide/en/14-all-features.md#zcode-remote) supports manual text transfer in both directions. Use fictional content to check insertion of the latest DSH turn into the focused ZCode editor and return of selected workspace text to a DSH draft. Sending is manual in both apps. They do not automatically sync conversations or share session IDs. Keep real links and QR codes out of test materials.
 
 ## Keep changes focused
 
@@ -68,8 +69,8 @@ For PRs, `app/tool/bundle_tests.py` compiles each directory of Flutter tests onc
 **Targeted Android checks**
 
 ```bash
-(cd app && flutter test test/phone/root_shell_channel_test.dart test/phone/root_shell_page_test.dart)
-(cd app/android && gradle :app:testArm64DebugUnitTest --tests '*RootShell*')
+(cd app && flutter test test/phone/root_shell_channel_test.dart test/phone/root_shell_page_test.dart test/zcode/)
+(cd app/android && gradle :app:testArm64DebugUnitTest --tests '*RootShell*' --tests '*ZCode*')
 ```
 
 **Dart packages**

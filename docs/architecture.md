@@ -25,11 +25,11 @@ flowchart TB
     end
 
     subgraph Channels["Android 原生通道 (本文保留功能)"]
-        Ch["runtime · phone (含 Root Shell) · files/share (入站附件) · speech (TTS) · update"]
+        Ch["runtime · phone (含 Root Shell) · files/share (入站附件) · speech (TTS) · update · zcode-remote"]
     end
 
     subgraph Hosts["Android 原生宿主"]
-        Android["Android (Kotlin, app/android/): DshFlutterEngine + MainActivity · PRoot/direct/tawcroot · Phone MCP / Root Shell · 附件接收 · TTS · APK 更新"]
+        Android["Android (Kotlin, app/android/): DshFlutterEngine + MainActivity · PRoot/direct/tawcroot · Phone MCP / Root Shell · 附件接收 · TTS · APK 更新 · ZCode 下载"]
     end
 
     subgraph Runtime["DSH 引擎运行时 (本机 127.0.0.1 或远程 Host)"]
@@ -60,7 +60,7 @@ flowchart TB
 | **宿主入口** | `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/DshFlutterEngine.kt`（单例引擎与插件注册）+ `MainActivity.kt` |
 | **本机引擎** | PRoot / direct / tawcroot 运行 Ubuntu rootfs + Node（`runtime/build-runtime.sh`） |
 | **手机操控与系统操作** | `PhoneGuest.kt` 注入 MCP → `PhoneCore`/`SafetyGate` → `a11y/`（无障碍+OCR）/ `background/`（Shizuku/ADB 虚拟屏）/ `rootshell/`（Root Shell） |
-| **保留的 Android 集成** | 入站分享附件、TTS 播放与 APK 自更新（`dsh/update`） |
+| **保留的 Android 集成** | 入站分享附件、TTS 播放、ZCode 下载与 APK 自更新（`dsh/update`） |
 | **权威参考** | `app/android/app/build.gradle.kts` |
 
 
@@ -71,7 +71,7 @@ flowchart TB
 | 路径 | 职责 | 关键入口 |
 |---|---|---|
 | `app/lib/` | Flutter 共享界面、状态与业务领域（Dart） | `app/lib/main.dart`、`app/lib/app.dart`、`app/lib/ui/`、`app/lib/state/` |
-| `app/android/` | Android Kotlin 原生宿主、PRoot/引擎管理、手机操控、入站附件、TTS与自更新 | `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/DshFlutterEngine.kt`、`app/android/app/build.gradle.kts` |
+| `app/android/` | Android Kotlin 原生宿主、PRoot/引擎管理、手机操控、入站附件、TTS、ZCode Remote 与自更新 | `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/DshFlutterEngine.kt`、`app/android/app/build.gradle.kts` |
 | `packages/dsh_client/` | 纯 Dart DSH Web API 客户端（连接/RPC/mux/事件/各域 API/Transcript） | `packages/dsh_client/lib/dsh_client.dart` |
 | `packages/dsh_remote/` | 远程传输栈（账号、Relay WS、WebRTC、Noise IK、`RemoteTunnelCarrier`、备份、远程 WebUI） | `packages/dsh_remote/lib/dsh_remote.dart` |
 | `packages/dartssh2/` | vendored SSH 客户端与压缩补丁 | `packages/dartssh2/VENDORED.md` |
@@ -98,7 +98,7 @@ flowchart TB
 ```
 
 - 路由为分散式（页面自行 `Navigator.of(context).push`，转场走 `app/lib/ui/theme/page_transitions.dart`），仅深链（`app/lib/links/page_links.dart`）、设置索引（`app/lib/ui/settings/index/spots.dart`）和功能目录（`app/lib/ui/features/feature_catalog.dart`）有集中表。
-- **保留的 Android 通道**：`dsh/runtime`；Phone MCP、系统操控及 Root Shell 共用 `dsh/phone`（另有 `/events`、`/preview`、`/operator`、`/trace`）；入站附件由 `dsh/share` / `dsh/files` 接收；朗读 TTS 播放走 `dsh/speech`（PCM）和 `dsh/speech_voice`（系统朗读及音频片段），主机合成走 `/dsh-go/v1/speech`；更新走 `dsh/update`。Root Shell 不另设 MethodChannel。
+- **保留的 Android 通道**：`dsh/runtime`；Phone MCP、系统操控及 Root Shell 共用 `dsh/phone`（另有 `/events`、`/preview`、`/operator`、`/trace`）；入站附件由 `dsh/share` / `dsh/files` 接收；朗读 TTS 播放走 `dsh/speech`（PCM）和 `dsh/speech_voice`（系统朗读及音频片段），主机合成走 `/dsh-go/v1/speech`；更新走 `dsh/update`；ZCode Remote 下载走 `dsh/zcode-remote`。Root Shell 不另设 MethodChannel。
 
 ### 2.2 统一连接装配与对话事件流
 
@@ -116,6 +116,12 @@ flowchart LR
 DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 提供：`deepSeekImportLimits()` 探测 `deepseekChatImport/limits`，只有精确接口缺失或不支持 HTTP 流的承载返回 null。账户导入和已知长度归档上传通过现有 `DshHttpCarrier`（本机、SSH）访问 `/api/deepseek-chat-import/account` 与 `/api/deepseek-chat-import/archive`，按 NDJSON 解析进度及终末结果；普通 HTTP/权限/业务错误原样暴露。
 
 `RemoteTunnelCarrier` 尚无这两条 HTTP 流式通路，limits 返回 null，强行导入返回 unsupported。取消订阅撤销本次上传来源和响应读取，不回滚 Host 已写成的 Session，也不自动重试导入。
+
+### ZCode Remote（Android 专有）
+
+`app/lib/ui/features/feature_catalog.dart` 的 All Features 列出 `app/lib/ui/zcode/zcode_remote_page.dart`，仅 Android 可用。用户通过二维码或粘贴桌面端 session URL 连接；链接仅接受 allowlist 中的 HTTPS ZCode host 与 `/remote/v3`、`/remote/v4` 工作区路径，并可选择安全存储。WebView 导航继续限制在同一 allowlist host。上传使用系统文件选择器；下载仅处理用户手势触发的 HTTPS、同源直接附件，并在写入 Downloads 或用户选择的位置前再次由用户确认。
+
+`app/lib/ui/zcode/zcode_handoff_actions.dart` 在工作区提供双向文本交接。用户核对并确认后，可将 DSH 最近一轮正文填入已聚焦的网页编辑器，或将网页选区带回 DSH 草稿。页面切换、主机或会话变更会取消待确认的交接。双方自行发送，不同步会话 ID、工具状态、附件或审批。
 
 ### 2.3 五条贯穿主线与不可破契约
 
@@ -169,6 +175,7 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
 | **本地引擎与 Android 生命周期** | `app/lib/ui/engine/engine_screen.dart`、`app/lib/ui/onboarding/`、`app/lib/ui/safe_mode/` | `app/lib/runtime/runtime_state.dart`、`app/lib/runtime/runtime_bridge.dart`、`app/lib/runtime/local_paths.dart`、`app/lib/state/engine_control.dart`、`app/lib/state/android_features.dart` | `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/` + `runtime/build-runtime.sh` | 新补丁必入 `runtime/patches/pins.json` `targetSets`；生命周期身份不匹配后的显式放弃由已观察事件前缀见证跨冷启保留，不映射旧调用或重放工具 | `python3 -I runtime/tests/test_patch_dsh.py` |
 | **重启恢复决定** | 恢复提示入口接入 | Host 全局恢复报告 | `packages/dsh_client/lib/src/session_auto_resume_api.dart` | `sessionAutoResume/watch` 全量视图，`decide` 接收会话决定与旧运行回执；不重放决定 | `(cd packages/dsh_client && dart test test/session_auto_resume_api_test.dart)` |
 | **远程主机、备份与远程 WebUI** | `app/lib/ui/remote/remote_screen.dart`、`app/lib/ui/remote/session_backup_page.dart`、`app/lib/ui/remote/remote_web/`、`app/lib/ui/web/dsh_web_launcher.dart` | `app/lib/state/hosts_state.dart`、`app/lib/state/connection_state.dart`、`app/lib/state/session_backup_state.dart`、`app/lib/state/remote_web_state.dart`、`app/lib/remote/` | `packages/dsh_remote/`、`packages/dartssh2/`、`app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/remote/` | 新增远程端点先核 `harnessRemoteAllowlist`；访问票据禁落盘/禁进 URL | `(cd packages/dsh_remote && dart test)` + `(cd app && flutter test test/remote/ test/remote_web/)` |
+| **ZCode Remote 工作区** | `app/lib/ui/zcode/zcode_remote_page.dart`（All Features 的 Android-only 页面） | `app/lib/ui/zcode/zcode_remote_link.dart`、`zcode_remote_link_store.dart`、`zcode_remote_downloads.dart` | Android `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/zcode/ZCodeRemoteDownloadsPlugin.kt` + `dsh/zcode-remote` | 通过二维码或粘贴导入 allowlisted HTTPS 工作区 URL；上传走系统文件选择器；下载只接受用户手势触发的同源附件并二次确认保存；用户确认交接文本草稿，无自动发送或会话同步 | `(cd app && flutter test test/zcode/)` + `(cd app/android && gradle :app:testArm64DebugUnitTest --tests '*ZCode*')` |
 | **手机操控与系统操作** | `app/lib/ui/phone/phone_control_screen.dart`、`app/lib/ui/phone/dnd_mode_page.dart` | `app/lib/state/phone_state.dart`、`app/lib/state/phone_skills_state.dart`、`app/lib/state/phone_operator_state.dart`、`app/lib/phone/` | `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/` | 必须过 `SafetyGate`/任务授权；桌面单测不可替代真机 | `(cd app && flutter test test/phone/)` + `(cd app/android && gradle :app:testArm64DebugUnitTest)` + 真机验收 |
 | **Root Shell（Android）** | `app/lib/ui/phone/root_shell_page.dart`（手机操控下独立设置页） | `app/lib/phone/root_shell_channel.dart`、Android `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/rootshell/` | `PhoneToolCatalog.ROOT_SHELL = "shell"` 由 `PhonePlugin` 提供；控制方法复用 `dsh/phone`：`rootShellStatus`、`configureRootShell*`、`rootShellClearHistory`、`rootShellStop` | 每条 `su -c` 命令均需原生确认；FULL 直接命令检查仅尽力，脚本/解释器可绕过文本拒绝和路径检查，不是文件系统沙箱 | `(cd app && flutter test test/phone/root_shell_channel_test.dart test/phone/root_shell_page_test.dart)` + `(cd app/android && gradle :app:testArm64DebugUnitTest --tests '*RootShell*')` |
 | **市场与原生插件协议** | `app/lib/ui/plugins/plugins_screen.dart`、`app/lib/ui/plugins/market_tab.dart`、`app/lib/ui/plugins/engagement_widgets.dart`、`app/lib/ui/plugins/islands/`、`app/lib/ui/plugins/seats/`、`app/lib/ui/chat/dsh_ui/dsh_ui.dart`、`app/lib/ui/cordis/` | `app/lib/state/plugins_state.dart`、`app/lib/state/plugins/`、`app/lib/state/plugin_config/`、`app/lib/plugins/native/`、`app/lib/plugins/seams/` | `runtime/bridge/dsh-go-bridge/lib/native/`、`runtime/bridge/dsh-go-bridge/lib/plugin-config.js`、`sdk/plugin-kit/`、`market/`、`services/share-worker/src/market.ts` | 改 SDK/桥/视图后跑 §4 生成链；`sdk/plugin-kit` 同步插件技能 | `(cd sdk/plugin-kit && npm test)` + `node --test runtime/tests/*native*.test.mjs` + `(cd market && npm test)` |

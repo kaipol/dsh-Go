@@ -35,6 +35,7 @@
 ## Android 功能验证
 
 - [Root Shell](docs/guide/zh/04-phone-control.md#root-shell) 默认关闭。验证时应确认每条命令执行前都要在手机上单独批准，即使在 FULL 模式下也一样。测试取消操作时，确认命令没有执行。停止命令不能撤销已经产生的更改。
+- [ZCode 远程](docs/guide/zh/14-all-features.md#zcode-远程)由用户手动双向传递文字。使用虚构内容，分别验证将最近一轮 DSH 文字填入已聚焦的 ZCode 编辑器、将网页选区带回 DSH 草稿。两端都要手动发送，不自动同步对话，也不共用会话 ID。测试材料中不要放入真实链接或二维码。
 
 ## 修改范围
 
@@ -68,8 +69,8 @@ PR 上的 Flutter 测试按目录打包运行（`app/tool/bundle_tests.py`）。
 **Android 定向检查**
 
 ```bash
-(cd app && flutter test test/phone/root_shell_channel_test.dart test/phone/root_shell_page_test.dart)
-(cd app/android && gradle :app:testArm64DebugUnitTest --tests '*RootShell*')
+(cd app && flutter test test/phone/root_shell_channel_test.dart test/phone/root_shell_page_test.dart test/zcode/)
+(cd app/android && gradle :app:testArm64DebugUnitTest --tests '*RootShell*' --tests '*ZCode*')
 ```
 
 **Dart 包**

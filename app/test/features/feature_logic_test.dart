@@ -156,6 +156,7 @@ void main() {
           'ds-bot',
           'search',
           'export',
+          'zcode-remote',
         ]),
       );
     });

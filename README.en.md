@@ -24,6 +24,9 @@ On first launch, choose **This phone** or **Remote host**, then configure your m
 | Goal | How to start |
 | --- | --- |
 | Use DSH on a computer or server | In [Remote host](docs/guide/en/03-engine-hosts.md), add an SSH host or sign in or pair by QR code with [DSHarness Remote](https://github.com/liguobao/ds-harness-remote). Switch hosts at the bottom of the chat list. |
+| Open a ZCode desktop workspace on your phone | Go to **All features › Tools › ZCode**, scan the desktop QR code or paste the workspace link, check the destination and tap **Confirm and connect**. |
+
+[ZCode Remote](docs/guide/en/14-all-features.md#zcode-remote) lets you move text manually in either direction. Focus the ZCode message editor, tap **Continue in ZCode**, then review and insert your latest DSH request and reply. To bring a passage back, select text on the page and tap **Continue in DSH**. Confirm it as a draft in the current chat or a new one. You send each message yourself. Conversations never sync automatically. The apps do not share session IDs or transfer attachments, tool state or approvals.
 
 ### Phone control and Root Shell
 

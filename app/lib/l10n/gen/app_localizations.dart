@@ -30698,6 +30698,330 @@ abstract class L10n {
   /// **'已配对，但电脑指纹保存失败。请在电脑重新生成二维码再扫一次'**
   String get remotePairErrPinSave;
 
+  /// No description provided for @catalogZCode.
+  ///
+  /// In zh, this message translates to:
+  /// **'ZCode'**
+  String get catalogZCode;
+
+  /// No description provided for @catalogZCodeSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接到 ZCode 桌面远程工作区。'**
+  String get catalogZCodeSummary;
+
+  /// No description provided for @zcodeRemoteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'ZCode 远程'**
+  String get zcodeRemoteTitle;
+
+  /// No description provided for @zcodeRemoteAndroidOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅限 Android 使用。'**
+  String get zcodeRemoteAndroidOnly;
+
+  /// No description provided for @zcodeRemoteSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接到已有的桌面远程工作区。'**
+  String get zcodeRemoteSubtitle;
+
+  /// No description provided for @zcodeRemoteConnectDesktop.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接桌面'**
+  String get zcodeRemoteConnectDesktop;
+
+  /// No description provided for @zcodeRemoteScanDesktop.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描桌面二维码'**
+  String get zcodeRemoteScanDesktop;
+
+  /// No description provided for @zcodeRemotePasteLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴桌面远程链接'**
+  String get zcodeRemotePasteLink;
+
+  /// No description provided for @zcodeRemoteRecognizeLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别链接'**
+  String get zcodeRemoteRecognizeLink;
+
+  /// No description provided for @zcodeRemoteRememberLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'安全保存链接'**
+  String get zcodeRemoteRememberLink;
+
+  /// No description provided for @zcodeRemoteRememberHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'下次启动时可重新连接。URL 可能包含会话密钥。'**
+  String get zcodeRemoteRememberHint;
+
+  /// No description provided for @zcodeRemoteRecognizedSession.
+  ///
+  /// In zh, this message translates to:
+  /// **'已识别的会话'**
+  String get zcodeRemoteRecognizedSession;
+
+  /// No description provided for @zcodeRemoteWorkspace.
+  ///
+  /// In zh, this message translates to:
+  /// **'{host} · ZCode 远程工作区'**
+  String zcodeRemoteWorkspace(String host);
+
+  /// No description provided for @zcodeRemoteConfirmConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认并连接'**
+  String get zcodeRemoteConfirmConnect;
+
+  /// No description provided for @zcodeRemoteScanTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描 ZCode 二维码'**
+  String get zcodeRemoteScanTitle;
+
+  /// No description provided for @zcodeRemoteScannerUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'二维码扫描器不可用。'**
+  String get zcodeRemoteScannerUnavailable;
+
+  /// No description provided for @zcodeRemoteCameraPermission.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描桌面二维码需要相机权限。'**
+  String get zcodeRemoteCameraPermission;
+
+  /// No description provided for @zcodeRemoteReturnTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回连接页面？'**
+  String get zcodeRemoteReturnTitle;
+
+  /// No description provided for @zcodeRemoteReturnBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭当前网页前，请先保存需要的内容。'**
+  String get zcodeRemoteReturnBody;
+
+  /// No description provided for @zcodeRemoteStay.
+  ///
+  /// In zh, this message translates to:
+  /// **'留在此处'**
+  String get zcodeRemoteStay;
+
+  /// No description provided for @zcodeRemoteReturn.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回'**
+  String get zcodeRemoteReturn;
+
+  /// No description provided for @zcodeRemoteRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get zcodeRemoteRetry;
+
+  /// No description provided for @zcodeRemoteNativeDownloadsUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'此设备不支持原生下载。'**
+  String get zcodeRemoteNativeDownloadsUnavailable;
+
+  /// No description provided for @zcodeRemoteSecureStorageReadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法从安全存储读取已保存的链接。'**
+  String get zcodeRemoteSecureStorageReadFailed;
+
+  /// No description provided for @zcodeRemoteSecureStorageClearFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法清除已保存的链接。'**
+  String get zcodeRemoteSecureStorageClearFailed;
+
+  /// No description provided for @zcodeRemoteSecureStorageWriteFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法安全保存链接；本次将不保存链接并继续连接。'**
+  String get zcodeRemoteSecureStorageWriteFailed;
+
+  /// No description provided for @zcodeRemotePasteFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先粘贴或扫描 ZCode 远程链接。'**
+  String get zcodeRemotePasteFirst;
+
+  /// No description provided for @zcodeRemoteHttpsOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅支持 HTTPS 链接。'**
+  String get zcodeRemoteHttpsOnly;
+
+  /// No description provided for @zcodeRemoteUserInfoUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'不支持包含用户信息的链接。'**
+  String get zcodeRemoteUserInfoUnsupported;
+
+  /// No description provided for @zcodeRemoteOfficialHostOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'这不是 ZCode 官方远程主机。'**
+  String get zcodeRemoteOfficialHostOnly;
+
+  /// No description provided for @zcodeRemoteDefaultPortOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅支持 HTTPS 默认端口。'**
+  String get zcodeRemoteDefaultPortOnly;
+
+  /// No description provided for @zcodeRemoteWorkspaceLinkOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'这不是 ZCode 远程工作区链接。'**
+  String get zcodeRemoteWorkspaceLinkOnly;
+
+  /// No description provided for @zcodeRemoteLinkInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'链接无效。'**
+  String get zcodeRemoteLinkInvalid;
+
+  /// No description provided for @zcodeRemoteBlockedPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'已阻止打开 ZCode 官方工作区以外的页面。'**
+  String get zcodeRemoteBlockedPage;
+
+  /// No description provided for @zcodeRemoteLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法加载 ZCode 工作区。'**
+  String get zcodeRemoteLoadFailed;
+
+  /// No description provided for @zcodeRemoteTlsFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'TLS 验证失败，连接已阻止。'**
+  String get zcodeRemoteTlsFailed;
+
+  /// No description provided for @zcodeRemoteHttpAuthUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'ZCode 工作区请求了不受支持的 HTTP 登录。'**
+  String get zcodeRemoteHttpAuthUnsupported;
+
+  /// No description provided for @zcodeRemoteOpenFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法打开 ZCode 工作区。'**
+  String get zcodeRemoteOpenFailed;
+
+  /// No description provided for @zcodeRemoteRendererStopped.
+  ///
+  /// In zh, this message translates to:
+  /// **'WebView 渲染器已停止。返回并重新连接以重新打开。'**
+  String get zcodeRemoteRendererStopped;
+
+  /// No description provided for @zcodeHandoffToDesktop.
+  ///
+  /// In zh, this message translates to:
+  /// **'带到 ZCode'**
+  String get zcodeHandoffToDesktop;
+
+  /// No description provided for @zcodeHandoffToPhone.
+  ///
+  /// In zh, this message translates to:
+  /// **'带回 DSH'**
+  String get zcodeHandoffToPhone;
+
+  /// No description provided for @zcodeHandoffUser.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的请求'**
+  String get zcodeHandoffUser;
+
+  /// No description provided for @zcodeHandoffReply.
+  ///
+  /// In zh, this message translates to:
+  /// **'DSH 回复'**
+  String get zcodeHandoffReply;
+
+  /// No description provided for @zcodeHandoffDesktopHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'可编辑最近一轮对话。先点选 ZCode 的消息输入框，再填入文本。也可以复制后手动粘贴。'**
+  String get zcodeHandoffDesktopHelp;
+
+  /// No description provided for @zcodeHandoffPhoneHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'先在网页选中要带回的文本，或在下方粘贴。确认后将返回 DSH 草稿。'**
+  String get zcodeHandoffPhoneHelp;
+
+  /// No description provided for @zcodeHandoffHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴或输入要继续处理的内容'**
+  String get zcodeHandoffHint;
+
+  /// No description provided for @zcodeHandoffReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查隐私信息。只交接文字，发送前仍可修改。'**
+  String get zcodeHandoffReview;
+
+  /// No description provided for @zcodeHandoffFiltered.
+  ///
+  /// In zh, this message translates to:
+  /// **'已遮挡识别到的敏感内容，请核对后再次确认。'**
+  String get zcodeHandoffFiltered;
+
+  /// No description provided for @zcodeHandoffInsert.
+  ///
+  /// In zh, this message translates to:
+  /// **'填入 ZCode'**
+  String get zcodeHandoffInsert;
+
+  /// No description provided for @zcodeHandoffInserted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已填入，请在 ZCode 中确认发送。'**
+  String get zcodeHandoffInserted;
+
+  /// No description provided for @zcodeHandoffFocus.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先点选 ZCode 输入框，或用复制和粘贴。'**
+  String get zcodeHandoffFocus;
+
+  /// No description provided for @zcodeHandoffCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制，可粘贴到 ZCode。'**
+  String get zcodeHandoffCopied;
+
+  /// No description provided for @zcodeHandoffChanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'页面、主机或对话已变更，请重新选择。'**
+  String get zcodeHandoffChanged;
+
+  /// No description provided for @zcodeHandoffSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'来自 ZCode 的上下文：'**
+  String get zcodeHandoffSource;
+
   /// No description provided for @stateWorkspaceFilesHint.
   ///
   /// In zh, this message translates to:

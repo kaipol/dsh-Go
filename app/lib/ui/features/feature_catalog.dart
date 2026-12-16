@@ -32,6 +32,7 @@ import '../terminal/terminal_page.dart';
 import '../theme/app_icons.dart';
 import '../web/web_target.dart';
 import '../workspace/workspaces_page.dart';
+import '../zcode/zcode_remote_page.dart';
 import 'feature_widgets.dart' show openSessionInChat;
 import 'jobs_page.dart';
 import 'permission_page.dart';
@@ -330,6 +331,13 @@ final featureSections = <FeatureSection>[
       icon: AppIcons.workspace,
       tile: FeatureKind.workspace,
       native: (_) => const WorkspacesPage(),
+    ),
+    FeatureItem.localized(
+      id: 'zcode-remote',
+      title: (l10n) => l10n.catalogZCode,
+      summary: (l10n) => l10n.catalogZCodeSummary,
+      icon: AppIcons.remoteHosts,
+      native: (_) => const ZCodeRemotePage(),
     ),
     FeatureItem.localized(
       id: 'web',
