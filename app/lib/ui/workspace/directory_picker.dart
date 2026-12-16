@@ -13,7 +13,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../runtime/local_paths.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart' show HostKind;
 import '../../state/sessions_state.dart' show localWorkspaceDir;
@@ -77,8 +76,7 @@ List<DirectoryShortcut> directoryShortcuts({required bool local, required bool p
         localWorkspaceDir,
         subtitle: displayPath(localWorkspaceDir, local: true),
       ),
-      // HarmonyOS: the sandbox lets the engine at its default folder and no further.
-      if (!LocalPaths.noGuest) DirectoryShortcut(AppIcons.home, appL10n.remoteDirectoryHome, localHome, subtitle: '~'),
+      DirectoryShortcut(AppIcons.home, appL10n.remoteDirectoryHome, localHome, subtitle: '~'),
       if (phoneStorage) ...[
         DirectoryShortcut(AppIcons.phoneStorage, appL10n.remoteDirectoryPhoneStorage, phoneStorageRoot),
         DirectoryShortcut(

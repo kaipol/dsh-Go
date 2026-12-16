@@ -109,10 +109,9 @@ Future<void> _pump(WidgetTester tester, Widget home, List<Override> overrides, {
 }
 
 /// Opens the sheet against [bridge]; returns the browser fake.
-Future<FakeBrowser> _openSheet(WidgetTester tester, FakeSubscriptionBackend bridge, {String? os}) async {
+Future<FakeBrowser> _openSheet(WidgetTester tester, FakeSubscriptionBackend bridge) async {
   final browser = FakeBrowser();
   await _pump(tester, const _Opener(), [
-    if (os != null) operatingSystemProvider.overrideWithValue(os),
     ...providerOverrides(FakeProviderBackend(), subscriptions: bridge),
     accountBrowserProvider.overrideWithValue(browser),
   ]);
@@ -289,8 +288,6 @@ void main() {
     });
 
     for (final (os, local, advertised) in [
-      ('ohos', true, true),
-      ('ios', true, true),
       ('android', false, true),
       ('android', true, false),
     ]) {
@@ -512,46 +509,32 @@ void main() {
 
       String field(WidgetTester tester) => tester.widget<TextField>(find.byType(TextField)).controller!.text;
 
-      testWidgets('Android: Flutter\'s clipboard, trimmed, only filled in', (tester) async {
-        final paste = FakePaste(tester, flutterText: '  abc#xyz ');
+      testWidgets('paste trims clipboard text without submitting the prompt', (tester) async {
+        final paste = FakePaste(tester, text: '  abc#xyz ');
         final bridge = FakeSubscriptionBackend(steps: prompt);
         await _openSheet(tester, bridge);
         await tester.tap(find.byTooltip('粘贴'));
         await settle(tester);
         expect(field(tester), 'abc#xyz');
-        expect(paste.flutterReads, 1);
-        expect(paste.reads, isEmpty);
+        expect(paste.reads, 1);
         expect(bridge.calls.where((call) => call.startsWith('answer')), isEmpty);
       });
 
-      testWidgets('HarmonyOS: the system paste button, trimmed, only filled in', (tester) async {
-        final paste = FakePaste(tester, reply: FakePaste.text('  abc#xyz '), flutterText: 'wrong');
-        final bridge = FakeSubscriptionBackend(steps: prompt);
-        await _openSheet(tester, bridge, os: 'ohos');
+      testWidgets('a clipboard failure shows on the field until it changes', (tester) async {
+        FakePaste(tester, failed: true);
+        await _openSheet(tester, FakeSubscriptionBackend(steps: prompt));
         await tester.tap(find.byTooltip('粘贴'));
         await settle(tester);
-        expect(field(tester), 'abc#xyz');
-        expect(paste.flutterReads, 0);
-        expect(bridge.calls.where((call) => call.startsWith('answer')), isEmpty);
-      });
-
-      testWidgets('HarmonyOS: a failure shows on the field the sheet covers no notice of, until it changes', (
-        tester,
-      ) async {
-        FakePaste(tester, reply: {'status': 'busy'});
-        await _openSheet(tester, FakeSubscriptionBackend(steps: prompt), os: 'ohos');
-        await tester.tap(find.byTooltip('粘贴'));
-        await settle(tester);
-        const text = '粘贴弹窗还没关好，请先完成或取消再试';
+        const text = '读不到剪贴板，请重试或手动输入';
         expect(find.text(text), findsOneWidget);
         await tester.enterText(find.byType(TextField), 'a');
         await settle(tester);
         expect(find.text(text), findsNothing);
       });
 
-      testWidgets('HarmonyOS: backed out of, nothing is said', (tester) async {
-        FakePaste(tester, reply: {'status': 'cancelled'});
-        await _openSheet(tester, FakeSubscriptionBackend(steps: prompt), os: 'ohos');
+      testWidgets('an empty clipboard leaves the prompt empty without an error', (tester) async {
+        FakePaste(tester);
+        await _openSheet(tester, FakeSubscriptionBackend(steps: prompt));
         await tester.tap(find.byTooltip('粘贴'));
         await settle(tester);
         expect(field(tester), isEmpty);

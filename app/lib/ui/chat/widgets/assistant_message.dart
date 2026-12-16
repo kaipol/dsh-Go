@@ -18,7 +18,6 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../dsh_ui/dsh_ui.dart';
 import '../../plugins/native/message_plugin_menu.dart';
-import '../../share/share_entry.dart' show shareReply;
 import '../render/markdown_body.dart';
 import 'message_actions.dart';
 import 'message_selection.dart';
@@ -41,13 +40,12 @@ const _firstTextIn = Duration(milliseconds: 200);
 /// (思考过程 ⌄)
 /// 正文 Markdown…▍
 /// ⚠ 响应已中断
-/// ⧉ ⇪ ⑂ ↻ ⋯        ← 一轮的最后一条才有(分叉视 DSH 是否支持;
+/// ⧉ ⑂ ↻ ⋯          ← 一轮的最后一条才有(分叉视 DSH 是否支持;
 ///                    ↻ 重新回答只给整个对话的最后一条)
 /// ```
 ///
-/// ⇪ 和菜单里的「分享」打开同一个分享面板。⋯:消息菜单(复制 / 选择文字 / 引用 /
-/// 分享 / 重新回答 / 从这里分叉)。正文长按就地选字([MessageSelection]),选区上的
-/// 「更多」也打开这个菜单。
+/// ⋯:消息菜单(复制 / 选择文字 / 引用 / 朗读 / 重新回答 / 从这里分叉)。正文长按
+/// 就地选字([MessageSelection]),选区上的「更多」也打开这个菜单。
 class AssistantMessage extends StatefulWidget {
   const AssistantMessage({
     super.key,
@@ -250,12 +248,9 @@ class _AssistantMessageState extends State<AssistantMessage> {
           child: actions
               ? Consumer(
                   builder: (context, ref, _) => ReplyActionRow(
-                    // Copy / share carry a one-line summary of each visual
-                    // reply, never its raw JSON.
                     text: () => dshUiPlainText(text),
                     onBranch: widget.onBranch,
                     branching: widget.branching,
-                    onShare: () => shareReply(context, widget.item),
                     onReadAloud: () => readAloudReply(context, widget.item.key, dshUiPlainText(text)),
                     reading: ref.watch(readAloudProvider.select((s) => s.phaseOf(widget.item.key))),
                     onRegenerate: widget.onRegenerate,
@@ -375,7 +370,6 @@ class _AssistantMessageState extends State<AssistantMessage> {
         MessageAction.copy,
         MessageAction.selectText,
         if (onQuote != null) MessageAction.quote,
-        MessageAction.share,
         MessageAction.readAloud,
         if (onRegenerate != null && !widget.regenerating) MessageAction.regenerate,
         if (onBranch != null && !widget.branching) MessageAction.branch,
@@ -389,8 +383,6 @@ class _AssistantMessageState extends State<AssistantMessage> {
         await showSelectTextSheet(context, text, markdown: true, onQuote: onQuote);
       case MessageAction.quote:
         onQuote?.call(text);
-      case MessageAction.share:
-        await shareReply(context, widget.item);
       case MessageAction.readAloud:
         readAloudReply(context, widget.item.key, text);
       case MessageAction.regenerate:

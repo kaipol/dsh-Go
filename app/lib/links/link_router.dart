@@ -10,7 +10,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
-import 'share_consumption.dart';
 
 /// Scheme of the app's own links.
 const appLinkScheme = 'dshgo';
@@ -86,16 +85,8 @@ class AppLinks {
   void dispose() {
     _disposed = true;
     _channel.setMethodCallHandler(null);
-    _held.removeWhere(_finishSharedFile);
     unawaited(_controller.close());
   }
-}
-
-bool _finishSharedFile(Uri uri) {
-  final consumption = ShareConsumption.forUri(uri);
-  if (consumption == null) return false;
-  unawaited(consumption.finishPath(uri.toFilePath()));
-  return true;
 }
 
 /// Takes a link; true when handled.
@@ -127,7 +118,6 @@ class LinkRouter {
 
   late final StreamSubscription<Uri> _sub;
   final _routes = <_Route>[];
-  final _files = <String, LinkHandler>{};
   LinkHandler? _fileFallback;
   final _pending = <Uri>[];
   BuildContext? _context;
@@ -158,19 +148,8 @@ class LinkRouter {
     return () => _routes.remove(route);
   }
 
-  /// Routes `file://` URIs whose name ends in `.<extension>` to [handle].
-  VoidCallback registerFileHandler(String extension, LinkHandler handle) {
-    final key = extension.toLowerCase().replaceFirst(RegExp(r'^\.'), '');
-    _files[key] = handle;
-    scheduleMicrotask(_flush);
-    return () {
-      if (_files[key] == handle) _files.remove(key);
-    };
-  }
-
-  /// Routes `file://` URIs that no [registerFileHandler] extension takes to
-  /// [handle] (lib/ui/shell/system_entry_host.dart: into a new conversation).
-  /// One at a time; the latest wins.
+  /// Routes `file://` URIs to the generic attachment fallback (into a new
+  /// conversation). One at a time; the latest wins.
   VoidCallback registerFileFallback(LinkHandler handle) {
     _fileFallback = handle;
     scheduleMicrotask(_flush);
@@ -200,7 +179,6 @@ class LinkRouter {
   Future<bool> open(Uri uri) async {
     final handler = _handlerFor(uri);
     if (handler == null) {
-      _finishSharedFile(uri);
       _unhandled(uri);
       return false;
     }
@@ -221,7 +199,6 @@ class LinkRouter {
       if (handler != null) {
         unawaited(_run(uri, handler));
       } else if (_settled || !_canWait(uri)) {
-        _finishSharedFile(uri);
         _unhandled(uri);
       } else {
         _pending.add(uri);
@@ -247,10 +224,7 @@ class LinkRouter {
         }
         return null;
       case 'file':
-        final name = uri.pathSegments.isEmpty ? '' : uri.pathSegments.last;
-        final dot = name.lastIndexOf('.');
-        final byExtension = dot < 0 ? null : _files[name.substring(dot + 1).toLowerCase()];
-        return byExtension ?? _fileFallback;
+        return _fileFallback;
       default:
         return null;
     }
@@ -262,14 +236,11 @@ class LinkRouter {
   };
 
   Future<bool> _run(Uri uri, LinkHandler handler) async {
-    final consumption = ShareConsumption.forUri(uri);
     var handled = false;
     try {
       handled = await handler(uri);
     } catch (error, stack) {
       debugPrint('link handler failed for ${uri.scheme}://${uri.host}: $error\n$stack');
-    } finally {
-      if (consumption != null) unawaited(consumption.finishPath(uri.toFilePath()));
     }
     if (!handled) _unhandled(uri);
     return handled;
@@ -285,7 +256,7 @@ class LinkRouter {
   }
 
   void dispose() {
-    _pending.removeWhere(_finishSharedFile);
+    _pending.clear();
     _graceTimer?.cancel();
     unawaited(_sub.cancel());
   }

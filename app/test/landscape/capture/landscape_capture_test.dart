@@ -19,7 +19,6 @@ import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/model_sheet.dart' show ModelChip;
 import 'package:dsh_app/ui/chat/usage_sheet.dart' show ContextRing;
-import 'package:dsh_app/ui/chat/widgets/whale_tail.dart' show WhaleSprites;
 import 'package:dsh_app/ui/cordis/cordis_page.dart';
 import 'package:dsh_app/ui/engine/engine_screen.dart';
 import 'package:dsh_app/ui/features/all_features_page.dart';
@@ -37,8 +36,6 @@ import 'package:dsh_app/state/session_search.dart';
 import 'package:dsh_app/state/update_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/ui/bots/bot_sheets.dart' show confirmDelete;
-import 'package:dsh_app/ui/replay/replay_page.dart';
-import 'package:dsh_app/ui/share/share_panel.dart';
 import 'package:dsh_app/ui/shell/session_search_page.dart';
 import 'package:dsh_app/ui/update/update_sheet.dart';
 import 'package:dsh_app/update/release.dart';
@@ -57,9 +54,7 @@ import '../../phone/harness.dart';
 import '../../phone/support.dart' show FakePhoneNative, PhoneTestRuntime, runningRuntime;
 import '../../shell/adaptive/support.dart';
 import '../../shell/golden_harness.dart';
-import '../../replay/support/rich_conversation.dart';
 import '../../search/support.dart';
-import '../../share/support.dart' show firstReply, shareChatState;
 import '../../terminal/support.dart';
 import '../support.dart';
 
@@ -116,7 +111,6 @@ Widget _golden(Widget home, {List<Override> overrides = const []}) =>
 void main() {
   setUpAll(() async {
     await loadTestFonts();
-    await WhaleSprites.load();
   });
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -233,16 +227,7 @@ void main() {
     (_) => goldenApp(home: const CordisPage(), brightness: Brightness.light, overrides: cordisOverrides()),
   );
 
-  // ── Sheets, dialogs, replay ──────────────────────────────────────────────
-  capture('share_panel', (_) {
-    final state = shareChatState();
-    return testApp(
-      _Launcher(
-        (context) => showSharePanel(context, ConversationSubject(sessionId: 's1', reply: firstReply(state))),
-      ),
-      overrides: [chatProvider.overrideWith2((id) => FakeChatController(id, state))],
-    );
-  }, before: _tapOpen);
+  // ── Sheets and dialogs ───────────────────────────────────────────────────
   capture(
     'update_sheet',
     (_) => _golden(
@@ -256,13 +241,6 @@ void main() {
     (_) => testApp(_Launcher((context) => confirmDelete(context, title: '删除这个任务？', body: '删除后不能恢复，历史记录也会一起清掉。'))),
     before: _tapOpen,
   );
-  capture('replay', (_) {
-    final asset = richAsset();
-    return testApp(
-      ReplayPage(share: richConversation(), assets: {asset.id: asset}, autoplay: false, preview: false),
-      overrides: [settingsProvider.overrideWith(() => TestSettings())],
-    );
-  });
   capture(
     'session_search',
     (_) => _golden(

@@ -213,7 +213,7 @@ List<String> get writingPhrases => [
 ];
 
 /// 全平台通用的 dsh-Go 功能与操作技巧(单行短句,不截断)。
-List<String> get universalTipPhrases => [
+List<String> get tipPhrases => [
   appL10n.activityTipTapTrace,
   appL10n.activityTipHoldSpeed,
   appL10n.activityTipSteer,
@@ -228,53 +228,11 @@ List<String> get universalTipPhrases => [
   appL10n.activityTipHoldSettings,
   appL10n.activityTipFork,
   appL10n.activityTipEditResend,
-  appL10n.activityTipVoiceCall,
   appL10n.activityTipReadAloud,
-  appL10n.activityTipShareReplay,
-  appL10n.activityTipArchiveRestore,
-  appL10n.activityTipWebMode,
-  appL10n.activityTipRemoteHosts,
   appL10n.activityTipAllFeatures,
-  appL10n.activityTipPetDrag,
-  appL10n.activityTipCompanionPat,
-  appL10n.activityTipTavern,
-  appL10n.activityTipWorkshop,
   appL10n.activityTipSchedules,
-];
-
-/// Android 专属技巧(仅在 `operatingSystem == 'android'` 混入)。
-List<String> get androidTipPhrases => [
-  appL10n.activityTipAndroidFloatPet,
-  appL10n.activityTipAndroidSnapAsk,
-  appL10n.activityTipAndroidPetJump,
   appL10n.activityTipAndroidPhoneControl,
 ];
-
-/// iOS 专属技巧(仅在 `operatingSystem == 'ios'` 混入)。
-List<String> get iosTipPhrases => [
-  appL10n.activityTipIosLiveActivity,
-  appL10n.activityTipIosPetPip,
-  appL10n.activityTipIosLinux,
-  appL10n.activityTipIosPhoneControl,
-];
-
-/// 鸿蒙专属技巧(仅在 `operatingSystem == 'ohos'` 混入)。
-List<String> get ohosTipPhrases => [
-  appL10n.activityTipOhosSystemActions,
-  appL10n.activityTipOhosLinux,
-  appL10n.activityTipOhosWidget,
-];
-
-/// 按系统返回可用的技巧池:未指定或其他平台只含通用技巧,三端各自混入专属项。
-List<String> tipPhrasesFor(String? operatingSystem) => switch (operatingSystem) {
-  'android' => [...universalTipPhrases, ...androidTipPhrases],
-  'ios' => [...universalTipPhrases, ...iosTipPhrases],
-  'ohos' => [...universalTipPhrases, ...ohosTipPhrases],
-  _ => universalTipPhrases,
-};
-
-/// 默认(通用)技巧池。
-List<String> get tipPhrases => tipPhrasesFor(null);
 
 /// 00:00–06:00 混进思考池。
 List<String> get nightPhrases => [
@@ -617,9 +575,8 @@ typedef ActivityFlavor = ({String text, FlavorSource source});
 ///
 /// 轮换的话和相邻窗口实际显示的那句不重复([_rotateAt]);同样的输入永远
 /// 同样的输出。去重不看时区(种子、窗口都按时间戳和经过的时间算);节日、
-/// 周末、深夜照旧按本地时间。[operatingSystem] 为 `'android'` / `'ios'` /
-/// `'ohos'` 时会混入对应平台的专属技巧,缺省只用全平台通用技巧。
-ActivityFlavor? activityFlavor(RunActivity a, DateTime now, {String? operatingSystem}) {
+/// 周末、深夜照旧按本地时间。
+ActivityFlavor? activityFlavor(RunActivity a, DateTime now) {
   final hostNow = now.subtract(a.skew);
   final phaseStart = a.since ?? a.turnStart;
   final elapsed = phaseStart == null ? Duration.zero : _nonNegative(hostNow.difference(phaseStart));
@@ -647,7 +604,7 @@ ActivityFlavor? activityFlavor(RunActivity a, DateTime now, {String? operatingSy
     return (text: narration, source: FlavorSource.narration);
   }
 
-  final tips = tipPhrasesFor(operatingSystem);
+  final tips = tipPhrases;
 
   // What window k draws from. The first window may open with an egg; a rare
   // turn rotates through the rare lines; tip slots (1, 4, 7, …) interleave

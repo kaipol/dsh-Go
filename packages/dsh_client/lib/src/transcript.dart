@@ -82,7 +82,7 @@ final class AssistantChatItem extends ChatItem {
   /// The committed message contains explicitly marked final-answer text.
   final bool isFinalAnswer;
 
-  /// An already spoken companion screen line committed without another model request.
+  /// A legacy screen line was spoken without a model request, so it cannot be regenerated.
   final bool screenLine;
   final TokenUsage? usage;
   final String? model;

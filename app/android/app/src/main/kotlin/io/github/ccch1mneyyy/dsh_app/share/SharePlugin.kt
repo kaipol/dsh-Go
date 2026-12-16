@@ -227,11 +227,8 @@ class SharePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
         return Item(target, shown, mime)
     }
 
-    private fun extensionOf(mime: String?): String? = when (mime) {
-        null -> null
-        ShareNames.SHARE_CODE_MIME -> ShareNames.SHARE_CODE_EXTENSION
-        else -> MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
-    }
+    private fun extensionOf(mime: String?): String? =
+        mime?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
 
     /** Another app's `content:` URI. */
     private fun readable(uri: Uri): Boolean {

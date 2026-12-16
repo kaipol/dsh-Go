@@ -7,7 +7,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../state/star_prompt.dart' show starPromptGateProvider, starPromptProvider;
 import '../../state/update_state.dart';
 import '../../update/release.dart' show releaseNotesFor;
 import '../../update/privileged_installer.dart';
@@ -19,7 +18,6 @@ import '../common/sheet_title_bar.dart';
 import '../settings/settings_widgets.dart' show SettingsSection;
 import '../phone/android_shell_page.dart';
 import '../shell/brand_mark.dart';
-import '../star/star_prompt_dialog.dart' show openStarProject;
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../common/brief_notice.dart';
@@ -289,14 +287,13 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
                       ),
                     ],
                   ),
-                  if (!update.noticeOnly)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-                      child: Text(
-                        l10n.updateInstallKeepsData,
-                        style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                    child: Text(
+                      l10n.updateInstallKeepsData,
+                      style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary),
                     ),
+                  ),
                 ],
               ),
             ),
@@ -419,15 +416,6 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
     final scheme = theme.colorScheme;
-    if (update.noticeOnly) {
-      return _Notice(
-        icon: AppIcons.info,
-        background: colors.infoContainer,
-        foreground: colors.onInfoContainer,
-        title: l10n.harmonyUpdateNoticeTitle,
-        text: update.noticePage == null ? l10n.harmonyUpdateNoticeNoPage : l10n.harmonyUpdateNoticeText,
-      );
-    }
     if (_selfUpdateStatus(context, update) case final status?) return status;
     if (update.asset == null) {
       final abi = update.flavor?.name;
@@ -582,32 +570,6 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
       child: Text(label),
     );
 
-    // HarmonyOS only offers the release page, and only one the feed really names.
-    if (update.noticeOnly) {
-      final notice = update.noticePage;
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (notice == null)
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: _buttonSize),
-              onPressed: close,
-              child: Text(l10n.commonClose),
-            )
-          else
-            pair(l10n.commonLater, close, l10n.updateOpenReleasePage, () => unawaited(_openPage(context, notice))),
-          if (!update.isSkipped)
-            TextButton(
-              onPressed: () {
-                unawaited(controller.skipLatest());
-                close();
-              },
-              child: Text(l10n.updateSkipVersion),
-            ),
-        ],
-      );
-    }
     if (update.selfUpdate.unresolved) {
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -625,48 +587,11 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
     }
     switch (update.task) {
       case UpdateTaskPhase.idle:
-        // Public builds also ask for a star here, until the star prompt is answered.
-        final askStar = ref.watch(starPromptGateProvider) && !ref.watch(starPromptProvider).finished;
-        void star() => unawaited(
-          openStarProject(ProviderScope.containerOf(context, listen: false), ScaffoldMessenger.maybeOf(context)),
-        );
-        const tight = EdgeInsets.symmetric(horizontal: 8);
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (askStar)
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(minimumSize: _buttonSize, padding: tight),
-                      onPressed: close,
-                      child: Text(l10n.commonLater),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      key: const ValueKey('update-star'),
-                      style: FilledButton.styleFrom(minimumSize: _buttonSize, padding: tight),
-                      onPressed: star,
-                      icon: const Icon(AppIcons.starProject, size: 18),
-                      label: Text(l10n.updateStarProject),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(minimumSize: _buttonSize, padding: tight),
-                      onPressed: () => unawaited(controller.startDownload()),
-                      child: Text(l10n.updateUpdateNow),
-                    ),
-                  ),
-                ],
-              )
-            else
-              pair(l10n.commonLater, close, l10n.updateUpdateNow, () => unawaited(controller.startDownload())),
+            pair(l10n.commonLater, close, l10n.updateUpdateNow, () => unawaited(controller.startDownload())),
             if (!update.isSkipped)
               TextButton(
                 onPressed: () {

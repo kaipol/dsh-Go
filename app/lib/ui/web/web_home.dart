@@ -11,8 +11,8 @@
 //                      paste; what the page can't take: the text to the
 //                      clipboard and one short line. Share codes and hosted
 //                      conversation links still open their native pages.
-//   links              LinkHost / ForumLinkHost, as on the native home
-//   the floating pet   its states and its 「宠物设置」, as on the native home
+//   links              LinkHost, as on the native home
+//   share intake       WebEntryHost, preserving generic attachments
 //
 // The page reports the conversation on screen back to the app
 // (dsh_web_state.js), so the native interface, a cold start and the launcher's
@@ -25,14 +25,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../companion/companion_state.dart' show companionSessionFilterProvider, companionSessionsProvider;
 import '../../l10n/l10n.dart';
 import '../../links/app_links.dart';
 import '../../links/launcher_entries.dart';
 import '../../links/share_intake.dart';
-import '../../pets/overlay_channel.dart' show petOverlayChannelProvider;
-import '../../pets/pet_overlay_bridge.dart';
-import '../../state/android_features.dart';
 import '../../state/compose_inbox.dart';
 import '../../state/hosts_state.dart';
 import '../../state/sessions_state.dart';
@@ -40,11 +36,7 @@ import '../../state/settings_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../common/discard_guard.dart';
 import '../common/empty_view.dart';
-import '../companion/companion_tasks_page.dart';
-import '../companion/companion_page.dart';
-import '../forum/forum_link_host.dart';
 import '../notify/chat_alert_host.dart';
-import '../pets/pet_settings_page.dart';
 import '../remote/remote_web/remote_web_page.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
@@ -213,47 +205,14 @@ class _WebHomeState extends ConsumerState<WebHome> {
     return ChatAlertHost(
       child: Stack(
         fit: StackFit.expand,
-        children: [page, const LinkHost(), const WebEntryHost(), const ForumLinkHost(), const _PetHost()],
+        children: [page, const LinkHost(), const WebEntryHost()],
       ),
     );
   }
 }
 
-/// The floating pet outside the app, as on the native home: it hears every
-/// pet state, and its menu's 「宠物设置」 opens the settings page here.
-class _PetHost extends ConsumerStatefulWidget {
-  const _PetHost();
-
-  @override
-  ConsumerState<_PetHost> createState() => _PetHostState();
-}
-
-class _PetHostState extends ConsumerState<_PetHost> {
-  StreamSubscription<void>? _settings;
-
-  @override
-  void initState() {
-    super.initState();
-    _settings = ref.read(petOverlayChannelProvider).settingsRequests.listen((_) {
-      if (mounted) unawaited(PetSettingsPage.open(context));
-    });
-  }
-
-  @override
-  void dispose() {
-    unawaited(_settings?.cancel());
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    ref.listen<void>(petOverlayBridgeProvider, (_, _) {});
-    return const SizedBox.shrink();
-  }
-}
-
 /// The active host has no web page the app can reach right now (not yet
-/// connected, a DSH Remote host without DSH Web, HarmonyOS over DSH Remote):
+/// connected, a DSH Remote host without DSH Web):
 /// say so, with the handle's ways out at hand.
 class _NoWeb extends StatelessWidget {
   const _NoWeb({required this.reason, required this.handle});
@@ -317,57 +276,19 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
   }
 
   Future<void> _onShare(IncomingShare share) async {
-    // Share codes and links open their native pages, as on the native home.
-    if (share.shareCodeFile case final file?) {
-      ref.read(appLinksProvider).add(Uri.file(file.path));
-      return;
-    }
-    if (share.hostedLink case final link?) {
-      ref.read(appLinksProvider).add(link);
-      return;
-    }
-    if (share.shareLink case final link?) {
-      ref.read(appLinksProvider).add(link.appLink);
-      return;
-    }
-    // Read now on Android, where the native cache can drop what waits unread; read
-    // after the answer on HarmonyOS, whose inbox holds it. As on the native home.
-    if (ref.read(operatingSystemProvider) != 'ohos') {
-      final request = await ComposeRequest.fromShare(share, maxBytes: maxWebComposeBytes);
-      if (mounted) await _compose(request);
-      return;
-    }
-    if (!mounted || !await DiscardGuard.confirmLeave(context) || !mounted) {
-      return ComposeRequest.discardShare(share);
-    }
+    // Generic Android share intake is already normalized by ComposeRequest.
     final request = await ComposeRequest.fromShare(share, maxBytes: maxWebComposeBytes);
-    if (mounted) _open(request);
+    if (mounted) await _compose(request);
   }
 
   Future<void> _onEntry(LauncherEntry entry) async {
     final generation = ++_entryGeneration;
-    if (entry is OpenChatEntry) {
-      // A cold start may still be reading her saved sessions.
-      await ref.read(companionSessionsProvider.notifier).ready;
-      if (!mounted) return;
-      entry = entry.forCompanion(ref.read(companionSessionFilterProvider), active: ref.read(activeHostProvider));
-    }
     switch (entry) {
       case NewChatEntry(:final text):
-        // Dictation is the native composer's; Siri's supplied text still
-        // belongs in the web composer, without sending it.
         if (mounted) {
-          final request = ref.read(operatingSystemProvider) == 'ios' && text.isNotEmpty
-              ? ComposeRequest(text: text)
-              : null;
+          final request = text.isNotEmpty ? ComposeRequest(text: text) : null;
           await _compose(request);
         }
-      case ScreenshotEntry(:final path):
-        await _onShare(
-          IncomingShare(
-            files: [SharedFile(path: path, name: path.split('/').last)],
-          ),
-        );
       case OpenChatEntry(:final host, :final sessionId):
         if (!mounted || !await DiscardGuard.confirmLeave(context) || !mounted) return;
         if (host.kind == HostKind.ssh) {
@@ -386,19 +307,6 @@ class _WebEntryHostState extends ConsumerState<WebEntryHost> {
         // The page follows the current conversation (WebHome).
         ref.read(activeHostProvider.notifier).select(host);
         ref.read(currentSessionProvider.notifier).select(sessionId);
-      case OpenCompanionTaskEntry(:final taskId, :final taskRev):
-        if (mounted) {
-          await Navigator.of(context, rootNavigator: true).push(
-            MaterialPageRoute<void>(
-              builder: (_) => CompanionTasksPage(taskId: taskId, openedRevision: taskRev),
-            ),
-          );
-        }
-      case CompanionAssistantEntry():
-        if (mounted) await openCompanionAssistant(context, ref, entry);
-      case OpenCompanionEntry(:final room):
-        // As on the native home: her room, never the page's conversation.
-        if (room && mounted) await showCompanionRoom(context, ref);
     }
   }
 

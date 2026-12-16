@@ -9,7 +9,6 @@ import '../../state/onboarding_state.dart';
 import '../../state/settings_state.dart';
 import '../common/field_paste.dart';
 import '../providers/provider_widgets.dart' show FormBottomBar;
-import '../settings/credential_recovery_dialog.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -98,11 +97,9 @@ class _ApiKeyPageState extends ConsumerState<ApiKeyPage> with FieldPaste<ApiKeyP
     try {
       await ref.read(settingsProvider.notifier).setApiKey(key);
       await ref.read(onboardingPrefsProvider.notifier).setKeySkipped(false);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
-      // Not saved again by itself after clearing: the field still has the key.
-      if (await offerCredentialRecovery(context, ref, e) || !mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.shellSaveTryAgain)));
       return;
     }

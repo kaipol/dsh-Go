@@ -1,6 +1,6 @@
 // The fixed vocabulary of `$DSH_HOME/dsh-go/ui.json` v1. The same lists and
-// limits are in the skill's `schema.json` (assets/skills/dsh-go-ui/), which the
-// zero-dependency checker `check.mjs` reads;
+// limits are in `tool/ui_skill/schema.json`, which the zero-dependency checker
+// `scripts/check.mjs` reads. Run `python3 tool/ui_skill_sync.py` to bundle them.
 // test/ui_config/schema_sync_test.dart keeps the two equal, and the shared
 // fixtures keep both validators' output equal.
 
@@ -25,7 +25,6 @@ abstract final class UiSchema {
     'density',
     'hide',
     'theme',
-    'pet',
     'shortcuts',
     'plugins',
   ];
@@ -48,7 +47,7 @@ abstract final class UiSchema {
   static const suggestionTitleMax = 20;
   static const suggestionSubtitleMax = 40;
 
-  // ── drawer, density, hide, theme, pet ──────────────────────────────────
+  // ── drawer, density, hide, theme ────────────────────────────────────────
 
   /// lib/state/drawer_view_state.dart: pinned, folders, then `SessionDay`.
   static const drawerGroups = ['pinned', 'folders', 'today', 'yesterday', 'thisWeek', 'earlier'];
@@ -79,7 +78,6 @@ abstract final class UiSchema {
 
   /// `AppAccent.presets` ids (lib/ui/theme/accent.dart).
   static const accentPresets = ['mist', 'daiqing', 'dusk', 'turquoise', 'amber', 'graphite'];
-  static const petPositions = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 
   // ── shortcuts ──────────────────────────────────────────────────────────
 
@@ -148,11 +146,7 @@ abstract final class UiSchema {
     'cordis',
     'agent-team',
     'cot-translation',
-    'voice-input',
-    'forum',
-    'community',
     'ds-bot',
-    'share-profile',
     'search',
     'notifications',
     'workspaces',
@@ -160,7 +154,6 @@ abstract final class UiSchema {
     'account',
     'remote',
     'phone',
-    'system-actions',
     'engine',
     'diagnostics',
     'web',

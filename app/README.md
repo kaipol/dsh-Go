@@ -1,29 +1,30 @@
-# app
+# DSH Go for Android
 
-DSH Go 的 Flutter 应用：共享 Dart 界面与 Riverpod 状态（`lib/`），以及 Android（`android/` Kotlin）、iOS（`ios/` Swift/WidgetKit）、HarmonyOS（`ohos/` ArkTS）三端原生宿主。
+[简体中文](#android-应用) · [English](#android-app)
 
-- 全局架构与按功能找文件矩阵：[docs/architecture.md](../docs/architecture.md)
-- 构建、验证与贡献契约：[README.md](../README.md)、[CONTRIBUTING.md](../CONTRIBUTING.md)
-- iOS / HarmonyOS 工程说明：[ios/README.md](ios/README.md)、[ohos/README.md](ohos/README.md)
+## Android 应用
 
-## 常用检查
+DSH Go 仅支持 Android。[lib/](lib/) 包含 Flutter 界面与 Riverpod 状态，[android/](android/) 是 Kotlin 原生宿主。本机引擎运行时无需 Root。开发入口见[架构地图](../docs/architecture.md)、[构建说明](../README.md#从源码构建)和[贡献指南](../CONTRIBUTING.md)。
+
+- [Root Shell](../docs/guide/zh/04-phone-control.md#root-shell) 默认关闭，与 Android Shell 和工作区终端分别管理。设备需要已有 Root 权限，每条命令执行前都要在手机上单独确认。停止命令不能撤销已做的更改。
+
+## Android app
+
+DSH Go runs on Android only. [lib/](lib/) contains the Flutter UI and Riverpod state. [android/](android/) contains the Kotlin host. The local engine runs without root. See the [architecture map](../docs/architecture.md), [build instructions](../README.en.md#build-from-source) and [contribution guide](../CONTRIBUTING.en.md).
+
+- [Root Shell](../docs/guide/en/04-phone-control.md#root-shell) is off by default and independent of Android Shell and the workspace terminal. It requires root access and a separate prompt on the phone for every command. Stopping a command cannot undo earlier changes.
+
+## 常用检查 / Common checks
+
+在仓库根目录运行以下命令。Run these commands from the repository root.
 
 ```sh
 (cd app && flutter pub get && flutter analyze && flutter test)
 python3 app/tool/l10n_merge.py --check
 python3 app/tool/guide_sync.py --check
+python3 app/tool/ui_skill_sync.py --check
 ```
 
-## 手工串门文字评测（`tool/social_visit_eval.dart`）
+手机操控、Root Shell、PRoot、直接启动和应用更新需在 Android 真机验证。诊断包发出前请人工检查。详见[安全报告说明](../SECURITY.md)。
 
-不纳入普通 CI；使用真实模型生成外出名片与串门对白供人工评分（产物写入 `app/build/social-visit-eval/<UTC时间戳>.md`，比较模式另出 `-reveal.md`）：
-
-```sh
-cd app && flutter pub get
-DEEPSEEK_API_KEY=... SOCIAL_VISIT_CASE=rain-tea dart tool/social_visit_eval.dart
-DEEPSEEK_API_KEY=... SOCIAL_VISIT_CASE=rain-tea SOCIAL_VISIT_COMPARE=1 dart tool/social_visit_eval.dart
-```
-
-- `DEEPSEEK_API_KEY`：必需（缺省打印跳过并以 0 退出）。
-- `SOCIAL_VISIT_CASE`：精确匹配 `test/companion/social/fixtures/visit_cases.json` 的 `id`（省略则全量运行）。
-- `SOCIAL_VISIT_COMPARE=1`：A/B 盲评整段与逐轮生成（脚本底层调 `flutter test --no-pub tool/social_visit_eval_test.dart`）。
+Verify phone control, Root Shell, PRoot, direct startup and app updates on a physical Android device. Review diagnostic exports manually before sending them. See the [security policy](../SECURITY.en.md).

@@ -64,7 +64,7 @@ void main() {
       'a reminder handed to the system',
       ToolStatus.succeeded,
       _json('succeeded', 'reminder_scheduled', 'unknown', true, 'reminder_scheduled'),
-      _zh.harmonyReminderSet,
+      _zh.phoneReminderSet,
       _zh.systemActionsResultReminder,
       false,
     ),
@@ -143,7 +143,7 @@ void main() {
     AppLocale.use(AppLocale.en);
     addTearDown(() => AppLocale.use(AppLocale.zhCN));
     final en = lookupL10n(AppLocale.en);
-    expect(ToolView.of(view).phoneResult!.sentence, en.harmonyReminderRefused);
+    expect(ToolView.of(view).phoneResult!.sentence, en.phoneReminderRefused);
     expect(ToolView.of(view).phoneResult!.word, en.systemActionsNotRun);
   });
 

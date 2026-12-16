@@ -13,11 +13,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
-import '../../../state/android_features.dart';
 import '../../../state/appearance_state.dart';
 import '../../../state/settings_state.dart';
 import '../../../ui_config/ui_config.dart';
-import '../../../wallpaper/wallpaper_import.dart';
 import '../../common/expand_reveal.dart';
 import '../../common/pressable.dart';
 import '../../shell/page_frame.dart';
@@ -76,7 +74,7 @@ class AppearanceEntryTile extends ConsumerWidget {
 class AppearancePage extends ConsumerWidget {
   const AppearancePage({super.key, this.showThemePacks});
 
-  /// Whether to show the declarative Theme Packs & Workshop section.
+  /// Whether to show the declarative Theme Packs section.
   /// Defaults to true inside the real app shell ([ThemeRevealHost]).
   final bool? showThemePacks;
 
@@ -85,8 +83,6 @@ class AppearancePage extends ConsumerWidget {
     final l10n = context.l10n;
     final appearance = ref.watch(appearanceProvider);
     final wallpaper = ref.watch(wallpaperAccentProvider).value;
-    // A picture as a launcher shortcut: Android and HarmonyOS, not iOS.
-    final pictureShortcut = ref.watch(operatingSystemProvider) != 'ios';
     final includeThemePacks = showThemePacks ?? ThemeRevealHost.presentIn(context);
     return AppPage.list(
       title: l10n.pluginsTheme,
@@ -111,7 +107,7 @@ class AppearancePage extends ConsumerWidget {
           title: l10n.pluginsAppIcon,
           children: [
             SpotAnchor(spot: Spots.appIcon, child: const AppIconPicker()),
-            if (pictureShortcut) const IconShortcutTile(),
+            const IconShortcutTile(),
           ],
         ),
         SettingsSection(
@@ -121,14 +117,11 @@ class AppearancePage extends ConsumerWidget {
         ),
         SettingsSection(
           title: l10n.wallpaperTitle,
-          footer: Text(WallpaperImport.videosHere ? l10n.wallpaperFooterMedia : l10n.wallpaperFooter),
+          footer: Text(l10n.wallpaperFooterMedia),
           children: [SpotAnchor(spot: Spots.wallpaper, child: const WallpaperSection())],
         ),
         if (includeThemePacks)
-          SettingsSection(
-            title: AppLocale.isEnglish ? 'Theme Packs & Workshop' : '主题包与创意工坊',
-            children: const [ThemePacksSection()],
-          ),
+          SettingsSection(title: AppLocale.isEnglish ? 'Theme Packs' : '主题包', children: const [ThemePacksSection()]),
       ],
     );
   }

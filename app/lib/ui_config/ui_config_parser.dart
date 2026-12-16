@@ -2,7 +2,7 @@
 // with a JSON Pointer and a short reason, the rest applies. A file that cannot
 // be read as a whole (syntax, size, version) keeps the last good configuration.
 //
-// `assets/skills/dsh-go-ui/check.mjs` is this file's twin for the agent on the
+// `tool/ui_skill/scripts/check.mjs` is this file's twin for the agent on the
 // Host: same traversal order, same pointers, same words. Change both together;
 // test/ui_config/check_mjs_parity_test.dart runs the shared fixtures through
 // each.
@@ -26,7 +26,6 @@ abstract final class UiMessages {
   static String get notObject => appL10n.shellConfigNotObject;
   static String get notArray => appL10n.shellConfigNotArray;
   static String get notString => appL10n.shellConfigNotString;
-  static String get notBool => appL10n.shellConfigNotBool;
   static String get empty => appL10n.shellConfigEmpty;
   static String get unknownKey => appL10n.shellConfigUnknownKey;
   static String get duplicateKey => appL10n.shellConfigDuplicateKey;
@@ -55,7 +54,6 @@ abstract final class UiMessages {
   static String get badUrl => appL10n.shellConfigBadUrl;
   static String get accentFormat => appL10n.shellConfigAccentFormat;
   static String get accentBoth => appL10n.shellConfigAccentBoth;
-  static String get petId => appL10n.shellConfigPetId;
   static String get keysFormat => appL10n.shellConfigKeysFormat;
   static String get systemKey => appL10n.shellConfigSystemKey;
   static String get needModifier => appL10n.shellConfigNeedModifier;
@@ -109,7 +107,6 @@ final _commandName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9:._-]{0,63}$');
 final _httpsUrl = RegExp(r'^https://([A-Za-z0-9-]+\.)*[A-Za-z0-9-]+(:[0-9]{1,5})?([/?#][^\s]*)?$');
 final _badPercent = RegExp(r'%(?![0-9A-Fa-f]{2})');
 final _hexColor = RegExp(r'^#[0-9A-Fa-f]{6}$');
-final _petId = RegExp(r'^[a-z0-9][a-z0-9-]{0,63}$');
 final _slot = RegExp(r'^[a-z][A-Za-z0-9-]*(\.[A-Za-z0-9-]+)*$');
 final _package = RegExp(r'^(@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$');
 
@@ -184,7 +181,6 @@ class _Validator {
     var hide = <UiHideItem>[];
     UiThemeMode? themeMode;
     UiAccent? accent;
-    UiPetSpec? pet;
     List<UiShortcut>? shortcuts;
     var seats = <String, Map<String, UiSeatMode>>{};
 
@@ -272,8 +268,6 @@ class _Validator {
               }
             }
           }
-        case 'pet':
-          pet = petSpec(value, p);
         case 'shortcuts':
           shortcuts = shortcutList(value, p);
         case 'plugins':
@@ -297,7 +291,6 @@ class _Validator {
       hide: List.unmodifiable(hide),
       themeMode: themeMode,
       accent: accent,
-      pet: pet,
       shortcuts: shortcuts,
       seats: seats,
       entries: Map.unmodifiable(entries),
@@ -628,45 +621,6 @@ class _Validator {
       entry(UiSettingKey.hide(hidden), ip, true);
     }
     return out;
-  }
-
-  // ── pet ──────────────────────────────────────────────────────────────────
-
-  UiPetSpec? petSpec(Object? value, String pointer) {
-    final map = object(value, pointer);
-    if (map == null) return null;
-    String? id;
-    UiPetPosition? position;
-    bool? quiet;
-    for (final MapEntry(key: k, value: field) in map.entries) {
-      final fp = child(pointer, k);
-      switch (k) {
-        case 'id':
-          if (field is! String) {
-            issue(fp, UiMessages.notString);
-          } else if (!_petId.hasMatch(field)) {
-            issue(fp, UiMessages.petId);
-          } else {
-            id = field;
-          }
-        case 'position':
-          if (choice(field, fp, UiSchema.petPositions) case final wire?) {
-            position = UiPetPosition.values.firstWhere((p) => p.wire == wire);
-          }
-        case 'quiet':
-          if (field is bool) {
-            quiet = field;
-          } else {
-            issue(fp, UiMessages.notBool);
-          }
-        default:
-          issue(fp, UiMessages.unknownKey, UiIssueKind.ignored);
-      }
-    }
-    if (id == null && position == null && quiet == null) return null;
-    final spec = UiPetSpec(id: id, position: position, quiet: quiet);
-    entry(UiSettingKey.pet, pointer, spec.toJson());
-    return spec;
   }
 
   // ── shortcuts ────────────────────────────────────────────────────────────

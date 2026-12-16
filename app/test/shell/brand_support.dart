@@ -1,6 +1,5 @@
-// Measured checks for a brand lockup (`BrandLockup`), shared by the drawer, the
-// share card and the brand tests: the glyph's visual centre on the word's
-// x-height centre (cap-height centre for capitals), measured on the ink of the
+// Measured checks for a brand lockup (`BrandLockup`), shared by the drawer
+// and brand tests: the glyph's visual centre on the word's x-height centre
 // font actually drawn; the glyph's height and the gap fixed shares of the word's
 // drawn size, the same in every lockup.
 

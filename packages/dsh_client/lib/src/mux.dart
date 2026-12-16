@@ -33,7 +33,6 @@ import 'dart:math';
 
 import 'carrier.dart';
 import 'connection.dart';
-import 'companion_signals.dart';
 import 'errors.dart';
 import 'json.dart';
 import 'models.dart';
@@ -69,14 +68,16 @@ class MuxReadyWait {
 /// Metadata-only receipt captured before asynchronous event delivery. It does
 /// not retain event content, approval arguments, titles or messages.
 final class MuxEventProvenance {
+  static final _clock = Stopwatch()..start();
+
   MuxEventProvenance._(this.mux, this.generation)
     : observedAt = DateTime.now().toUtc(),
-      receivedMonotonicMs = companionMonotonicMs();
+      receivedMonotonicMs = _clock.elapsedMilliseconds;
   final DshMux mux;
   final MuxGeneration generation;
   final DateTime observedAt;
   final int receivedMonotonicMs;
-  int get ageMs => companionMonotonicMs() - receivedMonotonicMs;
+  int get ageMs => _clock.elapsedMilliseconds - receivedMonotonicMs;
   bool get current => identical(mux.generation, generation);
 }
 

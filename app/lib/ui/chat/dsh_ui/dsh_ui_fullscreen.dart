@@ -16,7 +16,7 @@
 //
 // Full screen the piece grows out of where it was in the card (reduced
 // motion: there at once) onto a page of the card's own colour, a close key
-// top left, save and share keys top right (a picture of the piece as the
+// top left and save to Photos at the top right. A plot can be zoomed and panned,
 // card draws it, see `dsh_ui_actions_image.dart`). A plot can be zoomed and panned, its formulas sampled again for
 // what is shown ([DshUiPlotZoom]); a long category chart scrolls sideways
 // and pinches ([DshUiChartFull]); a table scrolls both ways under a pinned
@@ -35,7 +35,7 @@ import '../../common/side_insets.dart';
 import '../../shell/page_frame.dart' show GlassIconButton;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
-import '../widgets/image_actions.dart' show GallerySaveButton, shareImageFile;
+import '../widgets/image_actions.dart' show GallerySaveButton;
 import 'dsh_ui_actions_image.dart';
 import 'dsh_ui_fullscreen_chart.dart';
 import 'dsh_ui_fullscreen_table.dart';
@@ -456,11 +456,6 @@ class _FullscreenPageState extends State<_FullscreenPage> with DshUiPictureTaker
                         children: [
                           if (node is DshUiPlot) _ResetKey(zoom: _zoom),
                           GallerySaveButton(load: _picture, name: widget.title),
-                          GlassIconButton(
-                            icon: AppIcons.share,
-                            tooltip: l10n.viewCardShareImage,
-                            onPressed: () => unawaited(shareImageFile(context, _picture, name: widget.title)),
-                          ),
                         ],
                       ),
                     ),

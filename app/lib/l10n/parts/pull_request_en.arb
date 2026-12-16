@@ -48,5 +48,15 @@
   "pullRequestAnonymous": "Not signed in to GitHub: public repositories only, and GitHub allows 60 requests an hour per network",
   "pullRequestSignOut": "Sign out",
   "pullRequestSignInTitle": "Sign in to GitHub for PRs",
-  "pullRequestSignInLead": "Signed in, private repositories' pull requests and CI show too. GitHub's repo scope also allows writing; the app only uses it to read pull requests, checks and reviews. The token stays on this device and only goes to api.github.com. Revoke it any time in GitHub's Settings › Applications."
+  "pullRequestSignInLead": "Signed in, private repositories' pull requests and CI show too. GitHub's repo scope also allows writing; the app only uses it to read pull requests, checks and reviews. The token stays on this device and only goes to api.github.com. Revoke it any time in GitHub's Settings › Applications.",
+  "pullRequestSignInPreparing": "Getting a code from GitHub…",
+  "pullRequestSignInSteps": "Enter this code on GitHub's verification page and authorize, then come back here.",
+  "pullRequestSignInOpen": "Copy and open GitHub",
+  "pullRequestSignInCopied": "Code copied",
+  "pullRequestSignInWaiting": "Waiting for you to authorize on GitHub…",
+  "pullRequestSignInExpired": "The code expired.",
+  "pullRequestSignInDenied": "You cancelled the authorization on GitHub.",
+  "pullRequestSignInNetwork": "Can't reach GitHub. Check the connection and try again.",
+  "pullRequestSignInUnconfigured": "GitHub sign-in isn’t configured for this build.",
+  "pullRequestSignInAgain": "Get a new code"
 }

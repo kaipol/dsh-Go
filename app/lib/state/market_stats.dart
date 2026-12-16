@@ -13,17 +13,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../remote/secret_store.dart';
 import '../secrets/secure_storage.dart';
-import '../usage/usage_stats.dart';
 
-// ── Shared engagement contract constants ─────────────────────────────────────
+// ── Plugin market engagement contract constants ──────────────────────────────
 
-/// Dedicated secure-storage slot for market & workshop voting/install signing.
-/// Strictly separate from `companion.social.identity.v1`.
+/// Dedicated secure-storage slot for signing plugin reactions and likes.
 const marketVoterIdentityKey = 'market.voter.identity.v1';
-
-/// Header sent on client-tracked workshop downloads so the Worker skips
-/// passive server-side counting and avoids double-counting.
-const marketClientTelemetryHeader = 'X-Market-Client-Telemetry';
 
 /// Ordered read sources for the public engagement snapshot (`stats.json`).
 const marketStatsUrls = <String>[
@@ -46,7 +40,7 @@ const marketStatsFresh = Duration(minutes: 10);
 /// Maximum size accepted for `stats.json` responses.
 const _maxMarketStatsBytes = 2 * 1024 * 1024;
 
-/// Fixed whitelist of bilingual reaction tags shared across plugins & workshop.
+/// Fixed whitelist of bilingual reaction tags available in the plugin market.
 const marketReactionWhitelist = <String>['stable', 'adapted', 'useful', 'cute', 'polished', 'fun'];
 
 const _marketReactionWhitelistSet = <String>{'stable', 'adapted', 'useful', 'cute', 'polished', 'fun'};
@@ -54,11 +48,13 @@ const _marketReactionWhitelistSet = <String>{'stable', 'adapted', 'useful', 'cut
 /// Maximum reaction tags one device may pick per target item.
 const marketMaxReactionsPerTarget = 2;
 
-/// Canonical target key for a plugin package.
-String pluginStatsTarget(String packageName) => 'plugin:$packageName';
+const _pluginTargetPrefix = 'plugin:';
 
-/// Canonical target key for a workshop entry (`kind` in `pet|companion|theme`).
-String workshopStatsTarget(String kind, String id) => 'workshop:$kind/$id';
+/// Canonical target key for a plugin package.
+String pluginStatsTarget(String packageName) => '$_pluginTargetPrefix$packageName';
+
+bool _isPluginTarget(String target) =>
+    target.startsWith(_pluginTargetPrefix) && target.length > _pluginTargetPrefix.length;
 
 /// Filters [tags] to the fixed whitelist, deduplicating in order and capping
 /// at [marketMaxReactionsPerTarget].
@@ -91,7 +87,7 @@ class _MarketSecretStore implements SecretStore {
 
 final marketVoterIdentityStoreProvider = Provider<SecretStore>((ref) => const _MarketSecretStore());
 
-/// Unpadded base64url encoder matching the Worker's `decodeFishBase64`.
+/// Unpadded base64url encoding for the market signing protocol.
 String encodeMarketBase64(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 
 /// Strict unpadded base64url decoder expecting exactly [length] bytes.
@@ -214,15 +210,6 @@ int _nonNegativeInt(Object? raw) {
   return 0;
 }
 
-int? _positiveIntOrNull(Object? raw) {
-  if (raw is int) return raw > 0 ? raw : null;
-  if (raw is num) {
-    final value = raw.toInt();
-    return value > 0 ? value : null;
-  }
-  return null;
-}
-
 Map<String, int> _parseReactionCounts(Object? raw) {
   if (raw is! Map) return const {};
   final parsed = <String, int>{};
@@ -235,7 +222,7 @@ Map<String, int> _parseReactionCounts(Object? raw) {
   return parsed.isEmpty ? const {} : Map<String, int>.unmodifiable(parsed);
 }
 
-/// Aggregated public stats for one plugin or workshop item.
+/// Aggregated public stats for one plugin.
 @immutable
 class ItemEngagementStats {
   const ItemEngagementStats({
@@ -243,7 +230,6 @@ class ItemEngagementStats {
     this.likes = 0,
     this.recentScore = 0,
     this.reactions = const {},
-    this.authorIslandNo,
   });
 
   static const empty = ItemEngagementStats();
@@ -252,9 +238,6 @@ class ItemEngagementStats {
   final int likes;
   final int recentScore;
   final Map<String, int> reactions;
-
-  /// Whale Island serial number of a workshop author, when claimed.
-  final int? authorIslandNo;
 
   /// True when either downloads or likes are non-zero (used to keep cold-start
   /// cards free of `0` counters).
@@ -270,7 +253,6 @@ class ItemEngagementStats {
     likes: _nonNegativeInt(json['l']),
     recentScore: _nonNegativeInt(json['t']),
     reactions: _parseReactionCounts(json['r']),
-    authorIslandNo: _positiveIntOrNull(json['is']),
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -278,7 +260,6 @@ class ItemEngagementStats {
     'l': likes,
     't': recentScore,
     if (reactions.isNotEmpty) 'r': reactions,
-    if (authorIslandNo != null) 'is': authorIslandNo,
   };
 
   ItemEngagementStats copyWith({
@@ -286,13 +267,11 @@ class ItemEngagementStats {
     int? likes,
     int? recentScore,
     Map<String, int>? reactions,
-    int? Function()? authorIslandNo,
   }) => ItemEngagementStats(
     downloads: downloads ?? this.downloads,
     likes: likes ?? this.likes,
     recentScore: recentScore ?? this.recentScore,
     reactions: reactions == null ? this.reactions : Map<String, int>.unmodifiable(reactions),
-    authorIslandNo: authorIslandNo == null ? this.authorIslandNo : authorIslandNo(),
   );
 
   @override
@@ -302,7 +281,6 @@ class ItemEngagementStats {
           downloads == other.downloads &&
           likes == other.likes &&
           recentScore == other.recentScore &&
-          authorIslandNo == other.authorIslandNo &&
           mapEquals(reactions, other.reactions);
 
   @override
@@ -310,38 +288,26 @@ class ItemEngagementStats {
     downloads,
     likes,
     recentScore,
-    authorIslandNo,
     Object.hashAllUnordered(reactions.entries.map((e) => Object.hash(e.key, e.value))),
   );
 }
 
-/// Parsed `stats.json` (schema 1) snapshot for plugins and workshop items.
+/// Parsed `stats.json` (schema 1) snapshot for the plugin market.
 @immutable
 class MarketStatsSnapshot {
-  const MarketStatsSnapshot({
-    this.generatedAt,
-    this.plugins = const {},
-    this.workshop = const {},
-  });
+  const MarketStatsSnapshot({this.generatedAt, this.plugins = const {}});
 
   static const empty = MarketStatsSnapshot();
 
   final DateTime? generatedAt;
   final Map<String, ItemEngagementStats> plugins;
-  final Map<String, ItemEngagementStats> workshop;
 
-  bool get isEmpty => plugins.isEmpty && workshop.isEmpty;
+  bool get isEmpty => plugins.isEmpty;
 
   ItemEngagementStats? pluginStats(String pkg) => plugins[pkg];
 
-  ItemEngagementStats? workshopStats(String kind, String id) => workshop['$kind/$id'];
-
-  /// Looks up a canonical target key (`plugin:<pkg>` or `workshop:<kind>/<id>`).
-  ItemEngagementStats? statsForTarget(String target) {
-    if (target.startsWith('plugin:')) return plugins[target.substring('plugin:'.length)];
-    if (target.startsWith('workshop:')) return workshop[target.substring('workshop:'.length)];
-    return null;
-  }
+  ItemEngagementStats? statsForTarget(String target) =>
+      _isPluginTarget(target) ? plugins[target.substring(_pluginTargetPrefix.length)] : null;
 
   static MarketStatsSnapshot parseText(String text) {
     final Object? decoded;
@@ -368,23 +334,17 @@ class MarketStatsSnapshot {
     }
     final generatedAtRaw = json['generatedAt'];
     final generatedAt = generatedAtRaw is String ? DateTime.tryParse(generatedAtRaw) : null;
-    Map<String, ItemEngagementStats> parseMap(Object? raw) {
-      if (raw is! Map) return const {};
-      final map = <String, ItemEngagementStats>{};
+    final raw = json['plugins'];
+    final plugins = <String, ItemEngagementStats>{};
+    if (raw is Map) {
       for (final entry in raw.entries) {
         final key = entry.key;
         final value = entry.value;
         if (key is! String || value is! Map) continue;
-        map[key] = ItemEngagementStats.fromJson(value.cast<String, Object?>());
+        plugins[key] = ItemEngagementStats.fromJson(value.cast<String, Object?>());
       }
-      return map.isEmpty ? const {} : Map<String, ItemEngagementStats>.unmodifiable(map);
     }
-
-    return MarketStatsSnapshot(
-      generatedAt: generatedAt,
-      plugins: parseMap(json['plugins']),
-      workshop: parseMap(json['workshop']),
-    );
+    return MarketStatsSnapshot(generatedAt: generatedAt, plugins: Map.unmodifiable(plugins));
   }
 }
 
@@ -565,8 +525,25 @@ class MarketApiException implements Exception {
 
 typedef MarketLikeResponse = ({String target, bool liked, int downloads, int likes});
 typedef MarketReactionsResponse = ({String target, List<String> tags, Map<String, int> reactions});
-typedef MarketInstallResponse = ({String target, int downloads, int likes, bool counted});
 typedef MarketMeResponse = ({Set<String> likes, Map<String, List<String>> reactions});
+
+MarketMeResponse _parseMyEngagement(Map<Object?, Object?> json) {
+  final likes = <String>{};
+  if (json['likes'] case final List<Object?> list) {
+    likes.addAll(list.whereType<String>().where(_isPluginTarget));
+  }
+  final reactions = <String, List<String>>{};
+  if (json['reactions'] case final Map<Object?, Object?> raw) {
+    for (final entry in raw.entries) {
+      final key = entry.key;
+      final value = entry.value;
+      if (key is! String || !_isPluginTarget(key) || value is! List) continue;
+      final tags = sanitizeMarketReactions(value.whereType<String>());
+      if (tags.isNotEmpty) reactions[key] = tags;
+    }
+  }
+  return (likes: Set.unmodifiable(likes), reactions: Map.unmodifiable(reactions));
+}
 
 /// HTTP client for `/api/market/v1/*` with Ed25519 request signing.
 class MarketApiClient {
@@ -622,43 +599,9 @@ class MarketApiClient {
     );
   }
 
-  Future<MarketInstallResponse> postInstall(
-    MarketVoterIdentity identity, {
-    required String target,
-  }) async {
-    final json = await _sendJson(
-      'POST',
-      '/api/market/v1/install',
-      identity: identity,
-      body: {'target': target},
-    );
-    return (
-      target: json['target'] is String ? json['target']! as String : target,
-      downloads: _nonNegativeInt(json['downloads']),
-      likes: _nonNegativeInt(json['likes']),
-      counted: json['counted'] == true,
-    );
-  }
-
   Future<MarketMeResponse> getMe(MarketVoterIdentity identity) async {
     final json = await _sendJson('GET', '/api/market/v1/me', identity: identity);
-    final likes = <String>{};
-    if (json['likes'] case final List<Object?> list) {
-      for (final item in list) {
-        if (item is String && item.isNotEmpty) likes.add(item);
-      }
-    }
-    final reactions = <String, List<String>>{};
-    if (json['reactions'] case final Map<Object?, Object?> raw) {
-      for (final entry in raw.entries) {
-        final key = entry.key;
-        final value = entry.value;
-        if (key is! String || value is! List) continue;
-        final tags = sanitizeMarketReactions(value.whereType<String>());
-        if (tags.isNotEmpty) reactions[key] = tags;
-      }
-    }
-    return (likes: Set<String>.unmodifiable(likes), reactions: Map<String, List<String>>.unmodifiable(reactions));
+    return _parseMyEngagement(json);
   }
 
   Future<Map<String, Object?>> _sendJson(
@@ -911,30 +854,15 @@ class MarketEngagementController extends Notifier<MarketEngagementState> {
         state = state.copyWith(loaded: true);
         return;
       }
-      final persistedLikes = <String>{};
-      if (decoded['likes'] case final List<Object?> likes) {
-        for (final item in likes) {
-          if (item is String && item.isNotEmpty) persistedLikes.add(item);
-        }
-      }
-      final persistedReactions = <String, List<String>>{};
-      if (decoded['reactions'] case final Map<Object?, Object?> reactions) {
-        for (final entry in reactions.entries) {
-          final key = entry.key;
-          final value = entry.value;
-          if (key is! String || value is! List) continue;
-          final clean = sanitizeMarketReactions(value.whereType<String>());
-          if (clean.isNotEmpty) persistedReactions[key] = clean;
-        }
-      }
+      final persisted = _parseMyEngagement(decoded);
       // Merge without clobbering any targets already modified during this session.
       final mergedLikes = <String>{
-        for (final t in persistedLikes)
+        for (final t in persisted.likes)
           if (!_touchedLikes.contains(t)) t,
         ...state.likedTargets,
       };
       final mergedReactions = <String, List<String>>{
-        for (final entry in persistedReactions.entries)
+        for (final entry in persisted.reactions.entries)
           if (!_touchedReactions.contains(entry.key)) entry.key: entry.value,
         ...state.myReactions,
       };
@@ -1160,45 +1088,6 @@ class MarketEngagementController extends Notifier<MarketEngagementState> {
     }
   }
 
-  /// Checks whether anonymous telemetry is currently enabled in user settings.
-  Future<bool> _isAnonymousStatsEnabled() async {
-    final usage = ref.read(usageStatsProvider);
-    if (usage.loaded) return usage.enabled;
-    if (!usage.enabled) return false;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      return prefs.getBool(UsageStatsController.enabledKey) ?? usage.enabled;
-    } catch (_) {
-      return usage.enabled;
-    }
-  }
-
-  /// Fire-and-forget install report (`POST /api/market/v1/install`).
-  /// Respects the anonymous usage statistics opt-out toggle and never throws.
-  Future<void> reportInstall(String target) async {
-    try {
-      if (!await _isAnonymousStatsEnabled()) return;
-      if (!ref.mounted) return;
-      final identity = await ref.read(marketVoterIdentityProvider.future);
-      if (!ref.mounted) return;
-      final response = await ref.read(marketApiClientProvider).postInstall(identity, target: target);
-      if (!ref.mounted) return;
-      final now = _now();
-      state = state.copyWith(
-        overrides: {
-          ...state.overrides,
-          target: (state.overrides[target] ?? ItemStatsOverride(recordedAt: now)).copyWith(
-            downloads: response.downloads,
-            likes: response.likes,
-            recordedAt: now,
-          ),
-        },
-      );
-    } on Object {
-      // Never propagate telemetry errors into install flows.
-    }
-  }
-
   /// Low-frequency on-demand sync with `GET /api/market/v1/me`.
   /// Returns true on success and degrades silently when offline.
   Future<bool> syncMyEngagement() async {
@@ -1226,9 +1115,8 @@ final marketEngagementProvider = NotifierProvider<MarketEngagementController, Ma
   MarketEngagementController.new,
 );
 
-/// Effective engagement stats for a single target (`plugin:<pkg>` or
-/// `workshop:<kind>/<id>`), combining the latest `stats.json` snapshot with
-/// any local optimistic or server-calibrated mutations.
+/// Effective engagement stats for a plugin target, combining the latest
+/// `stats.json` snapshot with any local optimistic or server-calibrated mutations.
 final marketItemStatsProvider = Provider.family<ItemEngagementStats, String>((ref, target) {
   final snapshot = ref.watch(marketStatsProvider).value;
   final base = snapshot?.statsForTarget(target);
@@ -1241,7 +1129,7 @@ final marketItemStatsProvider = Provider.family<ItemEngagementStats, String>((re
 
 // ── Shared sort order & generic engagement sorter ────────────────────────────
 
-/// Sort orders shared across the plugin market and the Creative Workshop.
+/// Sort orders for the official and community plugin catalogs.
 enum MarketSort { defaultOrder, trending, downloads, likes, newest }
 
 /// Sorts [items] stably by [sort] using [statsOf], [dateOf], and optional

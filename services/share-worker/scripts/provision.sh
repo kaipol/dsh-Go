@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
 # Provisions and deploys dshgo-share on our Cloudflare account. Touches only
 # its own resources:
-#   R2 bucket dshgo-share (+ its lifecycle rules), KV namespace
-#   dshgo-share-quota, Worker dshgo-share (+ its ADMIN_KEY secret and its
-#   cron), one Workers Custom Domain (go.<zone>, else s.<zone>), which creates
-#   its own DNS record, and one zone Redirect Rule, found by its description
-#   (the plugin market's files to the public bucket, below). Never reads or
-#   changes other Workers, DNS records, rules or zone settings.
+#   R2 bucket dshgo-share, KV namespace dshgo-share-quota, Worker dshgo-share,
+#   a custom domain (keep the existing one or choose go.<zone>, then s.<zone>)
+#   and one zone Redirect Rule for plugin-market files on the public bucket.
 #
 #   CF_TOKEN_FILE=<file> scripts/provision.sh check    read-only: what exists, which domain
 #   CF_TOKEN_FILE=<file> scripts/provision.sh apply    create what's missing, deploy, e2e
 #   CF_TOKEN_FILE=<file> scripts/provision.sh deploy   redeploy the code only (+ the redirect rule)
-#   … apply|deploy --no-analytics   without the Analytics Engine datasets (wrangler.jsonc), for
-#                                   an account that hasn't enabled it; DSH_ANALYTICS=0 does the same
 #
 # Works from the public tree: the account id and the KV namespace id come from
 # the environment or files outside it (scripts/cloudflare.sh; apply writes the
@@ -26,9 +21,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 die() { echo "provision: $*" >&2; exit 1; }
 mode=${1:-check}
-ANALYTICS=${DSH_ANALYTICS:-1}
-case "${2:-}" in --no-analytics) ANALYTICS=0 ;; --analytics) ANALYTICS=1 ;; '') ;; *) mode=usage ;; esac
-[[ "$mode" =~ ^(check|apply|deploy)$ ]] || { echo "usage: CF_TOKEN_FILE=<file> $0 check|apply|deploy [--no-analytics]" >&2; exit 2; }
+[[ $# -le 1 && "$mode" =~ ^(check|apply|deploy)$ ]] || { echo "usage: CF_TOKEN_FILE=<file> $0 check|apply|deploy" >&2; exit 2; }
 : "${CF_TOKEN_FILE:?set CF_TOKEN_FILE to the API token file}"
 [[ -r "$CF_TOKEN_FILE" ]] || die "can't read CF_TOKEN_FILE"
 source scripts/cloudflare.sh
@@ -40,7 +33,6 @@ ZONE_NAME=${ZONE_NAME:-chimneys.ai}
 WORKER=dshgo-share
 BUCKET=dshgo-share
 KV_TITLE=dshgo-share-quota
-ADMIN_FILE=${ADMIN_FILE:-$HOME/.config/keys/dshgo-share-admin.txt}
 CANDIDATES=("go.$ZONE_NAME" "s.$ZONE_NAME")
 API=${CF_API:-https://api.cloudflare.com/client/v4}
 
@@ -140,14 +132,6 @@ if [[ "$mode" == apply ]]; then
     ok "$res" || die "creating bucket failed: $(jq -c '.errors' <<<"$res") (R2 may need enabling in the dashboard first)"
     echo "created bucket $BUCKET"
   fi
-  # Our bucket only: replaces its rule set with exactly these.
-  res=$(cf PUT "/accounts/$ACCOUNT/r2/buckets/$BUCKET/lifecycle" '{"rules":[
-    {"id":"expire-7d","enabled":true,"conditions":{"prefix":"7d/"},"deleteObjectsTransition":{"condition":{"type":"Age","maxAge":604800}}},
-    {"id":"expire-30d","enabled":true,"conditions":{"prefix":"30d/"},"deleteObjectsTransition":{"condition":{"type":"Age","maxAge":2592000}}},
-    {"id":"abort-multipart","enabled":true,"conditions":{"prefix":""},"abortMultipartUploadsTransition":{"condition":{"type":"Age","maxAge":86400}}}]}')
-  ok "$res" || die "setting lifecycle failed: $(jq -c '.errors' <<<"$res")"
-  echo "lifecycle: 7d/ → 7 days, 30d/ → 30 days"
-
   if [[ -z "$FOUND_KV" ]]; then
     res=$(cf POST "/accounts/$ACCOUNT/storage/kv/namespaces" "{\"title\":\"$KV_TITLE\"}")
     ok "$res" || die "creating KV failed: $(jq -c '.errors' <<<"$res")"
@@ -160,23 +144,12 @@ if [[ "$mode" == apply ]]; then
     KV_ID=$FOUND_KV
     echo "kv id written to $KV_ID_FILE"
   fi
-
-  if [[ ! -s "$ADMIN_FILE" ]]; then
-    mkdir -p "$(dirname "$ADMIN_FILE")"
-    (umask 077; openssl rand -base64 33 | tr '+/' '-_' | tr -d '=\n' >"$ADMIN_FILE")
-    chmod 600 "$ADMIN_FILE"
-    echo "admin key written to $ADMIN_FILE"
-  fi
 fi
 
 [[ -n "$FOUND_KV" ]] || die "KV namespace $KV_TITLE is missing: run apply"
 # Our ids and the chosen host, in a copy of wrangler.jsonc next to it.
 wrangler_config "$HOST"
-echo "analytics: $([[ $ANALYTICS == 1 ]] && echo 'on (DOWNLOADS, CHECKS, USAGE)' || echo 'off (--no-analytics)')"
 wr deploy
-if [[ "$mode" == apply ]]; then
-  wr secret put ADMIN_KEY <"$ADMIN_FILE"
-fi
 
 echo "waiting for https://$HOST …"
 for _ in $(seq 1 60); do
@@ -184,7 +157,7 @@ for _ in $(seq 1 60); do
   [[ "$code" == 200 ]] && break
   sleep 5
 done
-node scripts/e2e.mjs "https://$HOST" --admin-key-file "$ADMIN_FILE"
+node scripts/e2e.mjs "https://$HOST"
 
 # ── The plugin market off the Worker ─────────────────────────────────────
 # The cron puts the market's files on the public bucket every 10 minutes

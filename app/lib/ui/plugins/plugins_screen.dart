@@ -9,7 +9,7 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../plugins/native/native_state.dart';
 import '../../runtime/runtime_state.dart';
-import '../../share_code/guest_fs.dart';
+import '../../runtime/guest_fs.dart';
 import '../../state/android_features.dart';
 import '../../state/hosts_state.dart';
 import '../../state/market_stats.dart';

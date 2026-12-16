@@ -17,9 +17,9 @@ Export a diagnostics bundle when reporting bugs (version, device, bounded engine
 
 ### Crashes and automatic failure analysis
 
-- Local records: keeps only bounded error categories, limited app source locations and voice stages (plus process-exit reasons on Android 11+), never exception bodies, recordings or chat text.
+- Local records: keeps only bounded error categories, limited app source locations and read-aloud stages (plus process-exit reasons on Android 11+), never exception bodies, recordings or chat text.
 - Ask the AI: in any local chat, ask it to check the recent crash; supported versions expose a diagnostics tool to read sections on demand without manual exports or Phone control. Safe mode or older runtimes fall back to the published snapshot.
-- **Automatic failure analysis** (off by default): when enabled, and only while foregrounded and connected to the local engine, sends allowlisted version, device/OS, error category, source location, voice stage and exit reason to your local model provider (model charges may apply; chat bodies, recordings, credentials, raw logs and input-method evidence are excluded).
+- **Automatic failure analysis** (off by default): when enabled, and only while foregrounded and connected to the local engine, sends allowlisted version, device/OS, error category, source location, read-aloud stage and exit reason to your local model provider (model charges may apply; chat bodies, recordings, credentials, raw logs and input-method evidence are excluded).
 - Boundaries: runs in a separate tool-free chat without changing your current chat, applying fixes or posting publicly; matching failures are grouped and failed attempts aren't retried automatically. Disabling it, switching hosts or backgrounding stops new requests (sent data cannot be retracted). If local records can't be read or saved, analysis pauses and offers local-only recovery that skips old failures without resending.
 
 ### Input-method or keyboard problems
@@ -36,7 +36,6 @@ Export a diagnostics bundle when reporting bugs (version, device, bounded engine
 - Android (local): disable battery optimization, keep the "engine running" notification, and lock the app in Recents. After full process reclamation, a local engine with saved launch options requests restart (except manual stops or temporary env launches), without replaying interrupted commands or phone actions.
 - Android enhanced keep-alive: supported versions offer separate **Silent audio protection** and **Background location protection** switches (both off by default, active only while a local task runs in the background; higher battery use, still not guaranteed against system kills). Location uses approximate access ("Allow all the time" on Android 10+; adjust via **Current status**), never stores or sends coordinates, and turning the switch off doesn't revoke the system permission.
 - Android (remote): a dedicated service keeps remote connections alive without an app time limit and without starting the local engine; optional silent audio and background location protections are also off by default and never save or send coordinates.
-- iOS: iOS 26 continued tasks remain the default path and can be refused or expired by iOS. Optional audio protection (plays silence, yields to calls/recording) and location protection (needs Always access, never stores coordinates) are off by default and best-effort only. Keep long tasks in the foreground or run them on a remote host.
 - **Notifications**: enable the alert types you want under **Notifications** and allow DSH Go notifications in system settings; remote alerts need the app running and connected.
 
 ## The engine keeps failing to start
@@ -67,34 +66,24 @@ Screen off, locking the phone, or 3 idle minutes without a phone action ends the
 
 Drag the bar to the left, center or right at any height, drag it off a side edge to shrink it to a ball, or tap the icon at its left end (or **Shrink to a ball** in the expanded card). To let it fold away automatically, turn on **Collapse when idle** (off by default) under the floating bar settings so an idle capsule shrinks to a ball on its own; idle balls fade and tuck half off-edge, and you can lower **Idle opacity** further.
 
-## The pet is gone
-
-- Not in chats: if set to **None**, pick a pet again; if hidden for an hour, tap **Show now**.
-- Not outside the app: verify **Show outside the app** is on and overlay permission is granted. **When to show** defaults to **When active** (hides after 5 quiet minutes); if hidden for today, tap **Restore** on the pet page. It also hides while the app is in the foreground or during phone control.
-
-See [Pets](06-pets.md).
-
 ## A plugin is installed but doesn't show up
 
 Ensure the plugin is enabled and restart the engine if prompted. Native UI requires the dsh-go bridge (built into the local engine, usually absent on remote hosts, and not shown over DSH Remote); also check whether a display slot was turned off in the plugin's details. Panels without native UI appear under Plugins in All features; see [Plugins](08-plugins.md).
 
 ## What the app sends
 
-<!-- nav: commonSettings,hubPrivacy,usageStatsTitle -->
-`Settings › Privacy and sharing › Send anonymous usage stats` · [Open](dshgo://open/usage-stats)
+<!-- nav: commonSettings,hubPrivacy -->
+`Settings › Privacy and sharing` · [Open](dshgo://open/privacy)
 
-Anonymous usage statistics are on by default (toggle on the welcome screen or here anytime) and send at most one daily summary for prior days, keyed by a random ID rotated every 90 days:
-
-- Included: app and OS versions, CPU architecture, phone brand and model, vendor OS version, app language, local engine launch mode; daily counts of messages, voice inputs (excluding voice calls), phone control tasks, generations, shares, installed plugins, tavern messages, companion room visits, connected voice calls, and provider-reported input/output token totals (never estimated). While on, installing a plugin or Workshop item also sends one anonymous, deduplicated install count signed with a separate device key to power market rankings. Android also summarizes daily foreground activity, first collection date, feature outcomes, and system-confirmed crashes/ANRs (cannot measure live online users).
-- Never included: accounts, API keys, chats, character cards, files, prompts, host addresses, specific model names, or device IDs like phone number or IMEI.
-- When turned off: stops feature, install and model stats and deletes unsent local data; Android still reports one content-free anonymous daily-activity count. Reports already received by the server cannot be withdrawn.
+- Even when the engine runs on this phone, model requests go to the provider you choose. Phone control may also send relevant screen content and recognized text to that model. Check prompts and attachments before sending.
+- If the current host supports **Upload chat logs to DeepSeek**, you can review or change it here. Check the setting again when you switch hosts.
 
 ## Local text recognition and Google ML Kit
 
 <!-- nav: commonSettings,hubSettingsPhoneControl -->
 `Settings › Phone control`
 
-- Android Phone control uses bundled Google ML Kit Chinese text recognition (`com.google.mlkit:text-recognition-chinese:16.0.1`) by default; turn it off under **More settings** -> **Text recognition**. Recognition runs on device and never sends screenshots or text to Google (they may be sent to your configured model), while Google's SDK collects device model, app version and timing telemetry independently of the anonymous stats switch above.
+- Android Phone control uses bundled Google ML Kit Chinese text recognition (`com.google.mlkit:text-recognition-chinese:16.0.1`) by default; turn it off under **More settings** -> **Text recognition**. Recognition runs on device and never sends screenshots or text to Google (they may be sent to your configured model), while Google's SDK collects device model, app version and timing telemetry.
 - Turning it off prevents new recognition or SDK initialization (in-flight work may finish), without uninstalling the SDK or clearing prior SDK stats.
 - DSH Remote's pairing QR scanner also initializes the shared ML Kit SDK on demand when opened, independently of Phone control; use account sign-in if you prefer not to use QR scanning.
 - See [Google ML Kit terms](https://developers.google.com/ml-kit/terms) and [Android SDK data disclosure](https://developers.google.com/ml-kit/android-data-disclosure).

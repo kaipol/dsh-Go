@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:test/test.dart';
 
+import 'support/session_event_host.dart';
+
 class _Carrier extends DshCarrier {
   Completer<_Link> nextLink = Completer<_Link>();
 
@@ -58,6 +60,43 @@ class _Link implements DshMuxLink {
 const _options = MuxOptions(retryCaps: [Duration.zero]);
 
 void main() {
+  test('queued session status keeps its original receipt across a reconnect', () async {
+    final host = await SessionEventTestHost.start();
+    addTearDown(host.close);
+    final client = await host.connect();
+    final generation = client.mux.generation!;
+    final delivered = Completer<MuxEventReceipt>();
+    final sub =
+        client.mux.hostEventReceipts.where((r) => r.event is SessionStatusEvent).take(1).listen(delivered.complete)
+          ..pause();
+    addTearDown(sub.cancel);
+
+    // An unpaused listener confirms arrival on the old socket before reconnect.
+    final proof = await host.proof(client, session: 's');
+    expect(proof.generation, same(generation));
+    expect(delivered.isCompleted, isFalse);
+    client.mux.reconnect();
+    expect(await client.mux.ready(), isNot(same(generation)));
+    sub.resume();
+    final old = await delivered.future;
+    expect((old.event as SessionStatusEvent).sessionId, 's');
+    expect(old.provenance, same(proof));
+    expect(old.provenance.current, isFalse);
+    expect(old.provenance.ageMs, isNonNegative);
+  });
+
+  test('local request resolution publishes cancellation with current provenance', () async {
+    final host = await SessionEventTestHost.start();
+    addTearDown(host.close);
+    final client = await host.connect();
+    final next = client.mux.hostEventReceipts.firstWhere((r) => r.event is HostRequestCancelledEvent);
+    client.mux.resolvePendingRequest('request-x');
+    final receipt = await next;
+    expect((receipt.event as HostRequestCancelledEvent).eventId, 'request-x');
+    expect(receipt.provenance.current, isTrue);
+    expect(client.mux.provenanceFor(receipt.event), same(receipt.provenance));
+  });
+
   for (final (name, stream) in <(String, Stream<Object?> Function(DshMux))>[
     ('receipts', (mux) => mux.hostEventReceipts),
     ('events', (mux) => mux.hostEvents),

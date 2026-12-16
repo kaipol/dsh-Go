@@ -26,7 +26,6 @@ class AppSettings {
     this.foldCompletedTurns = true,
     this.visualReplies = true,
     this.customProviderIds = const {},
-    this.companionLightModel = 'deepseek-flash',
     this.loaded = false,
   });
 
@@ -79,9 +78,6 @@ class AppSettings {
 
   bool get hasApiKey => apiKey.trim().isNotEmpty;
 
-  /// The DeepSeek model the companion uses in light mode (伙伴小屋 → 她的模型).
-  final String companionLightModel;
-
   /// A DeepSeek key or a custom provider on the local engine.
   bool get hasModelAccess => hasApiKey || customProviderIds.isNotEmpty;
 
@@ -100,7 +96,6 @@ class AppSettings {
     bool? foldCompletedTurns,
     bool? visualReplies,
     Set<String>? customProviderIds,
-    String? companionLightModel,
     bool? loaded,
   }) => AppSettings(
     apiKey: apiKey ?? this.apiKey,
@@ -117,7 +112,6 @@ class AppSettings {
     foldCompletedTurns: foldCompletedTurns ?? this.foldCompletedTurns,
     visualReplies: visualReplies ?? this.visualReplies,
     customProviderIds: customProviderIds ?? this.customProviderIds,
-    companionLightModel: companionLightModel ?? this.companionLightModel,
     loaded: loaded ?? this.loaded,
   );
 }
@@ -144,7 +138,6 @@ class SettingsController extends Notifier<AppSettings> {
   static const _chatTextScaleKey = 'chat_text_scale';
   static const _foldTurnsKey = 'fold_completed_turns';
   static const _visualRepliesKey = 'visual_replies';
-  static const _companionLightModelKey = 'companion_light_model';
   static const _secure = AppSecureStorage();
   late Future<void> _loaded;
 
@@ -217,20 +210,8 @@ class SettingsController extends Notifier<AppSettings> {
       foldCompletedTurns: prefs?.getBool(_foldTurnsKey) ?? true,
       visualReplies: prefs?.getBool(_visualRepliesKey) ?? true,
       customProviderIds: creds.providerIds,
-      companionLightModel: prefs?.getString(_companionLightModelKey) ?? const AppSettings().companionLightModel,
       loaded: true,
     );
-  }
-
-  /// Takes the keys in again once the saved credentials were cleared
-  /// (credential_recovery.dart). Only the keys: invalidating this provider would
-  /// drop [AppSettings.loaded] and the whole app back to the splash.
-  Future<void> reloadCredentials() async {
-    await _loaded;
-    if (!ref.mounted) return;
-    final creds = await _readCredentials(ref.read(providerKeyVaultProvider));
-    if (!ref.mounted) return;
-    state = state.copyWith(apiKey: creds.apiKey, customProviderIds: creds.providerIds);
   }
 
   /// Keeps [key] for the local engine's custom provider [id] (see
@@ -300,12 +281,6 @@ class SettingsController extends Notifier<AppSettings> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_chatTextScaleKey, value);
     if (ref.mounted) state = state.copyWith(chatTextScale: value);
-  }
-
-  Future<void> setCompanionLightModel(String model) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_companionLightModelKey, model);
-    state = state.copyWith(companionLightModel: model);
   }
 
   Future<void> setFoldCompletedTurns(bool value) async {

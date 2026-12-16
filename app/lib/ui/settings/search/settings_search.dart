@@ -107,32 +107,19 @@ const searchLimit = 20;
 /// The results for [query]: settings ([spots], pages and rows) and
 /// 全部功能's cards ([features]), scored by how they matched plus how often
 /// people come for them, best first, [searchLimit] at most. Matches in [zh]
-/// and [en] alike. Without [androidFeatures], nothing that is Android's own
-/// ([SettingsIndex.androidOnly]), nor a word for what is only there
-/// ([SettingSpot.ohosKeywords]); with them, nothing that is HarmonyOS's own.
-/// On [ios], Android's own that it has too stays ([SettingSpot.iosToo]) and
-/// HarmonyOS's own stays out.
+/// and [en] alike.
 List<SearchHit> searchSettings(
   String query, {
   required Iterable<SettingSpot> spots,
   required List<FeatureSection> features,
   required L10n zh,
   required L10n en,
-  bool androidFeatures = true,
-  bool ios = false,
 }) {
   if (normalizeQuery(query).isEmpty) return const [];
-  return SettingsSearchIndex(
-    spots: spots,
-    features: features,
-    zh: zh,
-    en: en,
-    androidFeatures: androidFeatures,
-    ios: ios,
-  ).search(query);
+  return SettingsSearchIndex(spots: spots, features: features, zh: zh, en: en).search(query);
 }
 
-/// Resolved, normalized words for one catalog and platform. The page keeps
+/// Resolved, normalized words for one catalog. The page keeps
 /// this until its plugin settings or feature catalog changes, so typing only
 /// normalizes the query, not every title, synonym and path again.
 class SettingsSearchIndex {
@@ -141,20 +128,14 @@ class SettingsSearchIndex {
     required List<FeatureSection> features,
     required L10n zh,
     required L10n en,
-    bool androidFeatures = true,
-    bool ios = false,
   }) {
-    final harmony = !androidFeatures && !ios;
     for (final spot in spots) {
-      if (!androidFeatures && SettingsIndex.androidOnly(spot) && !(ios && spot.iosToo)) continue;
-      if ((androidFeatures || ios) && spot.ohosOnly) continue;
-      if (ios && spot.iosLacks) continue;
       _spots.add((
         spot: spot,
         langs: [
           for (final l in [zh, en])
-            _Words(spot.titleOn(harmony: harmony)(l), [
-              ..._split((harmony ? spot.ohosKeywords ?? spot.keywords : spot.keywords)?.call(l)),
+            _Words(spot.title(l), [
+              ..._split(spot.keywords?.call(l)),
               ?spot.altTitle?.call(l),
             ], SettingsIndex.path(spot, l).join(' ')),
         ],

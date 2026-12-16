@@ -29,7 +29,6 @@ import 'package:flutter/services.dart';
 
 import 'custom_launch.dart';
 import 'launch_media.dart';
-import 'startup_trace.dart';
 
 /// What the launch window shows, as `begin` reports it.
 class LaunchSnapshot {
@@ -467,8 +466,6 @@ class LaunchController extends ChangeNotifier {
     if (native) {
       channel.stopListening();
       unawaited(channel.done());
-      // Tapped away before the first page: RootGate says so when that comes.
-      if (_ready) StartupTrace.finished();
     }
     if (identical(active.value, this)) active.value = null;
     notifyListeners();

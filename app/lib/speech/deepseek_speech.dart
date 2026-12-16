@@ -1,16 +1,10 @@
-// DeepSeek's speech API (api-docs.deepseek.com/zh-cn/guides/tts, …/asr):
-// text to 24 kHz PCM16 mono, and a recording (WAV, ≤120 s, ≤8 MiB) to text.
-//
-// Who pays decides the way there. The signed-in DeepSeek account's token never
-// leaves the engine, so those requests go through the bridge
-// (`/dsh-go/v1/speech`, runtime/bridge/dsh-go-bridge/lib/speech.js), which
-// sends them with it. Without an account, the API key in 设置 goes straight to
-// api.deepseek.com from the phone. Account first: it is what 默认免配置 means.
+// DeepSeek's speech API (api-docs.deepseek.com/zh-cn/guides/tts):
+// Who pays decides the way there. Account-backed requests stay in the engine;
+// otherwise the configured API key goes directly to DeepSeek.
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform;
-import 'dart:typed_data' show BytesBuilder;
+import 'dart:typed_data';
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
@@ -21,17 +15,11 @@ import '../state/account_state.dart';
 import '../state/connection_state.dart';
 import '../state/settings_state.dart';
 
-part 'ohos_deepseek_speech.dart';
-
 /// PCM from DeepSeek's TTS: 24 kHz, 16-bit little-endian, mono.
 const deepSeekTtsRate = 24000;
 
 /// The voices DeepSeek offers (海星 female, the default; 暗潮 male).
 const deepSeekVoices = ['stella', 'tide'];
-
-/// The longest recording the recognizer takes, less a margin.
-const deepSeekAsrMaxSeconds = 118;
-const deepSeekAsrMaxBytes = 8 * 1024 * 1024;
 
 const _api = 'https://api.deepseek.com';
 const _bridge = '/dsh-go/v1/speech';
@@ -53,17 +41,13 @@ enum DeepSeekSpeechFailure {
   insufficientBalance,
   rateLimited,
 
-  /// Nothing readable, refused by moderation, or audio it can't read.
+  /// A synthesis response the backend couldn't use.
   rejected,
-  tooLarge,
   busy,
   network,
 
   /// An answer that isn't what the API promises.
   protocol,
-
-  /// A key would have gone over the network unencrypted (an http address).
-  insecure,
 }
 
 class DeepSeekSpeechError implements Exception {
@@ -88,9 +72,6 @@ abstract class DeepSeekSpeech {
   /// ends early (the service failed midway) throws [DeepSeekSpeechError].
   Stream<Uint8List> synthesize(String text, {String voice = 'stella'});
 
-  /// What was said in [wav].
-  Future<String> transcribe(Uint8List wav);
-
   /// Stops what is under way; the streams end with nothing more.
   void close();
 }
@@ -99,7 +80,6 @@ DeepSeekSpeechFailure _failureOf(int status, {required bool account}) => switch 
   401 => account ? DeepSeekSpeechFailure.signIn : DeepSeekSpeechFailure.unauthorized,
   402 => DeepSeekSpeechFailure.insufficientBalance,
   400 || 415 => DeepSeekSpeechFailure.rejected,
-  413 => DeepSeekSpeechFailure.tooLarge,
   429 => DeepSeekSpeechFailure.rateLimited,
   502 => DeepSeekSpeechFailure.network,
   >= 500 => DeepSeekSpeechFailure.busy,
@@ -160,17 +140,6 @@ String _detail(List<int> body) {
   return text.replaceAll('\n', ' ');
 }
 
-String _textOf(List<int> body) {
-  Object? json;
-  try {
-    json = jsonDecode(utf8.decode(body));
-  } on FormatException {
-    throw const DeepSeekSpeechError(DeepSeekSpeechFailure.protocol, 'not JSON');
-  }
-  if (json is Map && json['text'] is String) return (json['text'] as String).trim();
-  throw const DeepSeekSpeechError(DeepSeekSpeechFailure.protocol, 'no text');
-}
-
 String _ttsBody(String text, String voice) => jsonEncode({
   'text': text,
   'voice_id': deepSeekVoices.contains(voice) ? voice : deepSeekVoices.first,
@@ -226,27 +195,6 @@ class DirectDeepSeekSpeech implements DeepSeekSpeech {
   }
 
   @override
-  Future<String> transcribe(Uint8List wav) async {
-    if (wav.length > deepSeekAsrMaxBytes) throw const DeepSeekSpeechError(DeepSeekSpeechFailure.tooLarge);
-    final request = http.MultipartRequest('POST', Uri.parse('$base/v1/tools/asr'))
-      ..headers['authorization'] = 'Bearer $_key'
-      ..files.add(http.MultipartFile.fromBytes('file', wav, filename: 'speech.wav'));
-    final http.Response response;
-    try {
-      response = await http.Response.fromStream(await _client.send(request).timeout(const Duration(seconds: 60)))
-          .timeout(const Duration(seconds: 60));
-    } on TimeoutException {
-      throw const DeepSeekSpeechError(DeepSeekSpeechFailure.busy, 'timeout');
-    } on Object catch (error) {
-      throw DeepSeekSpeechError(DeepSeekSpeechFailure.network, error.toString().split('\n').first);
-    }
-    if (response.statusCode != 200) {
-      throw DeepSeekSpeechError(_failureOf(response.statusCode, account: false), _detail(response.bodyBytes));
-    }
-    return _textOf(response.bodyBytes);
-  }
-
-  @override
   void close() {
     _closed = true;
     _client.close();
@@ -295,30 +243,6 @@ class BridgeDeepSeekSpeech implements DeepSeekSpeech {
     }
     // The body is this request's own buffer: no copy.
     if (response.body.isNotEmpty) yield response.body;
-  }
-
-  @override
-  Future<String> transcribe(Uint8List wav) async {
-    if (wav.length > deepSeekAsrMaxBytes) throw const DeepSeekSpeechError(DeepSeekSpeechFailure.tooLarge);
-    final DshHttpResponse response;
-    try {
-      response = await _connection.postBytes(
-        '$_bridge/asr',
-        wav,
-        contentType: 'audio/wav',
-        timeout: const Duration(seconds: 90),
-        maxResponseBytes: 256 * 1024,
-      );
-    } on DshTransportException catch (error) {
-      throw DeepSeekSpeechError(DeepSeekSpeechFailure.network, error.message);
-    }
-    if (response.statusCode != 200) {
-      throw DeepSeekSpeechError(
-        _bridgeFailure(response.statusCode, response.body, account: _account),
-        _detail(response.body),
-      );
-    }
-    return _textOf(response.body);
   }
 
   @override
@@ -433,18 +357,6 @@ class AccountThenKeySpeech implements DeepSeekSpeech {
   }
 
   @override
-  Future<String> transcribe(Uint8List wav) async {
-    if (_fallback case final key?) return key.transcribe(wav);
-    try {
-      return await _account.transcribe(wav);
-    } on DeepSeekSpeechError catch (error) {
-      final key = _refused(error) ? _toKey() : null;
-      if (key == null) rethrow;
-      return key.transcribe(wav);
-    }
-  }
-
-  @override
   void close() {
     _closed = true;
     _account.close();
@@ -462,9 +374,6 @@ final deepSeekSpeechProvider = Provider<DeepSeekSpeechResolver>((ref) {
     final carrier = client?.carrier;
     final key = ref.read(settingsProvider).apiKey.trim();
     DeepSeekSpeech direct() => DirectDeepSeekSpeech(key, client: ref.read(deepSeekSpeechHttpProvider));
-    if (Platform.operatingSystem == 'ohos') {
-      return _resolveOhosSpeech(bridge, carrier, key, ref.read(deepSeekSpeechHttpProvider));
-    }
     if (bridge == DeepSeekSpeechRoute.account && carrier is DshHttpCarrier && !(_accountRefused && key.isNotEmpty)) {
       final account = BridgeDeepSeekSpeech(carrier.connection, bridge!);
       return key.isEmpty ? account : AccountThenKeySpeech(account, direct);

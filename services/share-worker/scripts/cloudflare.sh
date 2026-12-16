@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Our Cloudflare ids, for the scripts that use the account (sourced from the
-# worker directory: provision.sh, beta-keys.sh, publish-release.sh, stats.sh).
+# worker directory: provision.sh, beta-keys.sh, publish-release.sh).
 # The public tree's wrangler.jsonc only has placeholders for them
 # (tooling/oss-redact.txt in the private tree), so each comes from the
 # environment, else from a file outside the tree, else from wrangler.jsonc:
@@ -37,14 +37,11 @@ KV_ID=$(cf_id "${CF_KV_QUOTA_ID:-}" "$KV_ID_FILE" '.kv_namespaces[] | select(.bi
 # 32 hex digits, and not the placeholder.
 real_id() { [[ "$1" =~ ^[0-9a-f]{32}$ && "$1" != 00000000000000000000000000000000 ]]; }
 
-# The config wr runs wrangler with: wrangler.jsonc with our ids, HOST as its
-# custom domain when given, and without the Analytics Engine datasets when
-# ANALYTICS=0 (a deploy with them fails on an account that hasn't enabled
-# Analytics Engine). It sits next to wrangler.jsonc (wrangler resolves main,
-# assets and the build against the config's directory) and is removed on exit
-# (this sets the EXIT trap).
+# The config wrangler runs with our account and KV ids, plus HOST as its custom
+# domain when given. It sits next to wrangler.jsonc (relative paths resolve
+# against the config's directory) and is removed on exit.
 wrangler_config() { # [HOST]
-  WRANGLER_CONFIG=$(CF_ACCOUNT_ID="$ACCOUNT" CF_KV_QUOTA_ID="$KV_ID" ANALYTICS="${ANALYTICS:-1}" \
+  WRANGLER_CONFIG=$(CF_ACCOUNT_ID="$ACCOUNT" CF_KV_QUOTA_ID="$KV_ID" \
     node scripts/wrangler-config.mjs --host "${1:-}") || return
   trap 'rm -f "$WRANGLER_CONFIG"' EXIT
 }

@@ -52,7 +52,7 @@ class ManagedSkillInstallerTest {
             .first { File(it, "assets/skills").isDirectory }
         var count = 0
         var size = 0
-        for (name in listOf("dsh-go-ui", "dsh-go-plugin", "dsh-go-guide", "dsh-go-support", "companion-adapt", "pet-theme", "dsh-go-visual")) {
+        for (name in listOf("dsh-go-ui", "dsh-go-plugin", "dsh-go-guide", "dsh-go-support", "dsh-go-visual")) {
             val assets = File(app, "assets/skills/$name")
             val manifest = Json.parse(File(assets, "manifest.json").readText()) as Map<*, *>
             val bundled = (manifest["files"] as Map<*, *>).entries.associate { (asset, target) ->
@@ -68,6 +68,12 @@ class ManagedSkillInstallerTest {
         assertTrue(size > 0)
         println("managed-skill-assets files=$count utf8Bytes=$size")
         noTemps(root)
+    }
+
+    @Test fun retiredSkillsAreRejected() = withRoot { root ->
+        for (name in listOf("companion-adapt", "pet-theme")) {
+            assertNull(ManagedSkillRequest.parse(args(root, name = name)))
+        }
     }
 
     @Test fun repairsOnlyChangedOrMissingManagedFiles() = withRoot { root ->

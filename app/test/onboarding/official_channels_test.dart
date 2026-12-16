@@ -4,7 +4,7 @@ import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/notify_state.dart' show launchNoticeShownProvider;
 import 'package:dsh_app/state/onboarding_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
-import 'package:dsh_app/state/star_prompt.dart' show starLinkOpenerProvider;
+import 'package:dsh_app/ui/common/public_link.dart' show externalLinkOpenerProvider;
 import 'package:dsh_app/ui/onboarding/appearance_step.dart';
 import 'package:dsh_app/ui/onboarding/official_channels_page.dart';
 import 'package:dsh_app/ui/onboarding/onboarding_flow.dart';
@@ -231,7 +231,7 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [starLinkOpenerProvider.overrideWithValue((uri) => opener(uri))],
+          overrides: [externalLinkOpenerProvider.overrideWithValue((uri) => opener(uri))],
           child: MaterialApp(
             theme: withTestFonts(buildLightTheme()),
             darkTheme: withTestFonts(buildDarkTheme()),

@@ -53,12 +53,8 @@ internal class EvidenceStore(private val directory: File) {
         const val MAX_ENTRIES = 40
         const val MAX_FILE_BYTES = 24 * 1024
         const val MAX_BYTES = 64 * 1024
-        val STAGES = setOf(
-            "preparing", "listening", "stopping", "transcribing", "completed", "cancelled", "error",
-            "call_started", "capture_started", "utterance_ready", "recognizing", "recognized",
-            "reply_received", "synthesis_requested", "playback_opening", "playback_started", "interrupted", "call_ended", "failed",
-        )
-        val BACKENDS = setOf("deepseek", "cloud", "system", "local", "unknown")
+        val STAGES = setOf("synthesis_requested", "playback_opening", "playback_started", "failed")
+        val BACKENDS = setOf("deepseek", "system", "unknown")
         val ERROR_TYPES = setOf(
             "StateError", "ArgumentError", "RangeError", "TypeError", "FormatException", "TimeoutException",
             "PlatformException", "MissingPluginException", "FlutterError", "AssertionError", "SocketException",

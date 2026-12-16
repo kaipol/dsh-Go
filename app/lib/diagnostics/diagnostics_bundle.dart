@@ -28,7 +28,6 @@ import '../state/app_info.dart';
 import '../state/connection_state.dart';
 import '../state/settings_state.dart';
 import '../state/phone_state.dart' show phoneChannelProvider;
-import '../state/voice_settings.dart';
 import 'diagnostics_channel.dart';
 import 'app_error_log.dart';
 import 'redact.dart';
@@ -49,7 +48,6 @@ class DiagnosticsSnapshot {
     this.phone = const PhoneStatus.notReady(),
     this.connection = const {},
     this.performance = const {},
-    this.voiceMode = VoiceMode.auto,
     this.engineLog = const [],
     this.failureLog = const [],
     this.appErrors = const [],
@@ -68,7 +66,6 @@ class DiagnosticsSnapshot {
   /// `not_observed` means no active observation is currently retained.
   final Map<String, Object?> connection;
   final Map<String, Object?> performance;
-  final VoiceMode voiceMode;
   final List<String> engineLog;
   final List<String> failureLog;
   final List<AppErrorRecord> appErrors;
@@ -122,7 +119,6 @@ abstract final class DiagnosticsBundle {
       },
       'connection': s.connection,
       'performance': s.performance,
-      'voice': {...voiceDiagnosticsFacts(s.native.voice), 'mode': s.voiceMode.name},
       'evidence': diagnosticEvidenceFacts(s.native.evidence),
     };
   }
@@ -203,6 +199,9 @@ Future<DiagnosticsSnapshot> collectDiagnostics(Ref ref, DateTime at, {bool inclu
   final settings = ref.read(settingsProvider);
   final bridge = ref.read(runtimeBridgeProvider);
   final channel = ref.read(diagnosticsChannelProvider);
+  final phoneChannel = ref.read(phoneChannelProvider);
+  final connection = ref.read(connectionDiagnosticsProvider);
+  final performance = performanceDiagnostics(ref);
   final systemIme = includeSystemIme ? ref.read(systemImeDiagnosticsProvider) : null;
   const wait = Duration(seconds: 5);
 
@@ -215,7 +214,7 @@ Future<DiagnosticsSnapshot> collectDiagnostics(Ref ref, DateTime at, {bool inclu
   }
 
   final native = await attempt(channel.info, const NativeDiagnostics());
-  final phone = await attempt(() => ref.read(phoneChannelProvider).status(), const PhoneStatus.notReady());
+  final phone = await attempt(phoneChannel.status, const PhoneStatus.notReady());
   // The log file outlives the app process; the in-memory log is the
   // fallback (and what tests see).
   var engineLog = await attempt(channel.engineLog, const <String>[]);
@@ -234,9 +233,8 @@ Future<DiagnosticsSnapshot> collectDiagnostics(Ref ref, DateTime at, {bool inclu
     settings: settings,
     native: native,
     phone: phone,
-    connection: ref.read(connectionDiagnosticsProvider).snapshot,
-    performance: performanceDiagnostics(ref),
-    voiceMode: await attempt(() => ref.read(voiceSettingsProvider.notifier).ready(), VoiceMode.auto),
+    connection: connection.snapshot,
+    performance: performance,
     engineLog: engineLog,
     failureLog: failureLog,
     appErrors: appErrorLog.snapshot(),

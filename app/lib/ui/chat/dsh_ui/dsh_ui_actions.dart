@@ -1,8 +1,8 @@
 // Long-press on a dsh-ui card: a small sheet of what can be done with it.
 //
-//   card     保存图片 · 分享图片 · 复制文字 (its one-line summary)
+//   card     保存图片 · 复制文字 (its one-line summary)
 //   piece    全屏查看 (where full screen adds something) · 保存图片 ·
-//            分享图片 · 复制数据 (CSV, charts and tables) · 复制文字 (model cards)
+//            复制数据 (CSV, charts and tables) · 复制文字 (model cards)
 //
 // A piece is a chart, plot or table ([DshUiPieceActions], wrapped round it by
 // `DshUiNodeView`), in a model card or a plugin view alike: a plugin view
@@ -31,7 +31,7 @@ import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../common/app_sheet.dart';
 import '../../theme/app_icons.dart';
-import '../widgets/image_actions.dart' show saveImageToGallery, shareImageFile;
+import '../widgets/image_actions.dart' show saveImageToGallery;
 import '../widgets/message_actions.dart' show copyMessage;
 import '../widgets/message_menu.dart' show MenuItem, MenuSheet, MenuTextPreview;
 import 'dsh_ui_actions_csv.dart';
@@ -44,7 +44,6 @@ import 'dsh_ui_widgets.dart' show DshUiNodeView;
 enum DshUiCardAction {
   fullscreen(AppIcons.fullscreen),
   saveImage(AppIcons.save),
-  shareImage(AppIcons.share),
   copyData(AppIcons.spreadsheet),
   copyText(AppIcons.copy);
 
@@ -54,7 +53,6 @@ enum DshUiCardAction {
   String get label => switch (this) {
     DshUiCardAction.fullscreen => appL10n.viewFullOpen,
     DshUiCardAction.saveImage => appL10n.viewShareSaveImage,
-    DshUiCardAction.shareImage => appL10n.viewCardShareImage,
     DshUiCardAction.copyData => appL10n.viewCardCopyData,
     DshUiCardAction.copyText => appL10n.viewCardCopyText,
   };
@@ -143,14 +141,12 @@ class _DshUiCardActionsState extends State<DshUiCardActions> with DshUiPictureTa
     final action = await showDshUiCardMenu(
       context,
       preview: summary,
-      actions: const [DshUiCardAction.saveImage, DshUiCardAction.shareImage, DshUiCardAction.copyText],
+      actions: const [DshUiCardAction.saveImage, DshUiCardAction.copyText],
     );
     if (!mounted || action == null) return;
     switch (action) {
       case DshUiCardAction.saveImage:
         await saveImageToGallery(context, _picture, name: view.title);
-      case DshUiCardAction.shareImage:
-        await shareImageFile(context, _picture, name: view.title);
       case DshUiCardAction.copyText:
         await copyMessage(context, summary);
       case DshUiCardAction.fullscreen || DshUiCardAction.copyData:
@@ -246,7 +242,6 @@ class _DshUiPieceActionsState extends State<DshUiPieceActions> with DshUiPicture
       actions: [
         if (dshUiExpands(node)) DshUiCardAction.fullscreen,
         DshUiCardAction.saveImage,
-        DshUiCardAction.shareImage,
         if (csv != null) DshUiCardAction.copyData,
         if (summary != null) DshUiCardAction.copyText,
       ],
@@ -257,8 +252,6 @@ class _DshUiPieceActionsState extends State<DshUiPieceActions> with DshUiPicture
         await dshUiOpenFullscreen(context, node, title: title);
       case DshUiCardAction.saveImage:
         await saveImageToGallery(context, () => _picture(title), name: title);
-      case DshUiCardAction.shareImage:
-        await shareImageFile(context, () => _picture(title), name: title);
       case DshUiCardAction.copyData:
         await copyMessage(context, csv!);
       case DshUiCardAction.copyText:

@@ -18,8 +18,8 @@ void main() {
         'supported': true,
         'audioEnabled': true,
         'locationEnabled': true,
-        'locationAuthorization': 'denied',
-        'error': 'ios_background_location_denied',
+        'locationAuthorization': 'authorizedAlways',
+        'error': 'android_background_location_unavailable',
       },
     );
     final protection = (await bridge.backgroundProtection())!;
@@ -28,28 +28,8 @@ void main() {
     expect(protection.locationEnabled, isTrue);
     expect(protection.audioActive, isFalse);
     expect(protection.locationActive, isFalse);
-    expect(protection.locationAuthorization, 'denied');
+    expect(protection.locationAuthorization, 'authorizedAlways');
     expect(protection.hasError, isTrue);
-  });
-
-  test('continuous task status preserves actual eligibility and cleanup', () async {
-    messenger.setMockMethodCallHandler(
-      channel,
-      (call) async => {
-        'supported': true,
-        'taskEnabled': true,
-        'taskActive': false,
-        'permissionStatus': 'eligibility_required',
-        'actionRequired': 'obtain_task_keeping_acl_and_install_entitled_build',
-        'cleanupPending': true,
-      },
-    );
-    final protection = (await bridge.backgroundProtection())!;
-    expect(protection.taskEnabled, isTrue);
-    expect(protection.taskActive, isFalse);
-    expect(protection.permissionStatus, 'eligibility_required');
-    expect(protection.actionRequired, 'obtain_task_keeping_acl_and_install_entitled_build');
-    expect(protection.cleanupPending, isTrue);
   });
 
   test('null and missing legacy methods do not invent support', () async {
@@ -64,18 +44,16 @@ void main() {
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
-      return {'supported': true, 'taskEnabled': false, 'taskActive': false};
+      return {'supported': true, 'locationEnabled': false};
     });
     await bridge.setBackgroundProtection(audioEnabled: true);
-    await bridge.setBackgroundProtection(locationEnabled: false);
-    final protection = await bridge.setBackgroundProtection(taskEnabled: false);
+    final protection = await bridge.setBackgroundProtection(locationEnabled: false);
     expect(calls.map((call) => call.method), everyElement('setBackgroundProtection'));
     expect(calls.map((call) => call.arguments), [
       {'audioEnabled': true},
       {'locationEnabled': false},
-      {'taskEnabled': false},
     ]);
-    expect(protection!.taskActive, isFalse);
+    expect(protection!.locationEnabled, isFalse);
   });
 
   test('platform failures stay failures, not disabled or successful updates', () async {

@@ -4,7 +4,23 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { piAiSse } from './fixtures/companion-auxiliary-source.mjs';
+
+function responseFrames(api) {
+  const text = 'PI_AI_SOURCE_REPLY', model = 'chosen-piai-model';
+  if (api === 'openai-completions') {
+    const frame = { id: 'synthetic-completion', object: 'chat.completion.chunk', created: 0, model };
+    return [{ ...frame, choices: [{ index: 0, delta: { role: 'assistant', content: text }, finish_reason: null }] },
+      { ...frame, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }];
+  }
+  const item = { type: 'message', id: 'synthetic-message', role: 'assistant', status: 'completed',
+    content: [{ type: 'output_text', text, annotations: [] }] };
+  return [{ type: 'response.created', response: { id: 'synthetic-response', model, status: 'in_progress' } },
+    { type: 'response.output_item.added', output_index: 0, item: { ...item, content: [] } },
+    { type: 'response.output_text.delta', output_index: 0, content_index: 0, delta: text },
+    { type: 'response.output_item.done', output_index: 0, item },
+    { type: 'response.completed', response: { id: 'synthetic-response', model, status: 'completed',
+      output: [item], usage: { input_tokens: 4, output_tokens: 2, total_tokens: 6, input_tokens_details: { cached_tokens: 0 } } } }];
+}
 
 const prefix = process.env.DSH_TEST_PREFIX ?? process.env.DSH_PREFIX;
 for (const api of ['openai-completions', 'openai-responses']) {
@@ -39,8 +55,7 @@ for (const api of ['openai-completions', 'openai-responses']) {
       ] : []),
       ['all absent', undefined, undefined, [0, 0, 0, 0]],
     ]) await t.test(name, async () => {
-      const rows = (await piAiSse(api).text()).split('\n').filter(line =>
-        line.startsWith('data: {')).map(line => JSON.parse(line.slice(6)));
+      const rows = responseFrames(api);
       const start = completions ? rows[0] : rows[0].response;
       const finish = completions ? rows.at(-1) : rows.at(-1).response;
       start.usage = earlier;
@@ -109,8 +124,7 @@ test('OpenAI Responses retains a complete answer when the provider socket closes
   { skip: !prefix, timeout: 15000 }, async t => {
     const { streamSimple } = await import(pathToFileURL(resolve(prefix,
       'node_modules/@earendil-works/pi-ai/dist/api/openai-responses.js')));
-    const rows = (await piAiSse('openai-responses').text()).split('\n').filter(line =>
-      line.startsWith('data: {')).map(line => JSON.parse(line.slice(6)));
+    const rows = responseFrames('openai-responses');
     const [start, added, delta, done, final] = rows;
     Object.assign(start.response, { object: 'response', output: [] });
     final.response.object = 'response';

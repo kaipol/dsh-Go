@@ -1,6 +1,5 @@
-// A share's byte budget, through the real chat screen and draft store. On iOS it is the
-// new-chat draft's, where the share lands; elsewhere the selected conversation's.
-// The native side is faked: arrivals held until Dart says `ready`, then pushed as calls.
+// A share's byte budget through the real chat screen and draft store. The
+// native side is faked: arrivals held until Dart says `ready`, then pushed as calls.
 
 import 'dart:convert';
 import 'dart:io';
@@ -12,18 +11,15 @@ import 'package:dsh_app/links/app_links.dart';
 import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/sessions_state.dart';
-import 'package:dsh_app/state/voice_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/widgets/attachments.dart';
 import 'package:dsh_app/ui/shell/system_entry_host.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../chat/support/composer_fakes.dart';
 import '../chat/support/harness.dart';
 
 /// A native plugin: holds pushes until `ready`, answers `setRecent`.
@@ -82,7 +78,6 @@ class _Shell extends StatelessWidget {
 }
 
 late _Native _shares;
-late FakeVoiceBridge _voice;
 
 Future<ProviderContainer> _pump(WidgetTester tester, ChatHarness harness, {String? operatingSystem}) async {
   usePhoneView(tester);
@@ -93,7 +88,6 @@ Future<ProviderContainer> _pump(WidgetTester tester, ChatHarness harness, {Strin
       overrides: [
         ...harness.overrides,
         if (operatingSystem != null) operatingSystemProvider.overrideWithValue(operatingSystem),
-        voiceBridgeProvider.overrideWithValue(_voice),
       ],
     ),
   );
@@ -123,57 +117,45 @@ Future<void> _unmount(WidgetTester tester) async {
 }
 
 void main() {
-  for (final platform in ['ios', 'android', 'ohos']) {
-    for (final fullTarget in [false, true]) {
-      testWidgets('$platform share budget follows target contract; fullTarget=$fullTarget', (tester) async {
-        SharedPreferences.setMockInitialValues({});
-        debugDefaultTargetPlatformOverride = platform == 'ios' ? TargetPlatform.iOS : TargetPlatform.android;
-        final dir = Directory.systemTemp.createTempSync('ios-share-budget');
-        try {
-          _shares = _Native(tester, 'dsh/share', 'share');
-          _Native(tester, 'dsh/shortcuts', 'entry');
-          _voice = FakeVoiceBridge();
-          final container = await _pump(
-            tester,
-            ChatHarness(session: fullTarget ? 's1' : null, states: {'s1': const ChatState(loading: false)}),
-            operatingSystem: platform,
-          );
-          final held = Uint8List(maxFileBytes);
-          container.read(draftStoreProvider.notifier).save(fullTarget ? 'new' : 's1', 'saved draft', [
-            DraftAttachment(name: 'first.bin', bytes: held),
-            DraftAttachment(name: 'second.bin', bytes: held),
-          ]);
-          container.read(currentSessionProvider.notifier).select('s1');
+  for (final fullTarget in [false, true]) {
+    testWidgets('Android share budget follows target contract; fullTarget=$fullTarget', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final dir = Directory.systemTemp.createTempSync('android-share-budget');
+      try {
+        _shares = _Native(tester, 'dsh/share', 'share');
+        _Native(tester, 'dsh/shortcuts', 'entry');
+        final container = await _pump(
+          tester,
+          ChatHarness(session: fullTarget ? 's1' : null, states: {'s1': const ChatState(loading: false)}),
+          operatingSystem: 'android',
+        );
+        final held = Uint8List(maxFileBytes);
+        container.read(draftStoreProvider.notifier).save(fullTarget ? 'new' : 's1', 'saved draft', [
+          DraftAttachment(name: 'first.bin', bytes: held),
+          DraftAttachment(name: 'second.bin', bytes: held),
+        ]);
+        container.read(currentSessionProvider.notifier).select('s1');
+        await pumpFrames(tester);
+        if (fullTarget) {
+          container.read(currentSessionProvider.notifier).select(null);
           await pumpFrames(tester);
-          if (fullTarget) {
-            container.read(currentSessionProvider.notifier).select(null);
-            await pumpFrames(tester);
-          }
-          expect(_tray(tester), ['first.bin', 'second.bin']);
-          if (!fullTarget) expect(container.read(draftStoreProvider).drafts['new'], isNull);
-          final file = File('${dir.path}/small.pdf')..writeAsBytesSync(utf8.encode('%PDF-1.7\nsmall'));
-          await _shares.push({
-            'files': [
-              {'path': file.path, 'name': 'small.pdf', 'mime': 'application/pdf'},
-            ],
-          });
-          await _settle(tester, () => !file.existsSync());
-          expect(container.read(currentSessionProvider), isNull);
-          expect(
-            _tray(tester),
-            fullTarget
-                ? ['first.bin', 'second.bin']
-                : platform == 'ios'
-                ? ['small.pdf']
-                : isEmpty,
-          );
-          expect(container.read(draftStoreProvider).drafts[fullTarget ? 'new' : 's1']!.attachments.length, 2);
-        } finally {
-          await _unmount(tester);
-          if (dir.existsSync()) dir.deleteSync(recursive: true);
-          debugDefaultTargetPlatformOverride = null;
         }
-      });
-    }
+        expect(_tray(tester), ['first.bin', 'second.bin']);
+        if (!fullTarget) expect(container.read(draftStoreProvider).drafts['new'], isNull);
+        final file = File('${dir.path}/small.pdf')..writeAsBytesSync(utf8.encode('%PDF-1.7\nsmall'));
+        await _shares.push({
+          'files': [
+            {'path': file.path, 'name': 'small.pdf', 'mime': 'application/pdf'},
+          ],
+        });
+        await _settle(tester, () => !file.existsSync());
+        expect(container.read(currentSessionProvider), isNull);
+        expect(_tray(tester), fullTarget ? ['first.bin', 'second.bin'] : isEmpty);
+        expect(container.read(draftStoreProvider).drafts[fullTarget ? 'new' : 's1']!.attachments.length, 2);
+      } finally {
+        await _unmount(tester);
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      }
+    });
   }
 }

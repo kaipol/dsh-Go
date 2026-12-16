@@ -1,10 +1,9 @@
-// MarketStats SQLite DO, Ed25519 request verification, anti-abuse guards,
-// 14-day trending scores, Cron snapshot export with Whale Island creator lookup,
-// passive Workshop download fallback, and /p/<pkg> stats display.
+// Plugin MarketStats SQLite DO, Ed25519 request verification, anti-abuse guards,
+// trending snapshots, and /p/<pkg> stats display.
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import worker, { MarketStats, WhaleIslandRegistry } from '../src/index';
+import worker, { MarketStats } from '../src/index';
 import {
   MARKET_REACTION_TAGS,
   MARKET_STATS_OBJECT_NAME,
@@ -14,11 +13,8 @@ import {
   publishMarketStats,
 } from '../src/market-stats';
 import { resetStatsMemo } from '../src/stats';
-import { REGISTRY_OBJECT_NAME } from '../src/whale-island';
 import { makeCtx, makeEnv } from './fakes';
-import { PetBucket } from './pet-market-fakes';
 import { SqliteDoStorage } from './sqlite-do-storage';
-import { metaFor, pet } from './workshop-fixtures';
 
 const ORIGIN = 'https://go.chimneys.ai';
 const DAY_MS = 86_400_000;
@@ -81,32 +77,15 @@ function makeStatsNamespace(nowFn: () => number) {
   };
 }
 
-function makeIslandNamespace(nowFn: () => number) {
-  const storage = new SqliteDoStorage();
-  const registry = new WhaleIslandRegistry({ storage } as unknown as DurableObjectState);
-  registry.now = nowFn;
-  const ns = {
-    idFromName: (name: string) => name,
-    get: (_id: string) => ({
-      fetch: (url: string, init?: RequestInit) => registry.fetch(new Request(url, init)),
-    }),
-  };
-  return { ns: ns as unknown as DurableObjectNamespace, registry, storage };
-}
-
 function setup(overrides: Record<string, unknown> = {}) {
   const nowFn = () => Date.now();
   const statsDo = makeStatsNamespace(nowFn);
-  const islandDo = makeIslandNamespace(nowFn);
-  const bucket = new PetBucket();
   const f = makeEnv({
-    BUCKET: bucket as unknown as R2Bucket,
     MARKET_STATS: statsDo.ns,
-    WHALE_ISLAND_REGISTRY: islandDo.ns,
-    USAGE_SECRET: 'test-usage-secret-32-bytes-minimum-value',
+    USAGE_SECRET: 'test-market-secret-32-bytes-minimum-value',
     ...overrides,
   });
-  return { ...f, bucket, statsDo, islandDo };
+  return { ...f, statsDo };
 }
 
 beforeEach(() => {
@@ -156,7 +135,7 @@ describe('MarketStats Ed25519 auth and validation', () => {
     expect((await worker.fetch(tampered, f.env, makeCtx().ctx)).status).toBe(401);
 
     // Invalid target key format rejected.
-    for (const badTarget of ['plugin:../etc', 'workshop:wallpaper/foo', 'workshop:pet/UPPER', 'unknown:foo']) {
+    for (const badTarget of ['plugin:../etc', 'workshop:pet/whale', 'unknown:foo']) {
       const res = await worker.fetch(
         await signedRequest(alice, 'POST', '/api/market/v1/install', { target: badTarget }),
         f.env,
@@ -165,7 +144,7 @@ describe('MarketStats Ed25519 auth and validation', () => {
       expect(res.status).toBe(400);
     }
 
-    // Missing USAGE_SECRET fails closed with 503.
+    // Missing the plugin-market HMAC secret fails closed with 503.
     const noSecret = setup({ USAGE_SECRET: undefined });
     const res503 = await worker.fetch(
       await signedRequest(alice, 'POST', '/api/market/v1/install', { target: 'plugin:@dsh-go/demo' }),
@@ -235,17 +214,17 @@ describe('MarketStats installs, likes, reactions, me, and IP anti-abuse', () => 
 
     for (let i = 0; i < MAX_DAILY_LIKES_PER_IP_ITEM; i++) {
       const res = await worker.fetch(
-        await signedRequest(voters[i]!, 'PUT', '/api/market/v1/like', { target: 'workshop:pet/whale', liked: true }),
+        await signedRequest(voters[i]!, 'PUT', '/api/market/v1/like', { target: 'plugin:@dsh-go/whale', liked: true }),
         f.env,
         makeCtx().ctx,
       );
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ target: 'workshop:pet/whale', liked: true, downloads: 0, likes: i + 1 });
+      expect(await res.json()).toEqual({ target: 'plugin:@dsh-go/whale', liked: true, downloads: 0, likes: i + 1 });
     }
 
     // Idempotent repeat like by voter[0] succeeds without error or double count.
     const repeat = await worker.fetch(
-      await signedRequest(voters[0]!, 'PUT', '/api/market/v1/like', { target: 'workshop:pet/whale', liked: true }),
+      await signedRequest(voters[0]!, 'PUT', '/api/market/v1/like', { target: 'plugin:@dsh-go/whale', liked: true }),
       f.env,
       makeCtx().ctx,
     );
@@ -254,7 +233,7 @@ describe('MarketStats installs, likes, reactions, me, and IP anti-abuse', () => 
 
     // 4th distinct voter from the same IP is rate limited.
     const blocked = await worker.fetch(
-      await signedRequest(voters[MAX_DAILY_LIKES_PER_IP_ITEM]!, 'PUT', '/api/market/v1/like', { target: 'workshop:pet/whale', liked: true }),
+      await signedRequest(voters[MAX_DAILY_LIKES_PER_IP_ITEM]!, 'PUT', '/api/market/v1/like', { target: 'plugin:@dsh-go/whale', liked: true }),
       f.env,
       makeCtx().ctx,
     );
@@ -262,12 +241,12 @@ describe('MarketStats installs, likes, reactions, me, and IP anti-abuse', () => 
 
     // Unliking still works even while IP is at its daily add-like cap.
     const unlike = await worker.fetch(
-      await signedRequest(voters[0]!, 'PUT', '/api/market/v1/like', { target: 'workshop:pet/whale', liked: false }),
+      await signedRequest(voters[0]!, 'PUT', '/api/market/v1/like', { target: 'plugin:@dsh-go/whale', liked: false }),
       f.env,
       makeCtx().ctx,
     );
     expect(unlike.status).toBe(200);
-    expect(await unlike.json()).toEqual({ target: 'workshop:pet/whale', liked: false, downloads: 0, likes: MAX_DAILY_LIKES_PER_IP_ITEM - 1 });
+    expect(await unlike.json()).toEqual({ target: 'plugin:@dsh-go/whale', liked: false, downloads: 0, likes: MAX_DAILY_LIKES_PER_IP_ITEM - 1 });
   });
 
   it('validates structured reaction tags (0..2 whitelist), replaces idempotently, and returns device state via /me', async () => {
@@ -317,7 +296,7 @@ describe('MarketStats installs, likes, reactions, me, and IP anti-abuse', () => 
       makeCtx().ctx,
     );
     await worker.fetch(
-      await signedRequest(bob, 'PUT', '/api/market/v1/like', { target: 'workshop:theme/paper', liked: true }, { ip: '203.0.113.9' }),
+      await signedRequest(bob, 'PUT', '/api/market/v1/like', { target: 'plugin:@dsh-go/theme', liked: true }, { ip: '203.0.113.9' }),
       f.env,
       makeCtx().ctx,
     );
@@ -379,121 +358,95 @@ describe('MarketStats installs, likes, reactions, me, and IP anti-abuse', () => 
   });
 });
 
-describe('publishMarketStats, WhaleIsland /lookup, passive Workshop download, and /p/<pkg>', () => {
-  it('merges workshop author Whale Island serialNo into stats.json and skips clean R2 writes', async () => {
+describe('legacy marketplace records', () => {
+  it('serves only plugin data from a mixed snapshot before the next publication', async () => {
+    const { env, dl } = makeEnv();
+    const snapshot = {
+      schema: 1, generatedAt: new Date(BASE_TIME).toISOString(),
+      plugins: { '@dsh-go/demo': { d: 12, l: 3, t: 5, r: { useful: 1 } } },
+    };
+    await dl.put(STATS_R2_KEY, JSON.stringify({ ...snapshot, workshop: { 'pet/old': { d: 8, l: 1, t: 2 } } }));
+    const url = `${ORIGIN}/market/stats.json`;
+    const res = await worker.fetch(new Request(url), env, makeCtx().ctx);
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual(snapshot);
+    const head = await worker.fetch(new Request(url, { method: 'HEAD' }), env, makeCtx().ctx);
+    expect(head.status).toBe(200);
+    expect(head.headers.get('Content-Length')).toBe(String(new TextEncoder().encode(text).length));
+    expect(head.headers.get('ETag')).toBe(res.headers.get('ETag'));
+    expect(await head.text()).toBe('');
+  });
+
+  it('excludes retired workshop rows from device recovery and plugin capacity', async () => {
     const f = setup();
-    // Claim Whale Island #1 for GitHub user 42.
-    const claimRes = await f.islandDo.registry.fetch(
-      new Request('https://whale-island-registry/claim', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ githubId: 42, handle: 'creator42' }),
-      }),
+    const alice = makeIdentity();
+    const target = 'plugin:@dsh-go/preserved';
+    const install = await worker.fetch(
+      await signedRequest(alice, 'POST', '/api/market/v1/install', { target }), f.env, makeCtx().ctx,
     );
-    expect(claimRes.status).toBe(200);
-    expect((await claimRes.json() as { serialNo: number }).serialNo).toBe(1);
+    expect(install.status).toBe(200);
+    await worker.fetch(
+      await signedRequest(alice, 'PUT', '/api/market/v1/like', { target, liked: true }), f.env, makeCtx().ctx,
+    );
+    await worker.fetch(
+      await signedRequest(alice, 'PUT', '/api/market/v1/reactions', { target, tags: ['stable'] }), f.env, makeCtx().ctx,
+    );
 
-    // Direct /lookup verification.
-    const lookupRes = await f.islandDo.registry.fetch(
-      new Request('https://whale-island-registry/lookup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ githubIds: [42, 99999] }),
-      }),
-    );
-    expect(lookupRes.status).toBe(200);
-    expect(await lookupRes.json()).toEqual({ islands: { '42': 1 }, totalClaimed: 1 });
+    const sql = f.statsDo.storage.sql;
+    const legacy = 'workshop:pet/legacy';
+    sql.exec('INSERT INTO item_likes SELECT ?, voter_hash, day FROM item_likes WHERE item_key = ?', legacy + '1', target);
+    sql.exec('INSERT INTO item_reactions SELECT ?, voter_hash, tag FROM item_reactions WHERE item_key = ?', legacy + '1', target);
+    // A pre-upgrade database may be at the old capacity entirely because of retired rows.
+    sql.exec(`WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM ids WHERE n < 9999)
+      INSERT INTO item_counters (item_key, downloads, likes, updated_at)
+      SELECT ? || n, 1, 0, ? FROM ids`, legacy, BASE_TIME);
 
-    // Publish a Workshop pet owned by GitHub user 42.
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ id: 42, login: 'creator42' }));
-    const bytes = pet();
-    const meta = metaFor(bytes);
-    const created = await worker.fetch(
-      new Request(`${ORIGIN}/api/workshop/v1/submissions`, {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer synthetic_tok',
-          'X-Workshop-Account-Origin': 'https://github.com',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ ...meta, requestId: 'stats_workshop_req_01' }),
-      }),
-      f.env,
-      makeCtx().ctx,
-    );
-    expect(created.status).toBe(201);
-    const { submission } = (await created.json()) as { submission: { submissionId: string } };
-    const uploaded = await worker.fetch(
-      new Request(`${ORIGIN}/api/workshop/v1/submissions/${submission.submissionId}/archive`, {
-        method: 'PUT',
-        headers: {
-          Authorization: 'Bearer synthetic_tok',
-          'X-Workshop-Account-Origin': 'https://github.com',
-          'Content-Type': 'application/zip',
-        },
-        body: bytes,
-      }),
-      f.env,
-      makeCtx().ctx,
-    );
-    expect(uploaded.status).toBe(200);
-    const approved = await worker.fetch(
-      new Request(`${ORIGIN}/api/workshop/v1/admin/submissions/${submission.submissionId}/review`, {
-        method: 'POST',
-        headers: { 'X-Admin-Key': f.env.ADMIN_KEY!, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision: 'approve', reason: 'Looks good' }),
-      }),
-      f.env,
-      makeCtx().ctx,
-    );
-    expect(approved.status).toBe(200);
+    const me = await worker.fetch(await signedRequest(alice, 'GET', '/api/market/v1/me'), f.env, makeCtx().ctx);
+    expect(await me.json()).toEqual({ likes: [target], reactions: { [target]: ['stable'] } });
 
-    // Passive download fallback on public Workshop ZIP (no Range, no telemetry opt-out).
-    const dlPath = `/market/workshop/pet/${meta.id}/${meta.version}/${meta.sha256}.zip`;
-    const ctx1 = makeCtx();
-    const dl1 = await worker.fetch(
-      new Request(`${ORIGIN}${dlPath}`, { headers: { 'CF-Connecting-IP': '198.51.100.7', 'User-Agent': 'LegacyApp/1.0' } }),
-      f.env,
-      ctx1.ctx,
+    const next = 'plugin:@dsh-go/new';
+    const nextInstall = await worker.fetch(
+      await signedRequest(makeIdentity(), 'POST', '/api/market/v1/install', { target: next }), f.env, makeCtx().ctx,
     );
-    expect(dl1.status).toBe(200);
-    await ctx1.settle();
+    expect(nextInstall.status).toBe(200);
 
-    // Same IP+UA same day deduplicates; Range: bytes=10- and X-Market-Client-Telemetry: 1 are skipped.
-    for (const headers of [
-      { 'CF-Connecting-IP': '198.51.100.7', 'User-Agent': 'LegacyApp/1.0' },
-      { 'CF-Connecting-IP': '203.0.113.8', 'User-Agent': 'LegacyApp/1.0', Range: 'bytes=10-' },
-      { 'CF-Connecting-IP': '203.0.113.9', 'User-Agent': 'NewApp/2.0', 'X-Market-Client-Telemetry': '1' },
-    ]) {
-      const c = makeCtx();
-      await worker.fetch(new Request(`${ORIGIN}${dlPath}`, { headers }), f.env, c.ctx);
-      await c.settle();
-    }
-
-    // Export via publishMarketStats and verify dirty-skipping.
-    const putSpy = vi.spyOn(f.dl, 'put');
     await publishMarketStats(f.env);
-    expect(putSpy).toHaveBeenCalledTimes(1);
     const published = JSON.parse(new TextDecoder().decode(f.dl.objects.get(STATS_R2_KEY)!.bytes));
-    expect(published.workshop['pet/sample']).toEqual({ d: 1, l: 0, t: 1, is: 1 });
-    expect(JSON.stringify(published)).not.toContain('githubId');
+    expect(Object.keys(published.plugins).sort()).toEqual(['@dsh-go/new', '@dsh-go/preserved']);
+  });
+});
 
-    // Second publish with nothing changed skips R2 put.
+describe('publishMarketStats and /p/<pkg>', () => {
+  it('publishes only plugin interaction stats and skips unchanged R2 writes', async () => {
+    const f = setup();
+    const alice = makeIdentity();
+    await worker.fetch(
+      await signedRequest(alice, 'POST', '/api/market/v1/install', { target: 'plugin:@dsh-go/demo' }),
+      f.env,
+      makeCtx().ctx,
+    );
+    await worker.fetch(
+      await signedRequest(alice, 'PUT', '/api/market/v1/like', { target: 'plugin:@dsh-go/demo', liked: true }),
+      f.env,
+      makeCtx().ctx,
+    );
+    const put = vi.spyOn(f.dl, 'put');
     await publishMarketStats(f.env);
-    expect(putSpy).toHaveBeenCalledTimes(1);
+    expect(put).toHaveBeenCalledTimes(1);
+    const published = JSON.parse(new TextDecoder().decode(f.dl.objects.get(STATS_R2_KEY)!.bytes));
+    expect(published.plugins['@dsh-go/demo']).toEqual({ d: 1, l: 1, t: 4 });
+    expect(published).not.toHaveProperty('workshop');
+    await publishMarketStats(f.env);
+    expect(put).toHaveBeenCalledTimes(1);
 
-    // Fallback HTTP route GET/HEAD /market/stats.json serves matching JSON with ETag & 304.
     const httpGet = await worker.fetch(new Request(`${ORIGIN}/market/stats.json`), f.env, makeCtx().ctx);
     expect(httpGet.status).toBe(200);
     expect(httpGet.headers.get('Access-Control-Allow-Origin')).toBe('*');
     expect(httpGet.headers.get('Cache-Control')).toBe('public, max-age=300');
     const etag = httpGet.headers.get('ETag')!;
     expect(await httpGet.json()).toEqual(published);
-    const notMod = await worker.fetch(
-      new Request(`${ORIGIN}/market/stats.json`, { headers: { 'If-None-Match': etag } }),
-      f.env,
-      makeCtx().ctx,
-    );
+    const notMod = await worker.fetch(new Request(`${ORIGIN}/market/stats.json`, { headers: { 'If-None-Match': etag } }), f.env, makeCtx().ctx);
     expect(notMod.status).toBe(304);
   });
 
@@ -539,7 +492,6 @@ describe('publishMarketStats, WhaleIsland /lookup, passive Workshop download, an
         schema: 1,
         generatedAt: '2026-12-10T08:00:00.000Z',
         plugins: { '@dsh-go/media': { d: 42, l: 17, t: 55 } },
-        workshop: {},
       }),
       { httpMetadata: { contentType: 'application/json; charset=utf-8' } },
     );
@@ -568,5 +520,4 @@ describe('publishMarketStats, WhaleIsland /lookup, passive Workshop download, an
 it('exports MarketStats class and uses global object name', () => {
   expect(typeof MarketStats).toBe('function');
   expect(MARKET_STATS_OBJECT_NAME).toBe('global');
-  expect(REGISTRY_OBJECT_NAME).toBe('global');
 });

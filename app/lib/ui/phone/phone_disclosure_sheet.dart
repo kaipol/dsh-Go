@@ -16,12 +16,11 @@ enum PhoneDisclosureAnswer { agree, notNow, ask }
 /// The 显著披露 before 「手机操控」 is first turned on: what is read, when, who
 /// gets it, and what DSH never does. Resolves true on 「同意并开启」;
 /// 「不确定？问 AI」 resolves false and opens the question in a new chat.
-/// [harmony]: the same sheet for 系统操作, which reads nothing off the screen.
-Future<bool> showPhoneDisclosure(BuildContext context, {bool harmony = false}) async {
+Future<bool> showPhoneDisclosure(BuildContext context) async {
   final answer = await showAppSheet<PhoneDisclosureAnswer>(
     context,
     isScrollControlled: true,
-    builder: (sheet) => PhoneDisclosureSheet(harmony: harmony),
+    builder: (sheet) => const PhoneDisclosureSheet(),
   );
   if (answer == PhoneDisclosureAnswer.ask && context.mounted) {
     unawaited(askAi(context, AskAiTopic.phoneControl));
@@ -30,9 +29,7 @@ Future<bool> showPhoneDisclosure(BuildContext context, {bool harmony = false}) a
 }
 
 class PhoneDisclosureSheet extends ConsumerWidget {
-  const PhoneDisclosureSheet({super.key, this.harmony = false});
-
-  final bool harmony;
+  const PhoneDisclosureSheet({super.key});
 
   static List<(IconData, int, String, String)> get items => [
     (AppIcons.readText, 0, appL10n.phoneDisclosureWhatTitle, appL10n.phoneDisclosureWhatBody),
@@ -42,28 +39,19 @@ class PhoneDisclosureSheet extends ConsumerWidget {
     (AppIcons.operate, 5, appL10n.phoneDisclosureStopTitle, appL10n.phoneDisclosureStopBody),
   ];
 
-  static List<(IconData, int, String, String)> get harmonyItems => [
-    (AppIcons.operate, 0, appL10n.systemActionsDisclosureWhatTitle, appL10n.systemActionsDisclosureWhatBody),
-    (AppIcons.time, 2, appL10n.systemActionsDisclosureWhenTitle, appL10n.systemActionsDisclosureWhenBody),
-    (AppIcons.cloud, 6, appL10n.systemActionsDisclosureWhoTitle, appL10n.systemActionsDisclosureWhoBody),
-    (AppIcons.blocked, 3, appL10n.systemActionsDisclosureNeverTitle, appL10n.systemActionsDisclosureNeverBody),
-    (AppIcons.lock, 5, appL10n.systemActionsDisclosureStopTitle, appL10n.systemActionsDisclosureStopBody),
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
-    // The question it would ask is about reading the screen.
-    final canAsk = !harmony && ref.watch(askAiAvailableProvider);
+    final canAsk = ref.watch(askAiAvailableProvider);
     return SafeArea(
       top: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SheetHeader(harmony ? l10n.systemActionsDisclosureTitle : l10n.phoneDisclosureTitle),
+          SheetHeader(l10n.phoneDisclosureTitle),
           Flexible(
             child: SingleChildScrollView(
               child: Column(
@@ -72,24 +60,23 @@ class PhoneDisclosureSheet extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(kSheetGutter, 0, kSheetGutter, 12),
                     child: Text(
-                      harmony ? l10n.systemActionsDisclosureIntro : l10n.phoneDisclosureIntro,
+                      l10n.phoneDisclosureIntro,
                       style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                   ),
                   SheetGroup(
                     children: [
-                      for (final (icon, tint, title, text) in harmony ? harmonyItems : items)
+                      for (final (icon, tint, title, text) in items)
                         _Item(icon: icon, tint: tint, title: title, text: text),
                     ],
                   ),
-                  if (!harmony)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(kSheetGutter, 10, kSheetGutter, 0),
-                      child: Text(
-                        l10n.phoneDisclosureRestartNote,
-                        style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(kSheetGutter, 10, kSheetGutter, 0),
+                    child: Text(
+                      l10n.phoneDisclosureRestartNote,
+                      style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary),
                     ),
+                  ),
                 ],
               ),
             ),

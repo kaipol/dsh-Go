@@ -4,7 +4,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/balance_state.dart';
 import 'package:dsh_app/state/commands_state.dart';
@@ -24,24 +23,14 @@ void main() {
   group('slash commands', () {
     final all = mergeSlashCommands(testHostCommands);
 
-    test('/export: Android says 下载; HarmonyOS, where the system asks where, says 保存到文件', () {
+    test('/export describes the Android ZIP download in the palette', () {
       String export(List<SlashCommand> commands) => commands.firstWhere((c) => c.name == 'export').description;
-      expect(export(all), '把这个对话的完整记录打包成 ZIP，分享或存到「下载」');
-      expect(export(mergeSlashCommands(testHostCommands, harmony: true)), '把这个对话的完整记录打包成 ZIP，分享或保存到文件');
-
-      String palette(String os) {
-        final container = ProviderContainer(
-          overrides: [
-            operatingSystemProvider.overrideWithValue(os),
-            activeConnectionProvider.overrideWithValue(const AsyncData<HostConnection?>(null)),
-          ],
-        );
-        addTearDown(container.dispose);
-        return export(container.read(slashCommandsProvider(null)));
-      }
-
-      expect(palette('android'), '把这个对话的完整记录打包成 ZIP，分享或存到「下载」');
-      expect(palette('ohos'), '把这个对话的完整记录打包成 ZIP，分享或保存到文件');
+      final container = ProviderContainer(
+        overrides: [activeConnectionProvider.overrideWithValue(const AsyncData<HostConnection?>(null))],
+      );
+      addTearDown(container.dispose);
+      expect(export(all), '把这个对话的完整记录打包成 ZIP，存到「下载」');
+      expect(export(container.read(slashCommandsProvider(null))), export(all));
     });
 
     test('catalog: Chinese faces by definitionId, Web-only /export hidden', () {

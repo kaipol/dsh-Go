@@ -15,10 +15,6 @@ internal object ShareNames {
         for (old in slots.drop(keep)) old.deleteRecursively()
     }
 
-    /** A share-code file (lib/share_code/share_codec.dart `shareFileExtension`). */
-    const val SHARE_CODE_MIME = "application/vnd.dshgo+json"
-    const val SHARE_CODE_EXTENSION = "dshgo"
-
     private val unsafe = Regex("[\\u0000-\\u001f\\\\:*?\"<>|]")
 
     /** A file name without path separators or control characters, at most 120 chars. */

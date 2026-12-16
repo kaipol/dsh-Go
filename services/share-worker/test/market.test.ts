@@ -59,7 +59,7 @@ describe('market routes', () => {
       f = upstream();
     const r = await worker.fetch(request('/market/index.json'), c.env, c.ctx);
     expect(r.status).toBe(200);
-    expect((await r.json()).format).toBe(1);
+    expect(await r.json()).toMatchObject({ format: 1 });
     expect(r.headers.get('cache-control')).toContain('600');
     expect(r.headers.get('access-control-allow-origin')).toBe('*');
     expect(f).toHaveBeenCalledTimes(2);
@@ -68,7 +68,7 @@ describe('market routes', () => {
       redirect: 'manual',
     });
     const s = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
-    expect((await s.json()).schema).toBe(1);
+    expect(await s.json()).toMatchObject({ schema: 1 });
     expect(f).toHaveBeenCalledTimes(2);
     expect(c.kv.values.size).toBe(1);
     expect([...c.kv.options.values()][0]).toBeUndefined();
@@ -82,7 +82,7 @@ describe('market routes', () => {
     const r = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
     expect(r.status).toBe(200);
     expect(r.headers.get('x-market-stale')).toBe('true');
-    expect((await r.json()).plugins['@scope/plugin'].version).toBe('1.2.3');
+    expect(await r.json()).toHaveProperty(['plugins', '@scope/plugin', 'version'], '1.2.3');
     const bad = docs();
     bad.sidecar.plugins['@scope/plugin'].version = '9.0.0';
     f.mockImplementation(async (input) =>
@@ -279,7 +279,7 @@ describe('market routes', () => {
     expect(servedIndex.plugins[0]!.metadata.keywords).toEqual(['联网搜索', 'web search']);
     const sideRes = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
     expect(sideRes.status).toBe(200);
-    expect((await sideRes.json()).schema).toBe(1);
+    expect(await sideRes.json()).toMatchObject({ schema: 1 });
   });
   it.each(['official', 'community'])('serves the string %s tier', async (tier) => {
     const c = setup(), d = docs();
@@ -287,7 +287,7 @@ describe('market routes', () => {
     upstream(d);
     const r = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
     expect(r.status).toBe(200);
-    expect((await r.json()).plugins['@scope/plugin'].tier).toBe(tier);
+    expect(await r.json()).toHaveProperty(['plugins', '@scope/plugin', 'tier'], tier);
   });
   it.each(['official', 'community'])('rejects an array containing the %s tier', async (tier) => {
     const c = setup(), d = docs();
@@ -342,7 +342,7 @@ describe('market routes', () => {
     upstream(d);
     const r = await worker.fetch(request('/market/dsh-go.json'), c.env, c.ctx);
     expect(r.status).toBe(200);
-    expect((await r.json()).plugins['@scope/plugin'].risk).toEqual({ level, flags });
+    expect(await r.json()).toHaveProperty(['plugins', '@scope/plugin', 'risk'], { level, flags });
     expect(c.kv.values.size).toBe(1);
   });
   it('still rejects a low declared level for a string high-risk flag', async () => {
@@ -393,7 +393,7 @@ describe('market routes', () => {
   });
 });
 describe('market cron', () => {
-  const scheduled = (c: ReturnType<typeof setup>) => worker.scheduled({} as ScheduledController, c.env, c.ctx);
+  const scheduled = (c: ReturnType<typeof setup>) => worker.scheduled({} as ScheduledController, c.env);
   const text = (c: ReturnType<typeof setup>, key: string) => new TextDecoder().decode(c.dl.objects.get(key)!.bytes);
   it('puts a valid catalog on the public bucket, the same the routes serve', async () => {
     const c = setup(),

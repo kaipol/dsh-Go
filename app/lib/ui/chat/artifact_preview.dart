@@ -34,7 +34,6 @@ import '../files/file_glyph.dart';
 import '../files/table_view.dart';
 import '../files/workspace_browser.dart' show WorkspaceCardSliver, WorkspaceSearchField;
 import '../session/workspace_files.dart' show formatBytes;
-import '../share/share_entry.dart' show shareArtifact;
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -126,9 +125,9 @@ PreviewMode previewModeOf(String path, {bool officeToPdf = false}) {
     ArtifactKind.image => ext == 'svg' ? PreviewMode.svg : PreviewMode.image,
     ArtifactKind.pdf => PreviewMode.pdf,
     ArtifactKind.markdown => PreviewMode.markdown,
-    // Played where the app has a player (not iOS); MIDI needs a synthesizer it doesn't have.
-    ArtifactKind.video => _playsMedia ? PreviewMode.video : PreviewMode.unsupported,
-    ArtifactKind.audio => _playsMedia && ext != 'mid' && ext != 'midi' ? PreviewMode.audio : PreviewMode.unsupported,
+    ArtifactKind.video => PreviewMode.video,
+    // MIDI needs a synthesizer, which the media player doesn't provide.
+    ArtifactKind.audio => ext != 'mid' && ext != 'midi' ? PreviewMode.audio : PreviewMode.unsupported,
     ArtifactKind.text || ArtifactKind.web || ArtifactKind.other => PreviewMode.text,
     _ => PreviewMode.unsupported,
   };
@@ -160,7 +159,7 @@ bool isTextLikePath(String path) {
 }
 
 /// App 里能直接预览的:位图、PDF、Markdown、文本与代码、CSV / TSV / XLSX、
-/// 网页与 SVG、ZIP 的目录,安卓和鸿蒙上还有音频和视频;
+/// 网页与 SVG、ZIP 的目录、音频和视频;
 /// [officeToPdf](Host 能转换)时还有 Office 文档(转成 PDF 再看)。
 bool artifactPreviewable(Artifact artifact, {bool officeToPdf = false}) {
   final mode = previewModeOf(artifact.path, officeToPdf: officeToPdf);
@@ -200,20 +199,15 @@ Future<void> runArtifactAction(
         await files.open(sessionId, target);
       case ArtifactAction.openWith:
         await files.open(sessionId, target, chooser: true);
-      case ArtifactAction.share:
-        if (context.mounted) await shareArtifact(context, sessionId: sessionId, artifact: target);
       case ArtifactAction.save:
         final where = await files.saveToDownloads(sessionId, target);
         messenger?.showBriefNotice(
-          savedInChosenPlace(where)
-              ? l10n.harmonySaved
-              : l10n.viewArtifactSaved(where.replaceFirst(RegExp(r'^Download/'), l10n.viewDownloadFolder)),
+          l10n.viewArtifactSaved(where.replaceFirst(RegExp(r'^Download/'), l10n.viewDownloadFolder)),
         );
       case ArtifactAction.preview || ArtifactAction.copyPath:
         break;
     }
   } catch (e) {
-    if (action == ArtifactAction.save && saveWindowDismissed(e)) return;
     messenger?.showSnackBar(SnackBar(content: Text(artifactErrorText(e))));
   }
 }
@@ -263,11 +257,7 @@ Future<Artifact> _absolute(WidgetRef ref, String sessionId, Artifact artifact) a
 
 enum _Fix { none, retry, open }
 
-/// 一个文件的预览页:图片可缩放,PDF 逐页显示,Markdown 排版显示,文本带行号,
-/// 表格固定表头。右上角:分享和更多操作(打开、存到「下载」、复制路径)。
-/// 文件变了自动刷新。
-/// Where a preview opened under it goes; without one, a page of its own.
-/// 伙伴小屋 keeps them over her room instead, so she stays in sight.
+/// 文件预览可在更多操作中打开、存到「下载」或复制路径。
 class PreviewHost extends InheritedWidget {
   const PreviewHost({super.key, required this.show, required super.child});
 
@@ -450,11 +440,6 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
   }
 
   List<Widget> get _actions => [
-    GlassIconButton(
-      icon: ArtifactAction.share.icon,
-      tooltip: context.l10n.commonShare,
-      onPressed: _busy ? null : () => _act(ArtifactAction.share),
-    ),
     GlassIconButton(icon: AppIcons.more, tooltip: context.l10n.viewArtifactMore, onPressed: _busy ? null : _menu),
   ];
 
@@ -568,13 +553,6 @@ class _ArtifactPreviewPageState extends ConsumerState<ArtifactPreviewPage> {
         sessionId: widget.sessionId,
         artifact: _artifact,
         frame: frame,
-        actions: [
-          IconButton(
-            tooltip: l10n.commonShare,
-            onPressed: _busy ? null : () => _act(ArtifactAction.share),
-            icon: Icon(ArtifactAction.share.icon),
-          ),
-        ],
       );
     }
     final Widget body;

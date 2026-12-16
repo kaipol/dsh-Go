@@ -158,7 +158,6 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
         ),
       // Keep the full menu visible when edit takes a slot on a narrow screen.
       if (onEdit != null) ?more,
-      ?item(ContextMenuButtonType.share),
       if (some)
         ContextMenuButtonItem(
           label: MessageAction.readAloud.label,

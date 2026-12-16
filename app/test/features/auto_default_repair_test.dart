@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
-import 'package:dsh_app/share_code/guest_fs.dart';
+import 'package:dsh_app/runtime/guest_fs.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/features_state.dart';
 import 'package:dsh_app/state/permission_default_repair.dart';
@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../plugins/support/fake_plugin_host.dart';
 import '../remote/support/wait.dart';
+import '../support/fake_engine.dart' show tempGuest, writeGuest;
 
 /// The main profile once an older app saved Auto as the default for new chats
 /// (DSH's settings forms write it this way).
@@ -82,12 +83,10 @@ void main() {
   late int connects;
 
   ProviderContainer connect(String profile) {
-    final root = Directory.systemTemp.createTempSync('auto-default-');
-    addTearDown(() => root.deleteSync(recursive: true));
-    final fs = GuestFs(root);
-    patch = fs.file(mainProfilePatch)
-      ..createSync(recursive: true)
-      ..writeAsStringSync(profile);
+    final fs = tempGuest();
+    addTearDown(() => fs.root.parent.deleteSync(recursive: true));
+    writeGuest(fs, mainProfilePatch, profile);
+    patch = fs.file(mainProfilePatch);
     engine = _Engine(patch);
     carrier = FakePluginCarrier();
     connects = 0;

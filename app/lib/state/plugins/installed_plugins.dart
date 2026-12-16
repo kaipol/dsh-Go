@@ -31,8 +31,7 @@ class PluginHost {
   /// no installs or removals until it's back to normal.
   final bool safeMode;
 
-  /// The engine says it takes no market installs, updates or removals
-  /// (HarmonyOS's own), so there is nothing to offer and no command to show.
+  /// An explicit refusal by the engine also rules out offering a relay command.
   final bool installRefused;
 
   /// The relay's allow-list has no install/remove; there the app shows the
@@ -50,8 +49,7 @@ final pluginHostProvider = Provider<PluginHost?>((ref) {
   final connection = ref.watch(readListLiveConnectionProvider);
   if (connection == null) return null;
   final safeMode = connection.isLocal && ref.watch(localSafeModeProvider);
-  final installRefused = ref.watch(operatingSystemProvider) == 'ohos' && ref.watch(marketInstallRefusedProvider);
-  return PluginHost.of(connection, safeMode: safeMode, installRefused: installRefused);
+  return PluginHost.of(connection, safeMode: safeMode, installRefused: ref.watch(marketInstallRefusedProvider));
 });
 
 // ── Installed bundles ────────────────────────────────────────────────────────
@@ -358,14 +356,8 @@ class InstalledPluginsController extends AsyncNotifier<List<PluginBundle>?> {
     cache.stamp(bundles, identity, host.client);
     cache.put(readListKey(identity, ReadListKind.plugins), bundles, () => CachedPlugins(bundles));
     _latest = bundles;
-    _counted(bundles);
     return _visible(bundles);
   }
-
-  /// How many plugins 「已安装」 lists, for the usage statistics.
-  void _counted(List<PluginBundle> bundles) => ref
-      .read(usageStatsProvider.notifier)
-      .plugins(bundles.where((b) => bundleGroup(b) == BundleGroup.installed && b.installed).length);
 
   /// Re-reads the list; keeps the old one (and rethrows) on failure.
   Future<void> refresh() async {
@@ -397,7 +389,6 @@ class InstalledPluginsController extends AsyncNotifier<List<PluginBundle>?> {
         }
         state = AsyncData(_visible(bundles));
         cache.finishRefresh(ReadListKind.plugins, activity);
-        _counted(bundles);
       }
     } on Object catch (error, stack) {
       if (r.mounted && seq == _loadSeq && identical(client, _client)) {

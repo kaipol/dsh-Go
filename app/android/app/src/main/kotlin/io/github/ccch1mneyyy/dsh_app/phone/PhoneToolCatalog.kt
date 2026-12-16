@@ -25,6 +25,7 @@ object PhoneToolCatalog {
     const val TAP_XY = "tap_xy"
     const val HANDOFF = "handoff"
     const val ANDROID_SHELL = "android_shell"
+    const val ROOT_SHELL = "shell"
     const val TASK = "task"
     const val DIAGNOSTICS = DiagnosticsTool.NAME
 
@@ -69,6 +70,18 @@ object PhoneToolCatalog {
             linkedMapOf(
                 // l10n:keep agent tool catalog
                 "command" to str("完整 Android sh 命令，UTF-8 最多 2048 字节；不带 adb shell 前缀，不继承 Ubuntu 路径、环境或工作目录"),
+                // l10n:keep agent tool catalog
+                "timeout_ms" to int("执行超时毫秒，100–60000，默认 30000"),
+            ),
+            listOf("command"),
+        ),
+        Tool(
+            ROOT_SHELL,
+            // l10n:keep agent tool catalog
+            "通过 su -c 执行独立的 Android Root shell 命令；与 android_shell（Shizuku/自连 ADB）分开。须由用户启用。ORIGINAL 在工具调用边界拒绝；SAFE 与 FULL 使用独立命令清单。直接命令硬拒绝分区格式化/原始块写、恢复出厂、重启/关机和递归删除系统根路径；FULL 中脚本、辅助程序和间接调用可能绕过文本检查，这不是沙箱。每条命令单独原生确认，不继承屏幕/应用免确认。超时或取消不撤销副作用，结果不明不可自动重试。",
+            linkedMapOf(
+                // l10n:keep agent tool catalog
+                "command" to str("完整 Android shell 命令，UTF-8 最多 4096 字节；使用 Root 环境，不带 su -c 前缀"),
                 // l10n:keep agent tool catalog
                 "timeout_ms" to int("执行超时毫秒，100–60000，默认 30000"),
             ),
@@ -319,7 +332,7 @@ object PhoneToolCatalog {
 
     val names: List<String> = tools.map { it.name }
 
-    // The engine owns task attribution. The companion keeps its existing single-step catalog.
+    // The engine owns task attribution; this catalog describes tools used by ordinary Phone MCP.
     private val task = Tool(TASK,
         "连续操作多个界面时交给 task，提供目标和可选提示；简单的一步直接用相应工具。", // l10n:keep agent tool catalog
         linkedMapOf("goal" to str("任务目标"), "hint" to str("可选的操作提示")), listOf("goal")) // l10n:keep agent tool catalog

@@ -113,12 +113,7 @@ void main() {
     () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_channel, null),
   );
 
-  Future<_ChannelFixture> pumpWidget(
-    WidgetTester tester,
-    Widget home, {
-    _TestRuntime? runtime,
-    String os = 'android',
-  }) async {
+  Future<_ChannelFixture> pumpWidget(WidgetTester tester, Widget home, {_TestRuntime? runtime}) async {
     final rt = runtime ?? _TestRuntime();
     final fixture = _ChannelFixture(rt);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -131,7 +126,7 @@ void main() {
         home: Scaffold(body: SingleChildScrollView(child: home)),
         brightness: Brightness.light,
         overrides: [
-          operatingSystemProvider.overrideWithValue(os),
+          operatingSystemProvider.overrideWithValue('android'),
           localRuntimeProvider.overrideWith(() => rt),
           runtimeBridgeProvider.overrideWithValue(FakeBridge()),
           localRuntimeLogsProvider.overrideWithBuild((ref, notifier) => const []),
@@ -272,13 +267,7 @@ void main() {
     expect(fixture.runtime.wire['rootMaintenanceEnabled'], isTrue);
   });
 
-  testWidgets('FileSharingSettings stays hidden on HarmonyOS, iOS, or hosts without SAF capability', (tester) async {
-    await pumpWidget(tester, const FileSharingSettings(), os: 'ohos');
-    expect(find.byKey(_workspaceSwitch), findsNothing);
-
-    await pumpWidget(tester, const FileSharingSettings(), os: 'ios');
-    expect(find.byKey(_workspaceSwitch), findsNothing);
-
+  testWidgets('FileSharingSettings stays hidden without SAF capability', (tester) async {
     await pumpWidget(
       tester,
       const FileSharingSettings(),

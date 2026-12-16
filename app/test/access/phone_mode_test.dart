@@ -55,7 +55,9 @@ void main() {
           overrides: [
             ...accessOverrides(FakeAccessDriver(offPhone)),
             localRuntimeProvider.overrideWith(
-              () => FakeRuntime(const LocalRuntimeState(loaded: true, status: RuntimeStatus(phase: RuntimePhase.installing))),
+              () => FakeRuntime(
+                const LocalRuntimeState(loaded: true, status: RuntimeStatus(phase: RuntimePhase.installing)),
+              ),
             ),
             settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
           ],
@@ -150,7 +152,6 @@ void main() {
       await _tapText(tester, '全程自动');
       await _tapText(tester, '开启全程自动');
       await _tapText(tester, '手机操控');
-      await _tapText(tester, '语音输入');
       await tester.tap(find.byKey(const ValueKey('access-primary')));
       await _frames(tester);
       expect(native.callsOf('setPolicies'), isEmpty);
@@ -165,7 +166,9 @@ void main() {
       final c = ProviderContainer(
         overrides: [
           localRuntimeProvider.overrideWith(
-            () => FakeRuntime(const LocalRuntimeState(loaded: true, status: RuntimeStatus(phase: RuntimePhase.installing))),
+            () => FakeRuntime(
+              const LocalRuntimeState(loaded: true, status: RuntimeStatus(phase: RuntimePhase.installing)),
+            ),
           ),
           settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
           accessDriverProvider.overrideWithValue(FakeAccessDriver(offPhone)),
@@ -259,7 +262,7 @@ void main() {
     test('without 手机操控 among the picks, no mode is written', () async {
       final native = FakePhoneNative()..install();
       final c = container();
-      await c.read(accessSetupProvider.notifier).choose({AccessFeature.voice}, phoneMode: PhoneConfirmMode.always);
+      await c.read(accessSetupProvider.notifier).choose({AccessFeature.background});
       expect(native.callsOf('setPolicies'), isEmpty);
       expect(await _pending(), isNull);
     });

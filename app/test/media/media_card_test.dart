@@ -1,7 +1,7 @@
 // The media card (media-generation §5.1–§5.4), against the synthetic v1
 // fixtures: parsing, placement in the chat (cardOnly after a folded turn),
-// the reply's same-path image left out, geometry, the metadata line, save /
-// share from the original bytes, the viewer, and goldens.
+// the reply's same-path image left out, geometry, the metadata line,
+// gallery saves from the original bytes, the viewer, and goldens.
 
 import 'package:dsh_app/ui/fx/image_gen/image_generation.dart';
 import 'package:dsh_app/state/chat_state.dart';
@@ -195,10 +195,10 @@ void main() {
         );
         expect(save.left, moreOrLessEquals(cell.left, epsilon: 0.5));
         expect(save.width, MediaCardMetrics.icon);
-        final share = tester.getRect(
-          find.descendant(of: find.byType(MediaActionRow), matching: find.byIcon(AppIcons.share)),
+        final next = tester.getRect(
+          find.descendant(of: find.byType(MediaActionRow), matching: find.byType(Icon)).at(1),
         );
-        expect(share.left - save.right, moreOrLessEquals(16, epsilon: 0.5));
+        expect(next.left - save.right, moreOrLessEquals(16, epsilon: 0.5));
         expect(card.right, lessThanOrEqualTo(width - 16 + 0.5));
       });
     }
@@ -215,28 +215,23 @@ void main() {
       expect(find.text('已保存 2 张到相册'), findsOneWidget);
     });
 
-    for (final (cancelAt, line) in [(1, null), (2, '已保存 1 张到相册')]) {
-      testWidgets('backing out of the album window at picture $cancelAt: stops asking, and no failure', (tester) async {
-        var calls = 0;
-        const channel = MethodChannel('dsh/media');
-        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
-          if (++calls == cancelAt) throw PlatformException(code: 'cancelled');
-          return 'file://media/Photo/$calls/a.png';
-        });
-        addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
-        await pumpConversation(tester, 'synthetic_header_image');
-        await tester.tap(find.descendant(of: find.byType(MediaActionRow), matching: find.byIcon(AppIcons.save)));
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-        await pumpFrames(tester);
-        expect(calls, cancelAt, reason: 'nothing more is asked');
-        expect(find.text('保存失败，请重试'), findsNothing);
-        if (line == null) {
-          expect(find.byType(SnackBar), findsNothing);
-        } else {
-          expect(find.text(line), findsOneWidget);
-        }
+    testWidgets('one failed picture does not discard the rest of a gallery batch', (tester) async {
+      var calls = 0;
+      const channel = MethodChannel('dsh/media');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        if (++calls == 1) throw PlatformException(code: 'failed');
+        return 'Pictures/DSH Go/cat-2.png';
       });
-    }
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+      await pumpConversation(tester, 'synthetic_header_image');
+      await tester.tap(find.descendant(of: find.byType(MediaActionRow), matching: find.byIcon(AppIcons.save)));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await pumpFrames(tester);
+      expect(calls, 2);
+      await tester.tap(find.text('已保存 1 张到相册'));
+      await pumpFrames(tester);
+      expect(find.text('保存失败，请重试'), findsOneWidget);
+    });
 
     testWidgets('a running video waits in its shape', (tester) async {
       await pumpConversation(tester, 'synthetic_video_running');
@@ -282,11 +277,11 @@ void main() {
 
       final screen = tester.getSize(find.byType(MediaViewerPage));
       final back = tester.getRect(find.byTooltip('返回'));
-      final share = tester.getRect(find.byTooltip('分享').last);
+      final save = tester.getRect(find.byTooltip('保存到相册').last);
       expect(back.left, MediaViewerMetrics.side);
-      expect(screen.width - share.right, moreOrLessEquals(MediaViewerMetrics.side, epsilon: 0.5));
+      expect(screen.width - save.right, moreOrLessEquals(MediaViewerMetrics.side, epsilon: 0.5));
       expect(back.top, moreOrLessEquals(24 + MediaViewerMetrics.top, epsilon: 0.5));
-      expect(back.height, share.height);
+      expect(back.height, save.height);
       final label = tester.getRect(
         find.descendant(of: find.byType(MediaViewerPage), matching: find.byType(MediaOverlayLabel)),
       );
@@ -320,9 +315,9 @@ void main() {
       );
       await pumpFrames(tester);
       final back = tester.getRect(find.byTooltip('返回'));
-      final share = tester.getRect(find.byTooltip('分享'));
+      final save = tester.getRect(find.byTooltip('保存到相册'));
       expect(back.left, 48 + MediaViewerMetrics.side);
-      expect(915 - share.right, moreOrLessEquals(48 + MediaViewerMetrics.side, epsilon: 0.5));
+      expect(915 - save.right, moreOrLessEquals(48 + MediaViewerMetrics.side, epsilon: 0.5));
       final capsule = tester.getRect(
         find.descendant(of: find.byType(MediaViewerPage), matching: find.byType(GlassSurface)).last,
       );

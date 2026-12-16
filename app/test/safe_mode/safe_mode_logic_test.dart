@@ -129,8 +129,13 @@ void main() {
       expect(m.primary, FailureAction.retry);
       expect(m.secondary, isNot(contains(FailureAction.enterSafe)));
       expect(m.tone, StatusTone.warn);
-      expect(m.secondary, contains(FailureAction.background));
+      expect(m.secondary, [FailureAction.background, FailureAction.showLog]);
       expect(m.body, '多半是内存不足或系统省电');
+    });
+
+    test('launch failure offers the remote host and the log', () {
+      final failure = RuntimeFailure(kind: FailureKind.launchFailed, at: failedAt);
+      expect(FailureCardModel.of(failure, lkgUseful: false).secondary, [FailureAction.remote, FailureAction.showLog]);
     });
 
     test('safe mode itself failed: runtime problem, not plugins', () {
@@ -194,6 +199,7 @@ void main() {
       final prompt = repairPrompt(safeStatus());
       expect(prompt, startsWith('我的 DSH 正常模式出了问题（启动失败，可疑插件：break-required）'));
       expect(prompt, contains('「安全模式」说明'));
+      expect(prompt, contains('dsh-app-plugins'));
       expect(prompt, contains('trial'));
       expect(repairPrompt(const RuntimeStatus(phase: RuntimePhase.running)), contains('我手动进入了安全模式'));
     });

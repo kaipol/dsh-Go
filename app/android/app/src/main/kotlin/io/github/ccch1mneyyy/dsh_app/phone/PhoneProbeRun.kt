@@ -59,7 +59,6 @@ internal class PhoneProbeRun(
             calls > 0
         }
         if (started) {
-            // The same lock orders the final live check before admission and this existing-record-only end.
             val task = synchronized(launchLock) { sessions.admitSkillEnd(session, run, "unknown", currentLaunch) }
             if (task != null) settle(task)
         }

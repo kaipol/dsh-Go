@@ -152,11 +152,10 @@ void main() {
           'cordis',
           'reference',
           'cot-translation',
-          'voice-input',
           'account',
-          'community',
           'ds-bot',
-          'share-profile',
+          'search',
+          'export',
         ]),
       );
     });

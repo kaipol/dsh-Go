@@ -59,8 +59,12 @@ export async function fixture(t) {
     await list.initialize();
     return { ctx, list, close,
       async create(sessionId = id) {
+        // The create event starts a background checkpoint that can otherwise
+        // replace a later title or recreate a deliberately removed cache file.
+        const initial = t.mock.method(ctx.sessionProjectionCache, 'write', { times: 1 });
         const owner = await ctx.agents.create({ sessionId, meta: { cwd: root } });
         owners.add(owner);
+        await initial.mock.calls[0].result;
         return owner;
       },
       async resume(sessionId = id) {

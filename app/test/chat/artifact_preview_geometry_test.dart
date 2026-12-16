@@ -13,13 +13,11 @@ void main() {
       final ws = sampleWorkspace()..write('bundle.zip', 'PK');
       await tester.pumpWidget(filesApp(FilePreviewPage(sessionId: 's1', path: '${ws.root}/$file', bytes: 2048), ws));
       await pumpFrames(tester, 8);
-      final share = tester.getRect(find.byTooltip('分享'));
+      expect(find.byTooltip('分享'), findsNothing);
       final more = tester.getRect(find.byTooltip('更多操作'));
       final back = tester.getRect(find.byTooltip('返回'));
       final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
-      expect(more.left - share.right, closeTo(8, 0.01));
       expect(width - more.right, closeTo(12, 0.01));
-      expect(share.center.dy, closeTo(back.center.dy, 0.01));
       expect(more.center.dy, closeTo(back.center.dy, 0.01));
       if (file == 'out/sales.csv' || file == 'bundle.zip') {
         final title = tester.getRect(find.byKey(const ValueKey('preview-frame-title')));

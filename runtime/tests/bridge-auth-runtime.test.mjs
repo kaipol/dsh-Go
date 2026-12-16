@@ -27,7 +27,7 @@ async function loadRuntime() {
   ]);
 }
 
-async function fixture(t, setup) {
+async function fixture(t) {
   const [{Context}, {default: WebServer}, Connection, Bridge] = await (modules ??= loadRuntime());
   const ctx = new Context();
   t.after(() => ctx.fiber.dispose());
@@ -49,7 +49,6 @@ async function fixture(t, setup) {
       if (header === 'Bearer fixture-viewer') return viewer;
     },
   });
-  if (setup) await setup(ctx);
   await ctx.plugin(Bridge, {persist: false});
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact', path: '/fixture/peer',
@@ -120,46 +119,4 @@ test('native bridge retains source, credential and revoked Peer checks', {skip: 
     {origin: 'http://untrusted.example'})).status, 403);
   await host.owner.dispose();
   assert.equal((await host.get('/dsh-go/v1/capabilities')).status, 401);
-});
-
-for (const [method, route, status] of [
-  ['GET', 'screen-lines', 405],
-  ['POST', 'usage', 405],
-  ['GET', 'restore-model', 405],
-  ['GET', 'session-tools/open', 405],
-  ['PUT', 'auxiliary', 405],
-  ['PUT', 'lookup', 405],
-  ['GET', 'tasks/capabilities', 200],
-]) test(`native companion ${route} reuses the admitted owner`, {skip: !prefix}, async t => {
-  const host = await fixture(t), before = host.checks();
-  const response = await host.get('/dsh-go/v1/companion/' + route, 'owner', {}, method);
-  assert.equal(response.status, status, response.text);
-  assert.equal(host.checks() - before, 1);
-});
-
-for (const revoke of [false, true]) test(`native companion keeps its admitted Peer across await, revoke=${revoke}`, {skip: !prefix}, async t => {
-  const entered = Promise.withResolvers(), release = Promise.withResolvers();
-  t.after(() => release.resolve());
-  // Session/model selection is controlled; the carrier and admission remain real.
-  const host = await fixture(t, ctx => {
-    const selected = {provider: 'fixture-provider', model: 'fixture-model'};
-    const agent = {id: 'fixture-session', session: {id: 'fixture-session'},
-      loopCtx: ctx, model: {current: () => selected}};
-    ctx.provide('sessionController', {resolveAgent: async () => ({agent})});
-    ctx.provide('agentPresets', {presetForSession: () => 'dsh-go-companion-full'});
-    ctx.provide('agents', {get: () => agent});
-    ctx.provide('web', {async companionLookupCapability() {
-      entered.resolve(); await release.promise;
-      return {search: false, fetch: false};
-    }});
-  });
-  const before = host.checks();
-  const pending = host.get('/dsh-go/v1/companion/lookup?sessionId=fixture-session');
-  await entered.promise;
-  if (revoke) await host.owner.dispose();
-  else await host.connection.dispose();
-  release.resolve();
-  const response = await pending;
-  assert.equal(response.status, revoke ? 401 : 200, response.text);
-  assert.equal(host.checks() - before, 1);
 });

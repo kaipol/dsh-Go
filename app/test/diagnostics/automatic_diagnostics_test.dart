@@ -41,8 +41,8 @@ void main() {
           {'at': 1, 'source': 'session'},
         ],
         'voiceStages': [
-          {'at': 2, 'stage': 'cancelled'},
-          {'at': 3, 'stage': 'recording'},
+          {'at': 2, 'stage': 'synthesis_requested'},
+          {'at': 3, 'stage': 'playback_started'},
         ],
         'processExits': [
           {'at': 4, 'reason': 10},
@@ -57,7 +57,7 @@ void main() {
         ],
         'voiceStages': [
           {'at': 12, 'stage': 'failed'},
-          {'at': 11, 'stage': 'error'},
+          {'at': 11, 'stage': 'failed'},
         ],
         'processExits': [
           {'at': 13, 'reason': 6},

@@ -69,24 +69,24 @@ void main() {
     await notify.settle();
   }
 
-  test('authenticated iOS owner finishes its task without an ambiguous session snapshot', () async {
+  test('an explicit owner finishes its task without an ambiguous session snapshot', () async {
     await start(viewed: 'unrelated');
     final status = phoneStatus(taskActive: true, taskId: 31);
-    (status['task'] as Map)['ownerSessionId'] = 'ios-owner';
+    (status['task'] as Map)['ownerSessionId'] = 'task-owner';
     native.push(status);
     await notify.settle();
     expect(client.requests, isEmpty);
     expect(phone.onTurnEnd(_end('unrelated')), isNull);
-    final completion = phone.onTurnEnd(_end('ios-owner'));
+    final completion = phone.onTurnEnd(_end('task-owner'));
     expect(completion, isNotNull);
     await completion;
-    expect(native.callsOf('finishTask').single.arguments, containsPair('sessionId', 'ios-owner'));
+    expect(native.callsOf('finishTask').single.arguments, containsPair('sessionId', 'task-owner'));
 
     final next = phoneStatus(taskActive: true, taskId: 32);
     (next['task'] as Map)['ownerSessionId'] = 'next-owner';
     native.push(next);
     await notify.settle();
-    expect(phone.onTurnEnd(_end('ios-owner')), isNull);
+    expect(phone.onTurnEnd(_end('task-owner')), isNull);
     expect(client.requests, isEmpty);
   });
 

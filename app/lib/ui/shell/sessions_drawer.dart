@@ -24,13 +24,10 @@ import '../../state/session_attention_state.dart';
 import '../../state/session_deletion_state.dart';
 import '../../state/session_list_refresh.dart';
 import '../../state/sessions_state.dart';
-import '../../state/slim_mode_state.dart';
 import '../../state/read_list_identity.dart';
 import '../../state/workspaces_state.dart';
 import '../bots/bots_page.dart' show BotsPage, UnreadBadge;
 import '../chat/media/media_format.dart' show chatTitleShown;
-import '../companion/companion_drawer_row.dart';
-import '../companion/companion_page.dart';
 import '../common/app_sheet.dart';
 import '../common/empty_view.dart';
 import '../common/pressable.dart';
@@ -41,13 +38,11 @@ import '../common/status_dot.dart';
 import '../engine/file_sharing_actions.dart';
 import '../engine/root_maintenance_banner.dart';
 import '../onboarding/local_install.dart';
-import '../modes/mode_switch.dart';
 import '../remote/host_status.dart';
 import '../remote/host_switcher.dart' show showHostSheet;
 import '../remote/network_details_sheet.dart' show showRemoteNetworkDetails;
 import '../safe_mode/engine_failure_card.dart';
 import '../safe_mode/safe_mode_banner.dart';
-import '../share/share_entry.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../workspace/text_prompt.dart';
@@ -157,10 +152,6 @@ class SessionsDrawer extends ConsumerWidget {
     // read-only list it is keeping on screen meanwhile.
     final switcher =
         ref.watch(workspacesProvider.select((s) => s.ready)) || ref.watch(drawerScopeProvider)?.readOnly == true;
-    // 精简模式: her row goes with her room, and 模式 with the last mode besides 工作
-    // (网页界面 is still in 设置 › 界面).
-    final companion = ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.companion)));
-    final modes = ref.watch(slimModeProvider.select((s) => s.modes.length > 1));
     final top = <Widget>[
       AnimatedSwitcher(
         duration: quick,
@@ -183,13 +174,9 @@ class SessionsDrawer extends ConsumerWidget {
                           child: FittedBox(fit: BoxFit.scaleDown, child: DrawerTopLine()),
                         ),
                       ),
-                      // 模式 (网页界面 is in it), quietly: the one solid element stays 新对话.
-                      if (modes) ...[const ModeKey(), const SizedBox(width: 8)],
-                      // When even the lockup's room is not enough, 新对话
-                      // keeps its glyph and lets its words go.
                       NewChatButton(
                         onTap: newChat,
-                        compact: NewChatButton.widthOf(context) > box.maxWidth - (modes ? 36 + 8 : 0),
+                        compact: NewChatButton.widthOf(context) > box.maxWidth,
                       ),
                     ],
                   ),
@@ -216,15 +203,6 @@ class SessionsDrawer extends ConsumerWidget {
         onClose: onClose,
         trailing: switcher ? null : _ViewOptionsKey(onClose: onClose, besideSearch: true),
       ),
-      // 伙伴小屋 has a fixed place here, whatever list or host is showing.
-      if (companion)
-        CompanionDrawerRow(
-          onTap: () {
-            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CompanionPage(sections: true)));
-            // Close once the page covers us, so "back" lands on the chat.
-            Future<void>.delayed(AppMotion.slow, onClose);
-          },
-        ),
       // The workspace switcher (once the host's workspace list has
       // arrived) and the list's options, then the status filters. With no
       // switcher the options sit beside the search bar instead of alone on an
@@ -599,11 +577,6 @@ class _SessionList extends ConsumerWidget {
                       onTap: () => Navigator.pop(sheet, 'folder'),
                     ),
                     ListTile(
-                      leading: const Icon(AppIcons.share),
-                      title: Text(context.l10n.commonShare),
-                      onTap: () => Navigator.pop(sheet, 'share'),
-                    ),
-                    ListTile(
                       leading: const Icon(AppIcons.multiSelect),
                       title: Text(context.l10n.shellMultiSelect),
                       onTap: () => Navigator.pop(sheet, 'select'),
@@ -645,8 +618,6 @@ class _SessionList extends ConsumerWidget {
             SnackBar(content: Text(action == 'pin' ? appL10n.shellPinFailed : appL10n.shellUnpinFailed)),
           );
         }
-      case 'share':
-        await shareConversation(context, s.sessionId);
       case 'folder':
         await moveToFolderFlow(context, ref, [s.sessionId]);
       case 'select':

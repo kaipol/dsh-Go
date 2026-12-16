@@ -39,7 +39,6 @@ UNTRACKED_OR_RULE_PATHS = frozenset({
     "app/build",
     "app/android/build",
     "app/android/key.properties",
-    "app/ios/Engine",
     "docs/_wip",
     "runtime/out",
     "site/build",
@@ -48,7 +47,6 @@ UNTRACKED_OR_RULE_PATHS = frozenset({
 UNTRACKED_PREFIXES = (
     "app/build/",
     "app/android/build/",
-    "app/ios/Engine/",
     "docs/_wip/",
     "runtime/out/",
     "site/build/",
@@ -59,8 +57,6 @@ CORE_ENTRY_FILES = (
     "CONTRIBUTING.md",
     "CONTRIBUTING.en.md",
     "docs/architecture.md",
-    "app/ios/README.md",
-    "app/ohos/README.md",
 )
 
 # Single-patch maintenance contracts are retired; only these consolidated or
@@ -69,15 +65,6 @@ ALLOWED_MAINTENANCE_FILES = frozenset({
     "dsh022-saved-preset-migration.md",
     "provider-quirks.md",
     "runtime-invariants.md",
-})
-
-# Files whose exact bytes are SHA-256 hashed by gate scripts and cannot be edited
-# without breaking those gates.
-HASH_LOCKED_DOCS = frozenset({
-    "docs/design/harmonyos/speech-pcm.md",
-    "runtime/ohos/linux/native/README.md",
-    "tooling/ohos/embedding-fixes/LICENSE.flutter_har_zip.md",
-    "tooling/ohos/research/tinyemu-sleep-micros/README.zh.md",
 })
 
 FORBIDDEN_PRIVATE_PHRASES = (
@@ -123,8 +110,6 @@ SKIP_REL_PREFIXES = (
     "app/assets/licenses/",
     "app/assets/skills/dsh-go-guide/",
     "app/android/app/src/test/resources/",
-    "runtime/bridge/dsh-go-bridge/lib/vendor/",
-    "runtime/tests/ohos/image-ndk-sdk26/",
 )
 
 SLASH_COMMENT_EXTS = frozenset({
@@ -464,7 +449,7 @@ def _extract_comments(path: Path, text: str) -> list[tuple[int, str]]:
 def _resolve_doc_ref(repo_root: Path, source_file: Path, doc_rel: str) -> bool:
     if (repo_root / doc_rel).is_file():
         return True
-    # Allow subpackage-relative docs/ (e.g. packages/dsh_tavern/docs/SPRESET-HOST.md).
+    # A subpackage can carry its own docs/ tree.
     cur = source_file.parent
     root_resolved = repo_root.resolve()
     while True:
@@ -583,7 +568,7 @@ def check_anti_rot_dirs(repo_root: Path) -> list[Violation]:
 
 
 def check_design_registry(repo_root: Path) -> list[Violation]:
-    """Rule 4: Require docs/design/*.md and docs/design/harmonyos/*.md registration."""
+    """Require every docs/design top-level document to be registered in architecture.md."""
     violations: list[Violation] = []
 
     design_dir = repo_root / "docs" / "design"
@@ -600,22 +585,6 @@ def check_design_registry(repo_root: Path) -> list[Violation]:
                 violations.append(Violation(
                     _to_posix(p, repo_root), 0, "design-registry",
                     "unregistered design doc; index it in docs/architecture.md or delete if ephemeral",
-                ))
-
-    ohos_dir = design_dir / "harmonyos"
-    ohos_readme = ohos_dir / "README.md"
-    if ohos_dir.is_dir():
-        ohos_text = _read_text(ohos_readme) if ohos_readme.is_file() else ""
-        for p in sorted(ohos_dir.glob("*.md")):
-            if p.name == "README.md":
-                continue
-            pat = re.compile(
-                r"(?<![A-Za-z0-9_.-])" + re.escape(p.name) + r"(?![A-Za-z0-9_.-])"
-            )
-            if not pat.search(ohos_text):
-                violations.append(Violation(
-                    _to_posix(p, repo_root), 0, "design-registry",
-                    "unregistered HarmonyOS design doc; index it in docs/design/harmonyos/README.md",
                 ))
 
     return violations
@@ -647,7 +616,7 @@ def _iter_residue_scan_markdown(repo_root: Path) -> Iterator[Path]:
                     continue
                 p = dp / fn
                 rel = _to_posix(p, repo_root)
-                if rel in HASH_LOCKED_DOCS or _should_skip_rel(rel) or p in seen:
+                if _should_skip_rel(rel) or p in seen:
                     continue
                 seen.add(p)
                 yield p

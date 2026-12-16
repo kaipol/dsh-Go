@@ -90,13 +90,7 @@ class _IconSheet extends StatelessWidget {
               decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(24)),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                children: [
-                  icon('new_chat', '新对话'),
-                  const SizedBox(width: 20),
-                  icon('voice', '语音输入'),
-                  const SizedBox(width: 20),
-                  icon('chat', '修复登录…'),
-                ],
+                children: [icon('new_chat', '新对话'), const SizedBox(width: 20), icon('chat', '修复登录…')],
               ),
             ),
             const SizedBox(height: 20),

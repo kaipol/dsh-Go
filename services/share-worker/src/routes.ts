@@ -1,5 +1,5 @@
 // Where a build can be downloaded from, and which of those a visitor gets
-// first (docs/design/sharing.md):
+// first (docs/release.md):
 //
 //   cn      the Hong Kong bucket (CN_BASE_URL), fast from mainland China
 //   global  Cloudflare, fast everywhere else: the public bucket at DL_BASE_URL

@@ -1,9 +1,7 @@
 // The card a generated batch gets in the chat (docs/design/media-generation.md
 // §5.1–§5.3): the pictures in their grid, 「AI 生成 · 模型 · 比例 · 约 ¥x」 under
-// them, then save · share · regenerate · ⋯. The files are the host's; they are
-// read like reply images (in place on this phone's engine, downloaded once
-// from a remote host), drawn at their shown size, and saved and shared from
-// the original bytes.
+// `dsh-media` generated card; images are read from the Host, saved to Photos,
+// and can be regenerated or opened in Files.
 //
 // ```
 //  ╭────────────────────────────────────╮
@@ -22,7 +20,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
@@ -434,7 +431,6 @@ class _MediaCellState extends ConsumerState<MediaCell> {
       preview: MenuImagePreview(image: provider, name: item.name),
       items: [
         (AppIcons.save, l10n.chatSaveToPhotos, 'save'),
-        (AppIcons.share, l10n.commonShare, 'share'),
         if (prompt != null && prompt.isNotEmpty) (AppIcons.copy, l10n.mediaCopyPrompt, 'copy'),
       ],
     );
@@ -442,8 +438,6 @@ class _MediaCellState extends ConsumerState<MediaCell> {
     switch (picked) {
       case 'save':
         await saveImageToGallery(context, () => imageProviderBytes(provider), name: item.name);
-      case 'share':
-        await shareImageFile(context, () => imageProviderBytes(provider), name: item.name);
       case 'copy':
         await copyMessage(context, prompt!);
     }
@@ -779,11 +773,6 @@ class _MediaActionRowState extends ConsumerState<MediaActionRow> {
         children: [
           if (!failed && _meta.items.isNotEmpty) ...[
             key(AppIcons.save, l10n.chatSaveToPhotos, _save, busy: _saving),
-            key(
-              AppIcons.share,
-              l10n.commonShare,
-              () => unawaited(shareMediaItems(context, ref, widget.sessionId, _meta.items)),
-            ),
           ],
           if (regenerate != null) key(AppIcons.regenerate, l10n.mediaRegenerate, () => regenerate(_meta)),
           key(AppIcons.more, l10n.commonMore, () => unawaited(_more(actions))),
@@ -866,23 +855,18 @@ Future<void> saveMediaItems(BuildContext context, WidgetRef ref, String sessionI
   final media = ref.read(mediaChannelProvider);
   final files = ref.read(artifactFilesProvider);
   var saved = 0;
-  var backedOut = false;
   String? failure;
   for (final item in pictures) {
     try {
       await saveToGallery(media, await mediaItemBytes(ref, sessionId, item), name: item.name);
       saved++;
     } on GallerySaveException catch (e) {
-      // Backed out of the system's window: stop asking, and nothing to report for it.
-      backedOut = e.code == 'cancelled';
-      if (backedOut) break;
       failure ??= e.code;
     } catch (_) {
       failure ??= 'failed';
     }
   }
   for (final item in videos) {
-    if (backedOut) break;
     try {
       final file = await files.materialize(
         sessionId,
@@ -891,8 +875,6 @@ Future<void> saveMediaItems(BuildContext context, WidgetRef ref, String sessionI
       await media.saveVideoFile(file.path, name: item.name);
       saved++;
     } on PlatformException catch (error) {
-      // Backed out of HarmonyOS's album window: stop asking, nothing to report.
-      if (saveWindowDismissed(error)) break;
       failure ??= error.code;
     } catch (_) {
       failure ??= 'failed';
@@ -904,34 +886,6 @@ Future<void> saveMediaItems(BuildContext context, WidgetRef ref, String sessionI
   }
   if (failure != null) {
     messenger?.showSnackBar(SnackBar(content: Text(gallerySaveErrorText(failure))));
-  }
-}
-
-/// 「分享」 a batch: the share sheet with every file of it, as stored.
-Future<void> shareMediaItems(BuildContext context, WidgetRef ref, String sessionId, List<MediaItem> items) async {
-  final l10n = context.l10n;
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  try {
-    final files = <XFile>[];
-    final names = <String>[];
-    for (final item in items) {
-      if (item.isVideo) {
-        final file = await ref
-            .read(artifactFilesProvider)
-            .materialize(sessionId, Artifact(path: item.path, origin: ArtifactOrigin.linked, turn: 0));
-        files.add(XFile(file.path, mimeType: item.mime, name: item.name));
-        names.add(item.name);
-        continue;
-      }
-      final image = await galleryImage(await mediaItemBytes(ref, sessionId, item));
-      final name = galleryFileName(item.name, image.mime);
-      files.add(XFile.fromData(image.bytes, mimeType: image.mime, name: name));
-      names.add(name);
-    }
-    if (files.isEmpty) return;
-    await SharePlus.instance.share(ShareParams(files: files, fileNameOverrides: names));
-  } catch (_) {
-    messenger?.showSnackBar(SnackBar(content: Text(l10n.chatShareFailed)));
   }
 }
 

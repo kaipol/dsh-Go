@@ -26,7 +26,7 @@ DiagnosticsSnapshot snapshot({List<String> engine = const [], Map<String, Object
               'at': 123,
               'source': 'flutter',
               'errorType': 'StateError',
-              'stack': 'package:dsh_app/speech/call/voice_call.dart:1:2',
+              'stack': 'package:dsh_app/speech/speech_out.dart:1:2',
               'message': 'PRIVATE_BODY',
             },
           ],
@@ -57,8 +57,39 @@ void main() {
     expect(text, isNot(contains('PRIVATE_')));
     expect(facts['app'], {'versionName': '1.0.16', 'versionCode': 123});
     expect(text, contains('playback_opening'));
-    expect(text, contains('package:dsh_app/speech/call/voice_call.dart:1:2'));
+    expect(text, contains('package:dsh_app/speech/speech_out.dart:1:2'));
     expect((facts['evidence'] as Map)['availability'], containsPair('processExits', 'unsupported'));
+  });
+
+  test('older native reports keep only playback events and omit recognition metadata', () {
+    final native = NativeDiagnostics.fromMap({
+      'voice': {'defaultService': 'PRIVATE_SERVICE'},
+      'evidence': {
+        'availability': {'voiceStages': 'available'},
+        'voiceStages': [
+          {'at': 1, 'stage': 'synthesis_requested', 'backend': 'deepseek', 'text': 'PRIVATE_TEXT'},
+        ],
+      },
+    });
+    final input = DiagnosticsSnapshot(
+      at: DateTime.utc(2026),
+      status: const RuntimeStatus(phase: RuntimePhase.running),
+      settings: const AppSettings(),
+      native: native,
+    );
+    final sections = diagnosticsSections(input);
+    final playback = jsonDecode(sections['voice']!) as Map;
+    expect(playback, {
+      'generatedAt': input.at.toIso8601String(),
+      'availability': 'available',
+      'voiceStages': [
+        {'at': 1, 'stage': 'synthesis_requested', 'backend': 'deepseek'},
+      ],
+    });
+    final summary = DiagnosticsBundle.summary(input);
+    expect(summary, isNot(contains('voice')));
+    expect((summary['evidence'] as Map)['voiceStages'], playback['voiceStages']);
+    expect(jsonEncode(sections), isNot(contains('PRIVATE_')));
   });
 
   test('all six tool sections are separately bounded valid JSON and preserve newest evidence', () {

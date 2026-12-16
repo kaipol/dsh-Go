@@ -29,21 +29,9 @@ String get sharedTextFileName => appL10n.fileSharedText;
 
 /// One fill of the new-chat composer.
 class ComposeRequest {
-  const ComposeRequest({
-    this.text = '',
-    this.attachments = const [],
-    this.problems = const [],
-    this.voice = false,
-    this.note,
-  });
+  const ComposeRequest({this.text = '', this.attachments = const [], this.problems = const [], this.note});
 
-  /// 新对话 from the launcher or the tile: an empty composer, focused — or
-  /// listening, with [voice].
-  const ComposeRequest.newChat({this.voice = false})
-    : text = '',
-      attachments = const [],
-      problems = const [],
-      note = null;
+  const ComposeRequest.newChat() : text = '', attachments = const [], problems = const [], note = null;
 
   final String text;
   final List<DraftAttachment> attachments;
@@ -54,9 +42,6 @@ class ComposeRequest {
   /// One line shown above the composer once it is filled, when nothing went
   /// wrong (「问 AI」 on a host without the guide).
   final String? note;
-
-  /// Start dictation instead of showing the keyboard.
-  final bool voice;
 
   /// Reads a share's files (copied into the app cache by the native side)
   /// into attachments, then deletes the copies: the bytes live in the draft.
@@ -71,55 +56,38 @@ class ComposeRequest {
     int heldBytes = 0,
     int maxBytes = maxMessageBytes,
   }) async {
-    try {
-      final load = read ?? (path) => File(path).readAsBytes();
-      final attachments = <DraftAttachment>[];
-      final problems = [for (final s in share.skipped) skippedText(s)];
-      var used = heldBytes;
-      for (final file in share.files) {
-        // Metadata can refuse a file before it is read; content providers may
-        // omit it, so the post-read check below still applies.
-        final length = read == null ? _fileLength(file.path) : null;
-        if (length != null && used + length > maxBytes) {
-          problems.add(appL10n.stateAttachmentTotalLimit);
-          if (read == null && share.consumption == null) _discard(file.path);
-          continue;
-        }
-        final Uint8List bytes;
-        try {
-          bytes = await load(file.path);
-        } catch (_) {
-          problems.add(appL10n.stateShareReadFailed(file.name));
-          continue;
-        } finally {
-          if (read == null && share.consumption == null) _discard(file.path);
-        }
-        final attachment = DraftAttachment.sniff(file.name, bytes);
-        final problem = attachmentProblem(attachment) ?? attachmentBudgetProblem(used, attachment, limit: maxBytes);
-        if (problem != null) {
-          problems.add(problem);
-        } else {
-          attachments.add(attachment);
-          used += attachment.size;
-        }
-      }
-      return ComposeRequest(text: share.composedText, attachments: attachments, problems: problems);
-    } finally {
-      final consumption = share.consumption;
-      if (consumption != null) unawaited(consumption.finish());
-    }
-  }
-
-  /// Deletes a share's cached copies unread, when nothing will take them.
-  static void discardShare(IncomingShare share) {
-    final consumption = share.consumption;
-    if (consumption != null) {
-      unawaited(consumption.finish());
-      return;
-    }
+    final load = read ?? (path) => File(path).readAsBytes();
+    final attachments = <DraftAttachment>[];
+    final problems = [for (final s in share.skipped) skippedText(s)];
+    var used = heldBytes;
     for (final file in share.files) {
-      _discard(file.path);
+      // Metadata can refuse a file before it is read; content providers may
+      // omit it, so the post-read check below still applies.
+      final length = read == null ? _fileLength(file.path) : null;
+      if (length != null && used + length > maxBytes) {
+        problems.add(appL10n.stateAttachmentTotalLimit);
+        if (read == null) _discard(file.path);
+        continue;
+      }
+      final Uint8List bytes;
+      try {
+        bytes = await load(file.path);
+      } catch (_) {
+        problems.add(appL10n.stateShareReadFailed(file.name));
+        continue;
+      } finally {
+        if (read == null) _discard(file.path);
+      }
+      final attachment = DraftAttachment.sniff(file.name, bytes);
+      final problem = attachmentProblem(attachment) ?? attachmentBudgetProblem(used, attachment, limit: maxBytes);
+      if (problem != null) {
+        problems.add(problem);
+      } else {
+        attachments.add(attachment);
+        used += attachment.size;
+      }
     }
+    return ComposeRequest(text: share.composedText, attachments: attachments, problems: problems);
   }
 
   /// A file opened with the app (not a share code), already in the cache.

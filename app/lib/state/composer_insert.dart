@@ -50,9 +50,6 @@ class ComposerInsert {
 
   @override
   int get hashCode => Object.hash(token, sessionId, skill, phoneSkill);
-
-  @override
-  String toString() => 'ComposerInsert($token → ${sessionId ?? 'new'})';
 }
 
 /// One [ComposerInsert] at a time. The page that asks calls [request] and goes

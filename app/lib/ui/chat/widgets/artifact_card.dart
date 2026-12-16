@@ -12,14 +12,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
-import '../../../state/android_features.dart';
 import '../../../state/artifact_files.dart';
 import '../../../state/artifacts.dart';
 import '../../common/app_sheet.dart';
 import '../../common/sheet_title_bar.dart';
 import '../../session/workspace_files.dart' show formatBytes;
 import '../../settings/settings_widgets.dart' show SettingsTile;
-import '../../share/share_entry.dart' show shareArtifact;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../artifact_preview.dart';
@@ -41,7 +39,7 @@ import 'chat_card.dart';
 /// ```
 ///
 /// 点一行:图片 / Markdown / 文本在 App 里预览,其余交给手机上的应用打开;
-/// ⋯ 或长按:打开、用其他应用打开、分享、存到「下载」、复制路径。
+/// ⋯ 或长按:打开、用其他应用打开、存到「下载」、复制路径。
 class ArtifactCard extends StatefulWidget {
   const ArtifactCard({super.key, required this.sessionId, required this.group});
 
@@ -194,16 +192,10 @@ class _ArtifactTileState extends ConsumerState<ArtifactTile> {
   });
 
   Future<void> _save() => _run(_Busy.saving, (files) async {
-    try {
-      final where = await files.saveToDownloads(widget.sessionId, _artifact, onProgress: _onProgress);
-      if (savedInChosenPlace(where)) return appL10n.harmonySaved;
-      return where.startsWith('Download/')
-          ? appL10n.chatSavedToDownloadsPath(where.substring('Download/'.length))
-          : appL10n.chatSavedToPath(where);
-    } catch (e) {
-      if (saveWindowDismissed(e)) return null;
-      rethrow;
-    }
+    final where = await files.saveToDownloads(widget.sessionId, _artifact, onProgress: _onProgress);
+    return where.startsWith('Download/')
+        ? appL10n.chatSavedToDownloadsPath(where.substring('Download/'.length))
+        : appL10n.chatSavedToPath(where);
   });
 
   void _tap() {
@@ -231,8 +223,6 @@ class _ArtifactTileState extends ConsumerState<ArtifactTile> {
         await _open();
       case ArtifactAction.openWith:
         await _open(chooser: true);
-      case ArtifactAction.share:
-        await shareArtifact(context, sessionId: widget.sessionId, artifact: _artifact);
       case ArtifactAction.save:
         await _save();
       case ArtifactAction.copyPath:
@@ -246,12 +236,7 @@ class _ArtifactTileState extends ConsumerState<ArtifactTile> {
       _Busy.fetching =>
         _progress == null ? appL10n.chatDownloading : appL10n.chatDownloadingPercent((_progress! * 100).round()),
       _Busy.opening => appL10n.chatOpening,
-      _Busy.saving =>
-        ref.watch(operatingSystemProvider) == 'ohos'
-            ? appL10n.harmonySaving
-            : wordsForIos
-            ? appL10n.iosSavingToFiles
-            : appL10n.chatSavingToDownloads,
+      _Busy.saving => appL10n.chatSavingToDownloads,
       null =>
         _note ??
             artifact.description ??
@@ -434,35 +419,23 @@ enum ArtifactAction {
   preview(AppIcons.preview),
   open(AppIcons.openExternal),
   openWith(AppIcons.openWith),
-  share(AppIcons.share),
   save(AppIcons.save),
   copyPath(AppIcons.copy);
 
   const ArtifactAction(this.icon);
   final IconData icon;
 
-  String labelOn({required bool harmony}) => switch (this) {
+  String get label => switch (this) {
     ArtifactAction.preview => appL10n.chatPreview,
     ArtifactAction.open => appL10n.commonOpen,
     ArtifactAction.openWith => appL10n.commonOpenWith,
-    ArtifactAction.share => appL10n.commonShare,
-    ArtifactAction.save =>
-      harmony
-          ? appL10n.harmonySaveToFile
-          : wordsForIos
-          ? appL10n.iosSaveToFiles
-          : appL10n.chatSaveToDownloads,
+    ArtifactAction.save => appL10n.chatSaveToDownloads,
     ArtifactAction.copyPath => appL10n.chatCopyPath,
   };
 
-  String? hintOn({required bool harmony}) => switch (this) {
+  String? get hint => switch (this) {
     ArtifactAction.open => appL10n.chatOpenInDefaultApp,
-    ArtifactAction.save =>
-      harmony
-          ? appL10n.harmonySaveChooseLocation
-          : wordsForIos
-          ? appL10n.iosFilesFolderHint
-          : appL10n.chatDownloadsFolderHint,
+    ArtifactAction.save => appL10n.chatDownloadsFolderHint,
     _ => null,
   };
 }
@@ -531,10 +504,8 @@ Future<ArtifactAction?> showArtifactMenu(
   bool officeToPdf = false,
 }) {
   final l10n = context.l10n;
-  final harmony = ProviderScope.containerOf(context, listen: false).read(operatingSystemProvider) == 'ohos';
-  // HarmonyOS has no /sdcard: a path that reads like one isn't in this phone's Downloads.
   // A turn snapshot can differ from the current file at its original path.
-  final inDownloads = !harmony && !artifact.snapshotImage && artifact.inPhoneDownloads;
+  final inDownloads = !artifact.snapshotImage && artifact.inPhoneDownloads;
   Feel.tick();
   return showAppSheet<ArtifactAction>(
     context,
@@ -544,7 +515,7 @@ Future<ArtifactAction?> showArtifactMenu(
       final dsh = DshColors.of(sheet);
       final actions = [
         if (canFetch && artifactPreviewable(artifact, officeToPdf: officeToPdf)) ArtifactAction.preview,
-        if (canFetch) ...[ArtifactAction.open, ArtifactAction.openWith, ArtifactAction.share],
+        if (canFetch) ...[ArtifactAction.open, ArtifactAction.openWith],
         if (canFetch && !inDownloads) ArtifactAction.save,
         ArtifactAction.copyPath,
       ];
@@ -598,8 +569,8 @@ Future<ArtifactAction?> showArtifactMenu(
                     SettingsTile(
                       icon: action.icon,
                       tinted: false,
-                      title: action.labelOn(harmony: harmony),
-                      subtitle: action.hintOn(harmony: harmony),
+                      title: action.label,
+                      subtitle: action.hint,
                       chevron: false,
                       onTap: () => Navigator.pop(sheet, action),
                     ),

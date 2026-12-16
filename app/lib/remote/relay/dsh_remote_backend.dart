@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:dsh_remote/dsh_remote.dart' as remote;
@@ -36,11 +35,7 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
            remote.RemoteAccount(
              secrets: _Secrets(secrets),
              serverUrl: serverUrl,
-             deviceName: switch (Platform.operatingSystem) {
-               'ohos' => 'DSH App (HarmonyOS)',
-               'ios' => 'DSH App (iOS)',
-               _ => 'DSH App (Android)',
-             },
+             deviceName: 'DSH App (Android)',
              platform: 'dsh-app-android',
              clientVersion: clientVersion,
              onDirectFallback: (_) => debugPrint('[dsh-remote] automatic transport fallback'),
@@ -488,7 +483,7 @@ class DshRemoteRelayBackend implements RelayBackend, RelayNetworkBackend, RelayP
       'LOGIN_CANCELLED' => e(HostLinkErrorKind.other, appL10n.remoteSignInCancelled),
       'OAUTH_PROVIDER_UNAVAILABLE' => e(HostLinkErrorKind.unavailable, appL10n.remoteErrBrowserSignInUnsupported),
       'RATE_LIMITED' => e(HostLinkErrorKind.unreachable, appL10n.remoteErrTooManyRequests, retryable: true),
-      _credentialsUnreadableCode => e(HostLinkErrorKind.other, appL10n.harmonyCredentialsUnreadableHint),
+      _credentialsUnreadableCode => e(HostLinkErrorKind.other, appL10n.chatErrForbidden, retryable: false),
       _ when failure.retryable => e(HostLinkErrorKind.unreachable, appL10n.remoteErrHostUnreachable),
       _ => e(HostLinkErrorKind.other, appL10n.remoteErrRemoteConnection),
     };

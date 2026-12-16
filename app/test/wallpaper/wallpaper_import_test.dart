@@ -1,6 +1,6 @@
 // 自定义壁纸的导入（启动画面那条链路，换成壁纸的预算）和持久化：照片 15 MB 以内、
 // PNG / JPEG / WebP（动图记成动图）、坏文件拒收、换图删旧文件、取景和观感的读写与回退。只收照片的
-// 时候（酒馆背景、鸿蒙）视频也拒收；能播视频的平台收 30 MB 以内的视频，第一帧当 poster、记下有没有
+// 时候视频也拒收；默认收 30 MB 以内的视频，第一帧当 poster、记下有没有
 // 声音，图片照旧 15 MB。
 
 import 'dart:async';
@@ -178,7 +178,7 @@ void main() {
 
     test('asks for photos and videos, 30 MB; a picture is still held to 15 MB', () async {
       final platform = _Platform([_file(_bytes(brightFixture))]);
-      expect((await importer(platform, videos: true).pick()).$2, isNull);
+      expect((await WallpaperImport(platform: platform, directory: () async => dir).pick()).$2, isNull);
       expect(platform.asked!.visual, isTrue);
       expect(platform.asked!.maxBytes, 30 * 1024 * 1024);
       final picture = Uint8List(15 * 1024 * 1024 + 1)..setAll(0, _bytes(brightFixture).sublist(0, 16));

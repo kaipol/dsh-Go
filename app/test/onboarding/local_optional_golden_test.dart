@@ -8,6 +8,7 @@ import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/runtime/local_footprint.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
+import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
@@ -40,6 +41,7 @@ class _Active extends ActiveHostController {
 }
 
 List<Override> _missing({LocalFootprint phone = roomyPhone, RuntimeStatus status = missingStatus}) => [
+  operatingSystemProvider.overrideWithValue('android'),
   localRuntimeProvider.overrideWith(() => RecordingLocalRuntime(LocalRuntimeState(loaded: true, status: status))),
   settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
   footprint(phone),

@@ -66,7 +66,6 @@ class PerformancePrefs {
     this.textScramble,
     this.dynamicToolbar,
     this.refreshRate = RefreshRateMode.auto,
-    this.frameCache = true,
     this.loaded = false,
   });
 
@@ -89,10 +88,6 @@ class PerformancePrefs {
   /// 弹出与展开工具栏弹簧动效(见 `AppMotion.dynamicToolbar`)。
   final bool? dynamicToolbar;
   final RefreshRateMode refreshRate;
-
-  /// HarmonyOS's engine holds back one frame to smooth rate changes, at slightly more touch
-  /// delay. A switch because the difference can only be judged on a device.
-  final bool frameCache;
   final bool loaded;
 
   /// Whether any per-effect override is active instead of following the profile.
@@ -115,7 +110,6 @@ class PerformancePrefs {
     bool? textScramble,
     bool? dynamicToolbar,
     RefreshRateMode? refreshRate,
-    bool? frameCache,
     bool? loaded,
     bool resetEffects = false,
   }) => PerformancePrefs(
@@ -128,7 +122,6 @@ class PerformancePrefs {
     textScramble: resetEffects ? null : textScramble ?? this.textScramble,
     dynamicToolbar: resetEffects ? null : dynamicToolbar ?? this.dynamicToolbar,
     refreshRate: refreshRate ?? this.refreshRate,
-    frameCache: frameCache ?? this.frameCache,
     loaded: loaded ?? this.loaded,
   );
 }
@@ -143,7 +136,6 @@ class PerformanceDefaults {
     this.textShimmer = false,
     this.textScramble = false,
     this.dynamicToolbar = false,
-    required this.petEnabled,
     required this.autoStartLocal,
     required this.recommendRemote,
   });
@@ -167,7 +159,6 @@ class PerformanceDefaults {
       textShimmer: !reduceMotion && (prefs.textShimmer ?? !light),
       textScramble: !reduceMotion && (prefs.textScramble ?? false),
       dynamicToolbar: !reduceMotion && (prefs.dynamicToolbar ?? !light),
-      petEnabled: !light,
       autoStartLocal: !light,
       recommendRemote: light || snapshot.tier == DeviceTier.low,
     );
@@ -191,7 +182,6 @@ class PerformanceDefaults {
 
   /// 弹出与展开工具栏弹簧过渡。
   final bool dynamicToolbar;
-  final bool petEnabled;
   final bool autoStartLocal;
   final bool recommendRemote;
 
@@ -207,7 +197,6 @@ class PerformanceDefaults {
     'textShimmer': textShimmer,
     'textScramble': textScramble,
     'dynamicToolbar': dynamicToolbar,
-    'petEnabledDefault': petEnabled,
     'autoStartLocalDefault': autoStartLocal,
     'recommendRemote': recommendRemote,
     'keepEngineInBackgroundDefault': keepEngineInBackground,

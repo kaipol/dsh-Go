@@ -1,10 +1,10 @@
 package io.github.ccch1mneyyy.dsh_app.phone.a11y
 
-import io.github.ccch1mneyyy.dsh_app.pet.Dock
-import io.github.ccch1mneyyy.dsh_app.pet.EdgeSnap
-import io.github.ccch1mneyyy.dsh_app.pet.SafeArea
-import io.github.ccch1mneyyy.dsh_app.pet.Side
-import io.github.ccch1mneyyy.dsh_app.pet.WindowPos
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.Dock
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.EdgeSnap
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.SafeArea
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.Side
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.WindowPos
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

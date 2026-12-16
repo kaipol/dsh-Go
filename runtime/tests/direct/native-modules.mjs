@@ -19,7 +19,6 @@ const addonPaths = [
   [`@koromix/koffi-linux-${arch}/linux_${arch}/koffi.node`, 'load'],
   [`node-addon-require-builtin-linux-${arch}-gnu/prebuilt/linux-${arch}-gnu-napi-v9.node`, 'requireBuiltin'],
   [`@img/sharp-linux-${arch}/lib/sharp-linux-${arch}-0.35.5.node`, 'metadata'],
-  [`sherpa-onnx-linux-${arch}/sherpa-onnx.node`, 'createOnlineRecognizer'],
 ];
 const report = { node: process.version, arch, rows: [] };
 function guest(file, args) {

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -58,19 +57,15 @@ final class IslandTrimMemory extends IslandPlatformEvent {
   bool get low => level >= 10;
 }
 
-/// The platform side of the islands (Android `islands/IslandsPlugin.kt`,
-/// HarmonyOS `plugins/IslandsPlugin.ets`, iOS `Runner/IslandsChannel.swift`):
-/// what webview_flutter doesn't do.
+/// The Android islands plugin (`islands/IslandsPlugin.kt`) adds lifecycle and
+/// renderer management to webview_flutter.
 /// Every call is best effort and never throws.
 abstract class IslandPlatform {
   static IslandPlatform instance = MethodChannelIslandPlatform();
 
   Future<IslandDevice> device();
 
-  /// Takes over the WebView behind [webViewId] (webview_flutter's
-  /// `AndroidWebViewController.webViewIdentifier`, the fork's
-  /// `OhosWebViewController.webViewIdentifier` or
-  /// `WebKitWebViewController.webViewIdentifier`): follows [dark] for
+  /// Takes over the Android WebView behind [webViewId] and follows [dark] for
   /// `prefers-color-scheme`, zooms text to [textZoom] percent and survives
   /// a renderer crash instead of taking the app down. False when there's no
   /// such WebView (or no platform side).
@@ -94,18 +89,11 @@ abstract class IslandPlatform {
 }
 
 class MethodChannelIslandPlatform extends IslandPlatform {
-  MethodChannelIslandPlatform([MethodChannel? channel, String? operatingSystem])
-    : _channel = channel ?? const MethodChannel('dsh/islands'),
-      _ohos = (operatingSystem ?? (kIsWeb ? 'web' : Platform.operatingSystem)) == 'ohos';
+  MethodChannelIslandPlatform([MethodChannel? channel]) : _channel = channel ?? const MethodChannel('dsh/islands');
 
   final MethodChannel _channel;
 
-  /// Asks the OS: stock Flutter has no `TargetPlatform.ohos`.
-  final bool _ohos;
-
-  bool get _hasPlatformSide =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS || _ohos);
+  bool get _hasPlatformSide => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   final _events = StreamController<IslandPlatformEvent>.broadcast();
   bool _listening = false;
@@ -130,8 +118,6 @@ class MethodChannelIslandPlatform extends IslandPlatform {
     return null;
   }
 
-  /// Each caller names its method itself: tooling/ohos checks literal calls
-  /// against the ArkTS handlers.
   Future<T?> _call<T>(Future<T?> Function() invoke) async {
     if (!_hasPlatformSide) return null;
     _listen();

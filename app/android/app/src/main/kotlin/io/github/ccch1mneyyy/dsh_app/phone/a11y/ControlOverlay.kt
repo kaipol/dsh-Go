@@ -67,9 +67,9 @@ import io.github.ccch1mneyyy.dsh_app.phone.PhonePromptPresenter
 import io.github.ccch1mneyyy.dsh_app.phone.PhonePromptUi
 import io.github.ccch1mneyyy.dsh_app.phone.PromptPresentation
 import io.github.ccch1mneyyy.dsh_app.phone.MainThreadCall
-import io.github.ccch1mneyyy.dsh_app.pet.SafeArea
-import io.github.ccch1mneyyy.dsh_app.pet.Side
-import io.github.ccch1mneyyy.dsh_app.pet.WindowPos
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.SafeArea
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.Side
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.WindowPos
 import kotlin.math.roundToInt
 import io.github.ccch1mneyyy.dsh_app.theme.ThemeAccent
 import android.animation.ValueAnimator
@@ -411,7 +411,7 @@ internal class ControlOverlay(private val service: AccessibilityService) : UserG
 
     private fun captureHiddenResult(hide: Boolean, includeWindowIds: Boolean): Set<Int>? {
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            // The main-thread pet caller schedules its own delay before it shoots.
+            // The main-thread caller schedules its own delay before capture.
             applyCaptureHidden(hide)
             return if (includeWindowIds) hiddenWindowIds() else null
         }
@@ -1144,7 +1144,7 @@ internal class ControlOverlay(private val service: AccessibilityService) : UserG
     }
 
     /**
-     * 回到 DSH Go: the chat (or companion room) this task belongs to. A task on the person's own screen is paused first —
+     * 回到 DSH Go: the chat this task belongs to. A task on the person's own screen is paused first —
      * DSH would otherwise go on tapping in whatever app is in front, now DSH Go itself; one on the
      * background screen goes on.
      */

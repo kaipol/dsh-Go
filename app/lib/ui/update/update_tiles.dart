@@ -22,8 +22,7 @@ class AppUpdateTiles extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final update = ref.watch(appUpdateProvider);
-    // No way to check at all; HarmonyOS checks, and its sheet only offers a page.
-    if (!update.checkable) return const SizedBox.shrink();
+    if (!update.installable) return const SizedBox.shrink();
     final controller = ref.read(appUpdateProvider.notifier);
     final tint = this.tint;
     final l10n = context.l10n;

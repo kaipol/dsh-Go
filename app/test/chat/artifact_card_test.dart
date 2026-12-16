@@ -1,23 +1,17 @@
 // The artifact card's actions reach Android through platform channels
-// (`dsh/files` for open / save, share_plus for share), mocked here; and a
-// remote Host's file is downloaded once into the cache, again on a new
-// version.
+// (`dsh/files` for open / save), mocked here; and a remote Host's file is
+// downloaded once into the cache, again on a new version.
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/artifact_files.dart';
 import 'package:dsh_app/state/artifacts.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/ui/chat/artifact_preview.dart' show runArtifactAction;
 import 'package:dsh_app/ui/chat/media/media_card.dart' show saveMediaItems;
 import 'package:dsh_app/ui/chat/widgets/artifact_card.dart';
-import 'package:dsh_app/ui/share/share_card.dart';
-import 'package:dsh_app/ui/share/share_content.dart';
-import 'package:dsh_app/ui/share/share_image_page.dart';
-import 'package:dsh_app/ui/share/share_panel.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,16 +21,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/harness.dart';
 
 const _files = MethodChannel('dsh/files');
-const _share = MethodChannel('dev.fluttercommunity.plus/share');
 
-/// Records `dsh/files` and share calls; answers like the Kotlin side would.
+/// Records `dsh/files` calls; answers like the Kotlin side would.
 class _Android {
   final calls = <MethodCall>[];
-  final shares = <MethodCall>[];
   Object? openError;
 
-  /// What 'saveToDownloads' answers, when not Android's own: HarmonyOS's URI.
-  String? savedAt;
   Object? saveError;
   Future<void>? saveGate;
   Uint8List? pagePng;
@@ -56,7 +46,7 @@ class _Android {
         case 'saveToDownloads':
           await saveGate;
           if (saveError case final error?) throw error;
-          return savedAt ?? 'Download/DSH-Go/${args['name']}';
+          return 'Download/DSH-Go/${args['name']}';
         case 'listOutputs':
           return const <Object?>[];
         case 'pdfInfo':
@@ -69,14 +59,7 @@ class _Android {
       }
       return null;
     });
-    messenger.setMockMethodCallHandler(_share, (call) async {
-      shares.add(call);
-      return 'dev.fluttercommunity.plus/share/success';
-    });
-    addTearDown(() {
-      messenger.setMockMethodCallHandler(_files, null);
-      messenger.setMockMethodCallHandler(_share, null);
-    });
+    addTearDown(() => messenger.setMockMethodCallHandler(_files, null));
   }
 
   List<String> get methods => [for (final c in calls) c.method];
@@ -95,7 +78,7 @@ const _rar = Artifact(path: '/root/workspace/素材.rar', origin: ArtifactOrigin
 
 const _docx = Artifact(path: '/home/me/out/纪要.docx', origin: ArtifactOrigin.linked, turn: 1);
 
-Widget _card(List<Artifact> files, {HostConnection? connection, String? os}) => testApp(
+Widget _card(List<Artifact> files, {HostConnection? connection}) => testApp(
   Scaffold(
     body: Padding(
       padding: const EdgeInsets.all(16),
@@ -105,10 +88,7 @@ Widget _card(List<Artifact> files, {HostConnection? connection, String? os}) => 
       ),
     ),
   ),
-  overrides: [
-    if (os != null) operatingSystemProvider.overrideWithValue(os),
-    activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(connection ?? fakeConnection)),
-  ],
+  overrides: [activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(connection ?? fakeConnection))],
 );
 
 Future<void> _menuAction(WidgetTester tester, String label, {int row = 0}) async {
@@ -167,7 +147,7 @@ class _RemoteCarrier extends DshCarrier {
 void main() {
   setUpAll(loadTestFonts);
 
-  testWidgets('open, share, save and copy go through the platform channels', (tester) async {
+  testWidgets('open, save and copy go through the platform channels', (tester) async {
     usePhoneView(tester);
     final android = _Android()..install(tester);
     mockClipboard(tester);
@@ -189,32 +169,6 @@ void main() {
     await _menuAction(tester, '用其他应用打开');
     expect(android.last('open')['chooser'], isTrue);
 
-    // 分享: the share panel, whose 文件 sends the file itself.
-    await _menuAction(tester, '分享');
-    expect(find.byType(SharePanel), findsOneWidget);
-    expect(find.byKey(const ValueKey('share-to-link')), findsNothing, reason: 'links are for conversations');
-    expect(find.byKey(const ValueKey('share-to-text')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('share-to-image')));
-    await tester.pumpAndSettle();
-    expect(find.byType(ShareImagePage), findsOneWidget);
-    expect(tester.widget<ShareCard>(find.byType(ShareCard)).content.blocks.single, isA<ShareFile>());
-    await tester.tap(find.descendant(of: find.byType(SharePanel), matching: find.byTooltip('返回')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('share-to-file')));
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: find.byKey(const ValueKey('share-file-row')), matching: find.text('report.pdf')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('share-file-format')), findsNothing, reason: 'the file is sent as it is');
-    await tester.tap(find.byKey(const ValueKey('share-file-send')));
-    await tester.pumpAndSettle();
-    final share = (android.shares.single.arguments as Map).cast<String, Object?>();
-    expect(share['paths'], ['/data/user/0/app/files/runtime/rootfs${_pdf.path}']);
-    expect(share['mimeTypes'], ['application/pdf']);
-    Navigator.of(tester.element(find.byType(SharePanel))).pop();
-    await tester.pumpAndSettle();
-
     await _menuAction(tester, '存到「下载」');
     expect(android.last('saveToDownloads'), {
       'path': '/data/user/0/app/files/runtime/rootfs${_pdf.path}',
@@ -232,8 +186,6 @@ void main() {
   });
 
   group('save', () {
-    const picked = 'file://docs/storage/Users/currentUser/Download/report.pdf';
-    final cancelled = PlatformException(code: 'cancelled', message: '保存已取消。');
     const inDownloads = Artifact(path: '/sdcard/Download/x.pdf', origin: ArtifactOrigin.linked, turn: 1);
     const video = MediaItem(path: '/root/workspace/clip.mp4', mime: 'video/mp4');
 
@@ -249,7 +201,6 @@ void main() {
       await tester.pumpAndSettle();
       await openMenu(tester);
       expect(find.text('下载/DSH-Go 文件夹'), findsOneWidget);
-      expect(find.text('保存到文件'), findsNothing);
       await tester.tap(find.text('存到「下载」'));
       await tester.pumpAndSettle();
       expect(find.text('已存到 下载/DSH-Go/report.pdf'), findsOneWidget);
@@ -275,54 +226,14 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('HarmonyOS: the menu asks where, then saving, then 已保存, never the URI', (tester) async {
-      usePhoneView(tester);
-      final gate = Completer<void>();
-      _Android()
-        ..savedAt = picked
-        ..saveGate = gate.future
-        ..install(tester);
-      await tester.pumpWidget(_card([_pdf], os: 'ohos'));
-      await tester.pumpAndSettle();
-      await openMenu(tester);
-      expect(find.text('选择保存位置'), findsOneWidget);
-      expect(find.text('存到「下载」'), findsNothing);
-      expect(find.text('下载/DSH-Go 文件夹'), findsNothing);
-      await tester.tap(find.text('保存到文件'));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('正在保存…'), findsOneWidget);
-      expect(find.text('正在存到「下载」…'), findsNothing);
-      gate.complete();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('已保存'), findsOneWidget);
-      expect(find.textContaining('file://'), findsNothing);
-      expect(find.textContaining('已存到'), findsNothing);
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('HarmonyOS: backing out of the window reads as neither saved nor failed', (tester) async {
-      usePhoneView(tester);
-      _Android()
-        ..saveError = cancelled
-        ..install(tester);
-      await tester.pumpWidget(_card([_pdf], os: 'ohos'));
-      await tester.pumpAndSettle();
-      await _menuAction(tester, '保存到文件');
-      expect(find.text('2026 Q3 销售汇总'), findsOneWidget);
-      expect(find.text('已保存'), findsNothing);
-      expect(find.text('没能完成，再试一次'), findsNothing);
-      expect(find.text('保存已取消。'), findsNothing);
-    });
-
-    testWidgets('HarmonyOS: a save that really failed still says so', (tester) async {
+    testWidgets('a failed download stays visible on the artifact row', (tester) async {
       usePhoneView(tester);
       _Android()
         ..saveError = PlatformException(code: 'failed')
         ..install(tester);
-      await tester.pumpWidget(_card([_pdf], os: 'ohos'));
+      await tester.pumpWidget(_card([_pdf]));
       await tester.pumpAndSettle();
-      await _menuAction(tester, '保存到文件');
+      await _menuAction(tester, '存到「下载」');
       expect(find.text('没能完成，再试一次'), findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
@@ -338,31 +249,17 @@ void main() {
       expect(find.text('存到「下载」'), findsNothing);
     });
 
-    testWidgets('HarmonyOS: no /sdcard, so a path that reads like it can still be saved', (tester) async {
-      usePhoneView(tester);
-      _Android().install(tester);
-      await tester.pumpWidget(_card([inDownloads], os: 'ohos'));
-      await tester.pumpAndSettle();
-      await openMenu(tester);
-      expect(find.text('已在手机的「下载」里'), findsNothing);
-      expect(find.text('保存到文件'), findsOneWidget);
-    });
-
-    Widget actions(void Function(BuildContext, WidgetRef) tap, {String? os}) => testApp(
+    Widget actions(void Function(BuildContext, WidgetRef) tap) => testApp(
       Scaffold(
         body: Consumer(
           builder: (context, ref, _) => TextButton(onPressed: () => tap(context, ref), child: const Text('go')),
         ),
       ),
-      overrides: [
-        if (os != null) operatingSystemProvider.overrideWithValue(os),
-        activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection)),
-      ],
+      overrides: [activeConnectionProvider.overrideWithValue(AsyncData<HostConnection?>(fakeConnection))],
     );
 
-    Widget fileAction({String? os}) => actions(
+    Widget fileAction() => actions(
       (context, ref) => runArtifactAction(context, ref, sessionId: 's1', artifact: _pdf, action: ArtifactAction.save),
-      os: os,
     );
 
     testWidgets('file actions: Android names the place', (tester) async {
@@ -374,29 +271,7 @@ void main() {
       expect(find.text('已存到 下载/DSH-Go/report.pdf'), findsOneWidget);
     });
 
-    testWidgets('file actions: HarmonyOS says 已保存, and nothing when backed out of', (tester) async {
-      usePhoneView(tester);
-      final android = _Android()
-        ..savedAt = picked
-        ..install(tester);
-      await tester.pumpWidget(fileAction(os: 'ohos'));
-      await tester.tap(find.text('go'));
-      await tester.pumpAndSettle();
-      expect(find.text('已保存'), findsOneWidget);
-      expect(find.textContaining('file://'), findsNothing);
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-      expect(find.text('已保存'), findsNothing);
-
-      android.saveError = cancelled;
-      await tester.tap(find.text('go'));
-      await tester.pumpAndSettle();
-      expect(find.byType(SnackBar), findsNothing);
-      expect(find.text('已保存'), findsNothing);
-    });
-
-    Widget batch({String? os}) =>
-        actions((context, ref) => saveMediaItems(context, ref, 's1', const [video, video]), os: os);
+    Widget batch() => actions((context, ref) => saveMediaItems(context, ref, 's1', const [video, video]));
 
     testWidgets('a batch of videos: Android saves them to the gallery and counts files', (tester) async {
       usePhoneView(tester);
@@ -416,40 +291,6 @@ void main() {
       expect(android.calls.where((c) => c.method == 'saveToDownloads'), isEmpty);
       expect(find.text('已保存 2 个文件到相册'), findsOneWidget);
     });
-
-    testWidgets(
-      'a batch of videos: HarmonyOS saves them to the album too; backing out stops asking, without a failure',
-      (tester) async {
-        usePhoneView(tester);
-        final android = _Android()..install(tester);
-        final gallery = <MethodCall>[];
-        var backOut = false;
-        const media = MethodChannel('dsh/media');
-        final messenger = tester.binding.defaultBinaryMessenger;
-        messenger.setMockMethodCallHandler(media, (call) async {
-          gallery.add(call);
-          if (backOut) throw PlatformException(code: 'cancelled');
-          return 'file://media/Photo/1/VID_1/movie.mp4';
-        });
-        addTearDown(() => messenger.setMockMethodCallHandler(media, null));
-        await tester.pumpWidget(batch(os: 'ohos'));
-        await tester.tap(find.text('go'));
-        await tester.pumpAndSettle();
-        expect(gallery.map((c) => c.method), ['saveVideoFile', 'saveVideoFile']);
-        expect(android.calls.where((c) => c.method == 'saveToDownloads'), isEmpty);
-        expect(find.text('已保存 2 个文件到相册'), findsOneWidget);
-        await tester.pump(const Duration(seconds: 5));
-        await tester.pumpAndSettle();
-
-        gallery.clear();
-        backOut = true;
-        await tester.tap(find.text('go'));
-        await tester.pumpAndSettle();
-        expect(gallery, hasLength(1));
-        expect(find.byType(SnackBar), findsNothing);
-        expect(find.textContaining('已保存'), findsNothing);
-      },
-    );
   });
 
   testWidgets('tapping a file Android must open opens it; failures stay on the row', (tester) async {
@@ -553,19 +394,14 @@ void main() {
     expect(find.text('正在转换为 PDF 预览…'), findsNothing);
   });
 
-  testWidgets('a file that is gone says so', (tester) async {
+  testWidgets('a missing file reports the open failure', (tester) async {
     usePhoneView(tester);
     final android = _Android()..install(tester);
     const gone = Artifact(path: '/root/workspace/missing.zip', origin: ArtifactOrigin.written, turn: 1);
     await tester.pumpWidget(_card([gone]));
     await tester.pumpAndSettle();
-    await _menuAction(tester, '分享');
-    await tester.tap(find.byKey(const ValueKey('share-to-file')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('share-file-send')));
-    await tester.pumpAndSettle();
+    await _menuAction(tester, '打开');
     expect(android.methods, ['resolveGuest']);
-    expect(android.shares, isEmpty);
     expect(find.text('找不到这个文件了，可能已被删除或移走'), findsOneWidget);
   });
 
@@ -591,7 +427,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('已在手机的「下载」里'), findsOneWidget);
     expect(find.text('存到「下载」'), findsNothing);
-    expect(find.text('分享'), findsOneWidget);
+    expect(find.text('复制路径'), findsOneWidget);
   });
 
   group('remote Host', () {

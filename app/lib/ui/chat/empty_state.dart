@@ -2,20 +2,17 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../pets/pet_signals.dart' show petTakesWhaleProvider;
-import '../../state/slim_mode_state.dart' show SlimFeature;
 import '../common/expand_reveal.dart';
 import '../common/fade_in.dart';
 import '../common/pressable.dart';
+import 'widgets/whale_tail.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'empty_actions.dart';
 import 'widgets/stream_row.dart' show StreamChevron;
-import 'widgets/whale_tail.dart';
 
 /// 一条建议:一枚带色底的线性小图标 + 标题 + 一行说明,点了把 [prompt] 填进输入条。
 class ChatSuggestion {
@@ -72,7 +69,7 @@ const defaultSuggestions = <ChatSuggestion>[
 /// Tips about using DSH Go, one at a time under the suggestions. Each names
 /// a gesture or entry the app really has (see the handlers it describes):
 /// none about what 精简模式 put away ([hidden]).
-List<String> defaultTips({Set<SlimFeature> hidden = const {}}) => [
+List<String> defaultTips() => [
   appL10n.viewTipSteer,
   appL10n.viewTipMidRun,
   appL10n.viewTipSlash,
@@ -91,7 +88,6 @@ List<String> defaultTips({Set<SlimFeature> hidden = const {}}) => [
   appL10n.viewTipSwitchHost,
   appL10n.viewTipPasteImage,
   appL10n.viewTipLauncher,
-  if (!hidden.contains(SlimFeature.pets)) ...[appL10n.viewTipPetBubble, appL10n.viewTipPetPlay],
   appL10n.viewTipActivityStrip,
   appL10n.viewTipImageZoom,
   appL10n.viewTipQueuedRecall,
@@ -100,7 +96,6 @@ List<String> defaultTips({Set<SlimFeature> hidden = const {}}) => [
   appL10n.viewTipShareSelect,
   appL10n.viewTipChartDrag,
   appL10n.viewTipCopyPath,
-  if (!hidden.contains(SlimFeature.companion)) appL10n.viewTipCompanion,
   appL10n.viewTipAnswerInline,
   appL10n.viewTipWallpaper,
 ];
@@ -303,32 +298,21 @@ class ChatEmptyState extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // The pet stands on the composer below: one mascot a screen,
-              // so the still whale tail fades while the pet is drawn. Its
-              // room stays, so nothing moves when the pet comes and goes.
               if (emptySpec.heroStyle != ThemeHeroStyle.hidden)
                 enter(
-                  Consumer(
-                    builder: (context, ref, child) => AnimatedOpacity(
-                      opacity: ref.watch(petTakesWhaleProvider) ? 0 : 1,
-                      duration: AppMotion.of(context, AppMotion.standard),
-                      curve: AppMotion.std,
-                      child: child,
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: compact
+                          ? 8
+                          : switch (emptySpec.heroStyle) {
+                              ThemeHeroStyle.badge || ThemeHeroStyle.seal => 18,
+                              _ => 12,
+                            },
                     ),
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        bottom: compact
-                            ? 8
-                            : switch (emptySpec.heroStyle) {
-                                ThemeHeroStyle.badge || ThemeHeroStyle.seal => 18,
-                                _ => 12,
-                              },
-                      ),
-                      child: onLine(
-                        Align(
-                          alignment: blockAlign,
-                          child: _buildHero(context, theme, themeStyle, emptySpec, compact: compact),
-                        ),
+                    child: onLine(
+                      Align(
+                        alignment: blockAlign,
+                        child: _buildHero(context, theme, themeStyle, emptySpec, compact: compact),
                       ),
                     ),
                   ),
@@ -430,14 +414,7 @@ class ChatEmptyState extends StatelessWidget {
     TextStyle glyphStyle(double size, Color color) =>
         theme.textTheme.displaySmall!.copyWith(fontSize: size * scale, height: 1.1, color: color);
     return switch (emptySpec.heroStyle) {
-      ThemeHeroStyle.whale => WhaleTail(
-        still: true,
-        height: (compact ? 30 : 40) * scale,
-        // Under a pack the tail takes the pack's colour; lifted on dark, where 0.4 sinks into the page.
-        color: themeStyle.pack == null
-            ? whaleColorFor(theme.brightness).withValues(alpha: 0.4)
-            : scheme.primary.withValues(alpha: theme.brightness == Brightness.dark ? 0.6 : 0.45),
-      ),
+      ThemeHeroStyle.whale => badge(),
       ThemeHeroStyle.glyph when glyph != null => Text(glyph, style: glyphStyle(compact ? 32 : 40, scheme.primary)),
       ThemeHeroStyle.seal when glyph != null => Transform.rotate(
         angle: -4 * math.pi / 180,

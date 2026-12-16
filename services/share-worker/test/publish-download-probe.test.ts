@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { URL } from 'node:url';
 import { expect, it } from 'vitest';
 
 const script = readFileSync(new URL('../scripts/publish-release.sh', import.meta.url), 'utf8');

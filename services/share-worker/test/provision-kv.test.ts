@@ -86,7 +86,7 @@ describe('provision.sh check', () => {
     try {
       mkdirSync(bin);
       mkdirSync(responses);
-      for (let i = 0; i < commands.length; i++) symlinkSync(paths[i], join(bin, commands[i]));
+      commands.forEach((name, i) => symlinkSync(paths[i]!, join(bin, name)));
       for (const name of ['npx', 'wrangler', 'node', 'python3', 'openssl', 'rclone', 'gh', 'ossutil', 'coscli']) {
         symlinkSync(forbidden, join(bin, name));
       }
@@ -116,12 +116,12 @@ describe('provision.sh check', () => {
       response('kv-3.json', page(3, []));
 
       const result = await new Promise<{ code: number | null; signal: string | null; stdout: string; stderr: string }>(done => {
-        execFile(paths[0], ['--noprofile', '--norc', join(worker, 'scripts/provision.sh'), 'check'], {
+        execFile(paths[0]!, ['--noprofile', '--norc', join(worker, 'scripts/provision.sh'), 'check'], {
           cwd: worker, timeout: 10_000, killSignal: 'SIGKILL', env: {
             ...clean, PATH: bin,
             CF_ACCOUNT_ID: account, CF_KV_QUOTA_ID: account, CF_TOKEN_FILE: join(dir, 'token'),
             CF_ACCOUNT_ID_FILE: join(dir, 'absent-account'), CF_KV_QUOTA_ID_FILE: join(dir, 'absent-kv'),
-            CF_API: api, ZONE_NAME: zoneName, ADMIN_FILE: join(dir, 'unused-admin'),
+            CF_API: api, ZONE_NAME: zoneName,
             TEST_ZONE: account, TEST_TOKEN: token, TEST_RESPONSES: responses,
             FAKE_CURL_LOG: join(dir, 'curl.log'), FAKE_CURL_UNKNOWN: join(dir, 'unknown.log'),
             FAKE_LOG: join(dir, 'forbidden.log'),

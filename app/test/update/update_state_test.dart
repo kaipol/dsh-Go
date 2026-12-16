@@ -151,8 +151,7 @@ void main() {
       expect(http.urls, [_manifest, _api, m1]);
     });
 
-    test('a build without the APK installer (HarmonyOS) never checks or offers', () async {
-      // A real channel with no handler behind it, as on HarmonyOS.
+    test('a build without the APK installer never checks or offers', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       final c = ProviderContainer(
         overrides: [

@@ -1,9 +1,7 @@
-// Local storage, atomic install/remove, export and dynamic font loader for
-// user and Workshop theme packs (<app support>/themes/user-<id>/).
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -13,22 +11,12 @@ import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../pets/pet_pack_validator.dart' show PetArchive, PetValidationException, decodePetJson, petArchiveByteCap;
-import '../workshop/workshop_export.dart';
-import '../workshop/workshop_models.dart';
-import '../workshop/workshop_receipt.dart';
 import 'theme_pack.dart';
 import 'theme_pack_validator.dart';
 
-enum ThemeImportProblem {
-  notAZip,
-  noPack,
-  badPack,
-  missingAsset,
-  badAsset,
-  tooLarge,
-  storage,
-}
+part 'theme_export.dart';
+
+enum ThemeImportProblem { notAZip, noPack, badPack, missingAsset, badAsset, tooLarge, storage }
 
 class ThemeImportException implements Exception {
   const ThemeImportException(this.problem, [this.detail, this.osErrorCode]);
@@ -45,14 +33,10 @@ final _plainThemeFolderId = RegExp(r'^user-[a-z0-9]+(?:-[a-z0-9]+)*$');
 final _backupThemeName = RegExp(r'^\.old-(\d+)-(user-[a-z0-9-]+)$');
 
 final themeLibraryProvider = Provider<ThemeLibrary>(
-  (ref) => ThemeLibrary(
-    () async => Directory('${(await getApplicationSupportDirectory()).path}/themes'),
-  ),
+  (ref) => ThemeLibrary(() async => Directory('${(await getApplicationSupportDirectory()).path}/themes')),
 );
 
-final userThemesProvider = FutureProvider<List<ThemePack>>(
-  (ref) => ref.watch(themeLibraryProvider).list(),
-);
+final userThemesProvider = FutureProvider<List<ThemePack>>((ref) => ref.watch(themeLibraryProvider).list());
 
 final themePackByIdProvider = FutureProvider.family<ThemePack?, String?>((ref, id) async {
   if (id == null || id.isEmpty) return null;
@@ -95,8 +79,7 @@ class ThemeFonts {
         final bytes = await file.readAsBytes();
         if (!isValidThemeFontBytes(bytes)) continue;
         final family = 'dsh-theme-${pack.id}-$fileName';
-        final loader = FontLoader(family)
-          ..addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
+        final loader = FontLoader(family)..addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
         await loader.load();
         _loaded[cacheKey] = family;
         result[fileName] = family;
@@ -114,16 +97,9 @@ final themeLoadedFontsProvider = FutureProvider.family<Map<String, String>, Stri
 });
 
 class ThemeLibrary {
-  ThemeLibrary(this._root) : _readWorkshopReceipt = WorkshopReceipt.read;
-
-  @visibleForTesting
-  ThemeLibrary.withWorkshopReceiptReader(
-    this._root, {
-    required Future<WorkshopReceipt?> Function(Directory) readReceipt,
-  }) : _readWorkshopReceipt = readReceipt;
+  ThemeLibrary(this._root);
 
   final Future<Directory> Function() _root;
-  final Future<WorkshopReceipt?> Function(Directory) _readWorkshopReceipt;
 
   Future<void> _queue = Future.value();
 
@@ -140,7 +116,7 @@ class ThemeLibrary {
     try {
       root = await _root();
     } on Object catch (error) {
-      if (error is FileSystemException || error is WorkshopException) rethrow;
+      if (error is FileSystemException) rethrow;
       return const <ThemePack>[];
     }
     await _tidy(root);
@@ -169,23 +145,14 @@ class ThemeLibrary {
     return _load(root, id);
   });
 
-  Future<({String id, bool replaced})> install(
-    File zip, {
-    WorkshopReceipt? workshop,
-    bool replaceExisting = false,
-  }) => _exclusive(() async {
+  Future<({String id, bool replaced})> install(File zip) => _exclusive(() async {
     final root = await _root();
     await _tidy(root);
-    final (:id, :backup) = await compute(
-      _installThemeArchive,
-      (
-        zip.path,
-        root.path,
-        DateTime.now().microsecondsSinceEpoch,
-        workshop == null ? null : jsonEncode(workshop.toJson()),
-        replaceExisting,
-      ),
-    );
+    final (:id, :backup) = await compute(_installThemeArchive, (
+      zip.path,
+      root.path,
+      DateTime.now().microsecondsSinceEpoch,
+    ));
     ThemeFonts.instance.forget(id);
     await _evictFolderImages(Directory('${root.path}/$id'));
     if (backup != null) await _discard(Directory(backup));
@@ -262,75 +229,11 @@ class ThemeLibrary {
     }
   });
 
-  Future<WorkshopReceipt?> workshopReceipt(String id) => _exclusive(() async {
-    if (!isUserThemeId(id) || !_plainThemeFolderId.hasMatch(id)) {
-      workshopInvalid('workshop_install_record');
-    }
-    final root = await _root();
-    await _tidy(root);
-    final receipt = await WorkshopReceipt.read(Directory('${root.path}/$id'));
-    if (receipt != null && (receipt.kind != 'theme' || userThemeIdFor(receipt.id) != id)) {
-      workshopInvalid('workshop_install_record');
-    }
-    return receipt;
-  });
-
-  Future<Map<String, ({WorkshopReceipt? receipt, String? issue})>> workshopReceipts() =>
-      _exclusive(() async {
-        final Directory root;
-        try {
-          root = await _root();
-        } on Object catch (error) {
-          if (error is FileSystemException || error is WorkshopException) rethrow;
-          return const {};
-        }
-        await _tidy(root);
-        if (!await root.exists()) return const {};
-        final found = <String, ({WorkshopReceipt? receipt, String? issue})>{};
-        await for (final dir in root.list(followLinks: false)) {
-          if (dir is! Directory) continue;
-          final id = _nameOf(dir);
-          if (!isUserThemeId(id) || !_plainThemeFolderId.hasMatch(id)) continue;
-          WorkshopReceipt? receipt;
-          try {
-            receipt = await _readWorkshopReceipt(dir);
-            if (receipt == null) continue;
-            if (receipt.kind != 'theme' || userThemeIdFor(receipt.id) != id) {
-              workshopInvalid('workshop_install_record');
-            }
-          } on FileSystemException {
-            found[id] = (receipt: null, issue: 'workshop_storage');
-            continue;
-          } on WorkshopException {
-            found[id] = (receipt: null, issue: 'workshop_install_record');
-            continue;
-          }
-          try {
-            await _load(root, id);
-            found[id] = (receipt: receipt, issue: null);
-          } on FileSystemException {
-            found[id] = (receipt: receipt, issue: 'workshop_storage');
-          } on FormatException {
-            found[id] = (receipt: receipt, issue: 'workshop_theme_bad_pack');
-          } on ThemeImportException {
-            found[id] = (receipt: receipt, issue: 'workshop_theme_bad_pack');
-          }
-        }
-        return found;
-      });
-
-  Future<File> exportZip(
-    String id,
-    File destination, {
-    String? publicId,
-    String? author,
-    String? license,
-    String? source,
-  }) => _exclusive(() async {
+  Future<File> exportZip(String id, File destination) => _exclusive(() async {
     final builtIn = ThemePack.builtInById(id);
     final root = await _root();
     await _tidy(root);
-    final target = await workshopExportTarget(destination);
+    final target = await _exportTarget(destination);
     final output = target.path;
     final home = await root.exists()
         ? await root.resolveSymbolicLinks()
@@ -340,17 +243,10 @@ class ThemeLibrary {
       throw const ThemeImportException(ThemeImportProblem.storage);
     }
     if (builtIn != null) {
-      await workshopCommitExport(target, (staging) async {
-        final json = {
-          ...builtIn.toJson(),
-          'id': publicId ?? builtIn.publicId,
-          'author': ?author,
-          'license': ?license,
-          'source': ?source,
-        };
+      await _commitExport(target, (staging) async {
+        final json = {...builtIn.toJson(), 'id': builtIn.publicId};
         final checked = ThemePackValidator.validateParts(json, const {});
-        final archive = Archive()
-          ..add(ArchiveFile.bytes('theme.json', utf8.encode(jsonEncode(checked.json))));
+        final archive = Archive()..add(ArchiveFile.bytes('theme.json', utf8.encode(jsonEncode(checked.json))));
         final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
         ThemePackValidator.validateArchive(bytes);
         await staging.writeAsBytes(bytes, flush: true);
@@ -360,33 +256,18 @@ class ThemeLibrary {
     if (!isUserThemeId(id) || !_plainThemeFolderId.hasMatch(id)) {
       throw const ThemeImportException(ThemeImportProblem.noPack);
     }
-    await workshopCommitExport(
+    await _commitExport(
       target,
-      (staging) => compute(
-        _exportThemePack,
-        (
-          '${root.path}/$id',
-          staging.path,
-          <String, String>{
-            'id': publicId ?? publicThemeIdFor(id),
-            'author': ?author,
-            'license': ?license,
-            'source': ?source,
-          },
-        ),
-      ),
+      (staging) => compute(_exportThemePack, ('${root.path}/$id', staging.path, publicThemeIdFor(id))),
     );
     return destination;
   });
 
-  Future<void> remove(String id, {WorkshopReceipt? expectedWorkshop}) async {
+  Future<void> remove(String id) async {
     if (!isUserThemeId(id) || !_plainThemeFolderId.hasMatch(id)) return;
     await _exclusive(() async {
       final root = await _root();
       if (!await root.exists()) return;
-      if (expectedWorkshop != null) {
-        await workshopCheckRemoval(Directory('${root.path}/$id'), expectedWorkshop);
-      }
       final going = await root
           .list(followLinks: false)
           .where((e) => e is Directory && _backupThemeName.firstMatch(_nameOf(e))?[2] == id)
@@ -418,10 +299,7 @@ class ThemeLibrary {
     final publicId = publicThemeIdFor(id);
     final normalized = {...json, 'id': publicId};
     final revision = (await jsonFile.lastModified()).microsecondsSinceEpoch;
-    final pack = ThemePack.parse(normalized, folderPath: dir).copyWith(
-      id: id,
-      assetRevision: revision,
-    );
+    final pack = ThemePack.parse(normalized, folderPath: dir).copyWith(id: id, assetRevision: revision);
     for (final asset in <String>{...pack.referencedImages, ...pack.referencedFonts}) {
       if (!await File('$dir/$asset').exists()) {
         throw const FormatException('theme.json: missing asset');
@@ -462,8 +340,7 @@ class ThemeLibrary {
   }
 }
 
-String _nameOf(FileSystemEntity entity) =>
-    entity.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+String _nameOf(FileSystemEntity entity) => entity.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
 
 Future<void> _discard(Directory dir) async {
   try {
@@ -500,19 +377,19 @@ Future<void> _evictFolderImages(Directory dir) async {
 Future<Uint8List> _readArchiveBytes(File file) async {
   final input = await file.open();
   try {
-    if (await input.length() > petArchiveByteCap) {
+    if (await input.length() > themeArchiveByteCap) {
       throw const ThemeValidationException('archive-size');
     }
     final output = BytesBuilder(copy: false);
     var total = 0;
-    while (total <= petArchiveByteCap) {
-      final remaining = petArchiveByteCap + 1 - total;
+    while (total <= themeArchiveByteCap) {
+      final remaining = themeArchiveByteCap + 1 - total;
       final chunk = await input.read(remaining < 65536 ? remaining : 65536);
       if (chunk.isEmpty) break;
       output.add(chunk);
       total += chunk.length;
     }
-    if (total > petArchiveByteCap) {
+    if (total > themeArchiveByteCap) {
       throw const ThemeValidationException('archive-size');
     }
     return output.takeBytes();
@@ -555,42 +432,24 @@ ThemeImportException _mapValidationProblem(ThemeValidationException error) {
   return ThemeImportException(ThemeImportProblem.notAZip, detail);
 }
 
-Future<({String id, String? backup})> _installThemeArchive(
-  (String, String, int, String?, bool) args,
-) async {
-  final (zipPath, rootPath, stamp, receiptJson, replaceExisting) = args;
+Future<({String id, String? backup})> _installThemeArchive((String, String, int) args) async {
+  final (zipPath, rootPath, stamp) = args;
   final staging = Directory('$rootPath/.staging-$stamp');
   try {
     final bytes = await _readArchiveBytes(File(zipPath));
-    final archive = PetArchive.read(bytes);
+    final archive = ThemeArchive.read(bytes);
     if (archive.manifestPaths('theme.json').isEmpty) {
       throw const ThemeImportException(ThemeImportProblem.noPack);
     }
     final validated = ThemePackValidator.validateThemeArchive(archive);
     final pack = validated.pack;
-    if (receiptJson != null) {
-      final receipt = WorkshopReceipt.fromJson(jsonDecode(receiptJson));
-      if (receipt.kind != 'theme' || receipt.id != pack.id) {
-        throw const ThemeImportException(ThemeImportProblem.badPack, 'workshop_identity');
-      }
-    }
     final id = userThemeIdFor(pack.id);
     await staging.create(recursive: true);
     for (final entry in validated.assets.entries) {
       await File('${staging.path}/${entry.key}').writeAsBytes(entry.value, flush: true);
     }
     await File('${staging.path}/theme.json').writeAsString(jsonEncode(validated.json), flush: true);
-    if (receiptJson != null) {
-      await File('${staging.path}/$workshopReceiptName').writeAsString(receiptJson, flush: true);
-    }
     final live = Directory('$rootPath/$id');
-    if (receiptJson != null) {
-      await workshopCheckReplacement(
-        live,
-        WorkshopReceipt.fromJson(jsonDecode(receiptJson)),
-        replaceExisting: replaceExisting,
-      );
-    }
     final old = Directory('$rootPath/.old-$stamp-$id');
     final replaced = await live.exists();
     if (replaced) await live.rename(old.path);
@@ -603,16 +462,8 @@ Future<({String id, String? backup})> _installThemeArchive(
     return (id: id, backup: replaced ? old.path : null);
   } on ThemeValidationException catch (error) {
     throw _mapValidationProblem(error);
-  } on ThemeImportException {
-    rethrow;
-  } on PetValidationException catch (error) {
-    throw _mapValidationProblem(ThemeValidationException(error.code, error.path));
   } on FileSystemException catch (error) {
-    throw ThemeImportException(
-      ThemeImportProblem.storage,
-      error.osError?.message,
-      error.osError?.errorCode,
-    );
+    throw ThemeImportException(ThemeImportProblem.storage, error.osError?.message, error.osError?.errorCode);
   } finally {
     if (await staging.exists()) await _discard(staging);
   }
@@ -643,24 +494,17 @@ Future<Uint8List> _themeExportRead(File file, int cap) async {
   }
 }
 
-Future<void> _exportThemePack((String, String, Map<String, String>) args) async {
-  final (folder, destination, attribution) = args;
-  final temporary = File('$destination.part-${DateTime.now().microsecondsSinceEpoch}');
+Future<void> _exportThemePack((String, String, String) args) async {
+  final (folder, destination, publicId) = args;
   try {
     if (await FileSystemEntity.type(folder, followLinks: false) != FileSystemEntityType.directory) {
       throw const ThemeImportException(ThemeImportProblem.noPack);
     }
-    final decoded = decodePetJson(await _themeExportRead(File('$folder/theme.json'), themeJsonCap));
+    final decoded = decodeThemeJson(await _themeExportRead(File('$folder/theme.json'), themeJsonCap));
     if (decoded is! Map<String, Object?>) {
       throw const ThemeImportException(ThemeImportProblem.badPack);
     }
-    final mergedJson = <String, Object?>{
-      ...decoded,
-      'id': attribution['id'] ?? decoded['id'],
-      if (attribution['author'] != null) 'author': attribution['author'],
-      if (attribution['license'] != null) 'license': attribution['license'],
-      if (attribution['source'] != null) 'source': attribution['source'],
-    };
+    final mergedJson = {...decoded, 'id': publicId};
     final pack = ThemePack.parse(mergedJson);
     final assets = <String, Uint8List>{};
     var total = 0;
@@ -668,39 +512,23 @@ Future<void> _exportThemePack((String, String, Map<String, String>) args) async 
       final isImage = pack.referencedImages.contains(name);
       final singleCap = isImage ? themeImageByteCap : themeFontByteCap;
       final remaining = themeTotalAssetByteCap - total;
-      final bytes = await _themeExportRead(
-        File('$folder/$name'),
-        remaining < singleCap ? remaining : singleCap,
-      );
+      final bytes = await _themeExportRead(File('$folder/$name'), remaining < singleCap ? remaining : singleCap);
       total += bytes.length;
       assets[name] = bytes;
     }
     final checked = ThemePackValidator.validateParts(mergedJson, assets);
-    final archive = Archive()
-      ..add(ArchiveFile.bytes('theme.json', utf8.encode(jsonEncode(checked.json))));
+    final archive = Archive()..add(ArchiveFile.bytes('theme.json', utf8.encode(jsonEncode(checked.json))));
     for (final entry in checked.assets.entries) {
       archive.add(ArchiveFile.bytes(entry.key, entry.value));
     }
     final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
     ThemePackValidator.validateArchive(bytes);
-    final target = File(destination);
-    if (await target.exists()) {
-      throw const ThemeImportException(ThemeImportProblem.storage, 'export_exists');
-    }
-    await target.parent.create(recursive: true);
-    await temporary.writeAsBytes(bytes, flush: true);
-    await temporary.rename(destination);
+    await File(destination).writeAsBytes(bytes, flush: true);
   } on ThemeValidationException catch (error) {
     throw _mapValidationProblem(error);
   } on FormatException {
     throw const ThemeImportException(ThemeImportProblem.badPack);
   } on FileSystemException catch (error) {
     throw ThemeImportException(ThemeImportProblem.storage, null, error.osError?.errorCode);
-  } finally {
-    try {
-      if (await temporary.exists()) await temporary.delete();
-    } on FileSystemException {
-      // Ignored.
-    }
   }
 }

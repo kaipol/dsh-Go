@@ -117,7 +117,7 @@ describe.each(['ordinary', 'run'])('publish-release.sh %s preflight', (mode) => 
       const lines = (file: string) => readFileSync(join(dir, file), 'utf8').split('\n').filter(Boolean);
       // Collect all observations before asserting, including writes before a refusal.
       const observed = {
-        code: result.code, signal: result.signal, bytes: existsSync(target) ? readFileSync(target).toString('hex') : null,
+        code: result.code, signal: result.signal, bytes: existsSync(target) ? readFileSync(target) : null,
         reused: existsSync(target) && statSync(target).mtimeMs === 1000,
         requests: seen.map((request) => request.split('?')[0]), authorization,
         curlCalls: lines('curl.log').map((url) => new URL(url).pathname), betaWrites: lines('npx.log'), forbidden: lines('forbidden.log'),
@@ -127,7 +127,7 @@ describe.each(['ordinary', 'run'])('publish-release.sh %s preflight', (mode) => 
       const betaHeads = hasToken ? betaPaths : [];
       const dlHeads = tokenCase || status === 'curl-failure' ? [] : [`/${prefix}/${name}`, ...(!blocked ? [`/${prefix}/SHA256SUMS`] : [])];
       expect(observed, `${result.out}\nHTTP requests: ${JSON.stringify(seen)}`).toEqual({
-        code: blocked ? 1 : 0, signal: null, bytes: tokenCase ? null : (blocked ? previous : payload).toString('hex'), reused: existing,
+        code: blocked ? 1 : 0, signal: null, bytes: tokenCase ? null : (blocked ? previous : payload), reused: existing,
         requests: [...betaHeads, ...dlHeads].map((path) => `HEAD ${path}`), authorization: [...betaHeads.map(() => `Bearer ${TOKEN}`), ...dlHeads.map(() => null)],
         curlCalls: status === 'curl-failure' ? [`/${prefix}/${name}`] : [],
         betaWrites: mode === 'run' || tokenCase ? [] : [name, 'SHA256SUMS', ...(!blocked ? ['update.json'] : [])].map((file) => `dshgo-share/beta/0.0.0/${file}`),

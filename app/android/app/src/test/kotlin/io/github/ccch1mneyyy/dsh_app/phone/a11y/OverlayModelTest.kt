@@ -7,8 +7,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.roundToInt
-import io.github.ccch1mneyyy.dsh_app.pet.Side
-import io.github.ccch1mneyyy.dsh_app.pet.SafeArea
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.Side
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.SafeArea
 
 class OverlayModelTest {
     // The core's own formats (values-zh/i18n_strings.xml, values/i18n_strings.xml).

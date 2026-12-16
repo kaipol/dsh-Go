@@ -3,7 +3,6 @@
 // a native part get nothing.
 
 import 'package:dsh_app/plugins/native/native_platform.dart';
-import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/plugins/native/native_model.dart';
 import 'package:dsh_app/plugins/native/native_state.dart';
 import 'package:dsh_app/ui/plugins/native/native_plugin_section.dart';
@@ -79,47 +78,13 @@ void main() {
         tester,
         FakeBridge(contributions([voice])),
         'dsh-go-example-quick',
-        overrides: [
-          operatingSystemProvider.overrideWithValue('android'),
-          nativeMediaPlatformProvider.overrideWithValue(platform),
-        ],
+        overrides: [nativeMediaPlatformProvider.overrideWithValue(platform)],
       );
       expect(tile(tester).onChanged, isNotNull);
-      expect(find.text('这台设备不能听你开口'), findsNothing);
       expect(platform.asked, 0);
-    });
-
-    testWidgets('HarmonyOS, a device that can listen: the same switch, and it answers', (tester) async {
-      await pumpSection(
-        tester,
-        FakeBridge(contributions([voice])),
-        'dsh-go-example-quick',
-        overrides: [
-          operatingSystemProvider.overrideWithValue('ohos'),
-          nativeMediaPlatformProvider.overrideWithValue(_Features(const {'audio', 'voice'})),
-        ],
-      );
-      expect(find.text('这台设备不能听你开口'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('native-switch-voice')));
       await pumpFrames(tester);
       expect(tile(tester).value, isTrue);
-    });
-
-    testWidgets('HarmonyOS, a device that can\'t: it says so, and no dead switch', (tester) async {
-      await pumpSection(
-        tester,
-        FakeBridge(contributions([voice])),
-        'dsh-go-example-quick',
-        overrides: [
-          operatingSystemProvider.overrideWithValue('ohos'),
-          nativeMediaPlatformProvider.overrideWithValue(_Features(const {'audio'})),
-        ],
-      );
-      expect(find.text('这台设备不能听你开口'), findsOneWidget);
-      expect(tile(tester).onChanged, isNull);
-      await tester.tap(find.byKey(const ValueKey('native-switch-voice')));
-      await pumpFrames(tester);
-      expect(tile(tester).value, isFalse);
     });
   });
 

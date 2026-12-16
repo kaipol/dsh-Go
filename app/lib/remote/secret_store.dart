@@ -13,7 +13,7 @@ abstract class SecretStore {
   Future<void> delete(String key);
 }
 
-/// Android Keystore storage, or the OH app's HUKS-backed secret channel.
+/// Android Keystore-backed storage.
 class SecureSecretStore implements SecretStore {
   SecureSecretStore([FlutterSecureStorage? storage]) : _storage = AppSecureStorage(storage);
 

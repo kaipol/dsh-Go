@@ -184,34 +184,6 @@ void main() {
       }
     });
 
-    test('ASR sends the WAV as multipart file and returns the text', () async {
-      late http.Request seen;
-      final client = MockClient((request) async {
-        seen = request;
-        return http.Response.bytes(
-          utf8.encode(jsonEncode({'request_id': 'r', 'text': ' 上海今天天气怎么样？ ', 'duration_ms': 3200})),
-          200,
-        );
-      });
-      final text = await DirectDeepSeekSpeech('sk-a', client: () => client).transcribe(Uint8List(100));
-      expect(text, '上海今天天气怎么样？');
-      expect(seen.url.path, '/v1/tools/asr');
-      expect(seen.headers['content-type'], startsWith('multipart/form-data'));
-      expect(seen.body, contains('name="file"; filename="speech.wav"'));
-    });
-
-    test('ASR refuses a recording over 8 MiB without asking', () async {
-      var asked = false;
-      final client = MockClient((_) async {
-        asked = true;
-        return http.Response('{}', 200);
-      });
-      await expectLater(
-        DirectDeepSeekSpeech('k', client: () => client).transcribe(Uint8List(deepSeekAsrMaxBytes + 1)),
-        throwsA(isA<DeepSeekSpeechError>().having((e) => e.failure, 'failure', DeepSeekSpeechFailure.tooLarge)),
-      );
-      expect(asked, isFalse);
-    });
   });
 
   test('deepSeekWav wraps 24 kHz mono PCM16', () {
@@ -236,9 +208,7 @@ void main() {
         return key;
       });
       expect(await speech.synthesize('你好').toList(), isNotEmpty);
-      expect(await speech.transcribe(Uint8List(4)), '你好');
       expect(account.asked, ['你好']);
-      expect(account.heard, isEmpty);
       expect(key.asked, ['你好']);
       expect(keys, 1);
       expect(account.closed, isFalse, reason: 'requests already on the account finish');

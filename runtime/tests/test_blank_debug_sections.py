@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The packaged Node/ORT copies lose only their DWARF bytes; nothing else in the ELF moves."""
+"""The packaged Node copy loses only its DWARF bytes; nothing else in the ELF moves."""
 import importlib.util
 from pathlib import Path
 import struct

@@ -9,10 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Path
-import android.graphics.RectF
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -23,7 +20,6 @@ import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.R
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneNotificationMarker
 import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
-import io.github.ccch1mneyyy.dsh_app.pet.PetOverlay
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneControl
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.IconPainter
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.StatusLines
@@ -50,9 +46,8 @@ import io.github.ccch1mneyyy.dsh_app.theme.ThemeAccent
  * times out otherwise, so a process that died doesn't leave 「工作中」 behind.
  *
  * Content: [LiveContent]. The agent's part comes from Dart ([update]); phone control's is read
- * here ([PhoneControl.liveTask]) whenever it changes ([refresh]): the app's icon, 「微信 · 点「发送」」,
- * 暂停 / 继续 and 停止, and a tap that goes back to the chat (pausing a task on the person's own
- * screen first, as the floating bar's 回到 DSH Go does).
+ * here ([PhoneControl.liveTask]) whenever it changes ([refresh]): the app's icon, phone task state,
+ * and a tap that returns to the chat.
  *
  * Where the phone's own island shows it ([islandShows]), the floating bar steps aside for it
  * (「用系统灵动岛显示」, ControlOverlay).
@@ -70,7 +65,6 @@ object LiveActivity {
     private const val REFRESH_MS = 4 * 60_000L
     private const val TIMEOUT_MS = 10 * 60_000L
     private const val ENDING_TIMEOUT_MS = 15_000L
-    private const val PORTRAIT_DP = 64
     private const val ISLAND_TTL_MS = 60_000L
 
     /** Where SystemUI draws promoted notifications in an island: HyperOS 3.1+, ColorOS 16 (OPPO, OnePlus, realme), MagicOS 10. */
@@ -80,7 +74,6 @@ object LiveActivity {
 
     @Volatile private var app: Context? = null
     @Volatile private var agent: LiveContent? = null
-    @Volatile private var packId: String? = null
 
     // Live thread only.
     private var shown: LiveContent? = null
@@ -89,8 +82,6 @@ object LiveActivity {
     private var postedAt = 0L
     private var phoneTask = 0L
     private var phoneSince = 0L
-    private var portraitKey: String? = null
-    private var portrait: Bitmap? = null
 
     /** The app DSH works in and its icon as the island shows it (the floating bar found it; [setPhoneIcon]). */
     @Volatile private var phoneIcon: Pair<String, Bitmap>? = null
@@ -109,33 +100,13 @@ object LiveActivity {
         apply()
     }
 
-    /**
-     * Dart's part: whether the live activity is on ([enabled], kept for phone control while no
-     * engine runs), the pet pack the pictures come from, and what the agent is doing (null: nothing).
-     */
-    fun update(context: Context, enabled: Boolean, packId: String?, agent: LiveContent?) {
+    /** Updates are owned by Dart; phone activity is read locally when changed. */
+    fun update(context: Context, enabled: Boolean, agent: LiveContent?) {
         val ctx = attach(context)
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getBoolean(K_ENABLED, true) != enabled) prefs.edit().putBoolean(K_ENABLED, enabled).apply()
-        this.packId = packId?.takeIf { it.isNotEmpty() && it != "none" }
         this.agent = agent
         refresh(ctx)
-    }
-
-    /**
-     * A brought pet's files changed (imported again, removed): its cached portrait is stale though
-     * its id isn't. Drawn again from the files, and a post showing it is redone. Any thread.
-     */
-    fun forgetPack(context: Context, pack: String) {
-        val ctx = attach(context)
-        handler.post {
-            if (portraitKey?.startsWith("$pack/") != true) return@post
-            portraitKey = null
-            portrait = null
-            // The post carries the old picture; the same content would not be posted again.
-            shown = null
-            refresh(ctx)
-        }
     }
 
     /** Something it shows changed: post the latest within [MIN_GAP_MS] of the last post. Any thread. */
@@ -203,14 +174,11 @@ object LiveActivity {
         return shows
     }
 
-    /**
-     * The icon of the app DSH works in ([label]), as the floating bar draws it: a rounded square,
-     * for the island. Any thread; drawn once per app.
-     */
+    /** Phone app icon for the promoted island. */
     fun setPhoneIcon(context: Context, label: String, icon: Drawable) {
         if (phoneIcon?.first == label) return
         val ctx = attach(context)
-        val px = (PORTRAIT_DP * ctx.resources.displayMetrics.density).toInt().coerceIn(96, 256)
+        val px = (64 * ctx.resources.displayMetrics.density).toInt().coerceIn(96, 256)
         val bitmap = runCatching {
             Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888).also { b ->
                 IconPainter().draw(Canvas(b), icon.constantState?.newDrawable(ctx.resources)?.mutate() ?: icon, px / 2f, px / 2f, px.toFloat(), 1f)
@@ -283,8 +251,6 @@ object LiveActivity {
             chip = AppStrings.get(ctx, if (task.paused) R.string.live_chip_paused else R.string.live_chip_phone),
             publicText = title,
             sinceMs = phoneSince,
-            packId = packId,
-            mood = "working",
             phoneTaskId = task.id,
             phonePaused = task.paused,
             iconApp = task.app?.takeIf { it == phoneIcon?.first },
@@ -295,8 +261,7 @@ object LiveActivity {
         val nm = nm(ctx)
         ensureChannel(ctx, nm)
         val color = ThemeAccent.notificationColor(ctx)
-        // Phone control shows the app DSH works in; otherwise the pet doing what the activity says.
-        val picture = c.iconApp?.let { app -> phoneIcon?.takeIf { it.first == app }?.second } ?: c.packId?.let { portraitOf(ctx, it, c.mood) }
+        val picture = phoneIcon?.takeIf { it.first == c.iconApp }?.second
         val builder = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_dsh)
             .setColor(color)
@@ -343,7 +308,8 @@ object LiveActivity {
             )
             builder.addAction(Notification.Action.Builder(null, PhoneNotificationMarker.label(AppStrings.get(ctx, R.string.service_stop_phone)), stop).build())
         }
-        val icon = picture?.let(Icon::createWithBitmap) ?: Icon.createWithResource(ctx, R.mipmap.ic_launcher)
+        val icon = picture?.let(android.graphics.drawable.Icon::createWithBitmap)
+            ?: android.graphics.drawable.Icon.createWithResource(ctx, R.mipmap.ic_launcher)
         XiaomiFocus.apply(ctx, builder, c, icon)
         nm.notify(ID, builder.build())
     }
@@ -372,16 +338,6 @@ object LiveActivity {
             ctx, ID, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-    }
-
-    /** The pet doing what the activity says, in the shade and in HyperOS's island. */
-    private fun portraitOf(ctx: Context, pack: String, mood: String): Bitmap? {
-        val key = "$pack/$mood"
-        if (key == portraitKey) return portrait
-        val px = (PORTRAIT_DP * ctx.resources.displayMetrics.density).toInt().coerceIn(96, 256)
-        portrait = PetOverlay.portrait(pack, mood, px)
-        portraitKey = key
-        return portrait
     }
 
     private fun ensureChannel(ctx: Context, nm: NotificationManager) {

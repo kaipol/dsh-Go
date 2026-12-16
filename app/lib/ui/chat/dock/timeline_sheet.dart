@@ -30,7 +30,7 @@ import '../../common/segmented_pill.dart';
 import '../../common/sheet_navigator.dart';
 import '../../common/sheet_title_bar.dart';
 import '../../common/smooth_size.dart';
-import '../../forum/forum_widgets.dart' show forumAgo;
+import '../../common/relative_time.dart';
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../run_info.dart' show formatSpan;
@@ -54,7 +54,7 @@ const _indent = 22.0;
 const _glyphY = 19.0;
 const _glyphX = 13.0;
 
-String _ago(int millis) => millis <= 0 ? '' : forumAgo(DateTime.fromMillisecondsSinceEpoch(millis));
+String _ago(int millis) => millis <= 0 ? '' : relativeTime(DateTime.fromMillisecondsSinceEpoch(millis));
 
 String _count(double value) => value == value.roundToDouble() ? '${value.round()}' : value.toStringAsFixed(1);
 
@@ -1794,7 +1794,7 @@ class _Thread extends StatelessWidget {
           Row(
             children: [
               Text(l10n.chatTimelineYou, style: tiny.copyWith(fontWeight: FontWeight.w600)),
-              Text(' · ${forumAgo(note.createdAt)}', style: tiny),
+              Text(' · ${relativeTime(note.createdAt)}', style: tiny),
               const Spacer(),
               if (note.control case final control?) _Receipt(control: control),
             ],

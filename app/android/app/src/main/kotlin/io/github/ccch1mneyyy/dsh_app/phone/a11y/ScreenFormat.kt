@@ -122,8 +122,6 @@ class FormattedScreen(
     internal val nativeRead: NativeReadObservation? = null,
     /** Set by the native formatter only when all contributing windows have this package. */
     internal val nativeWindowPackage: String? = null,
-    /** Masked terms from the visible rows of a companion tree sample. */
-    internal val companionElementTexts: List<String> = emptyList(),
 ) {
     fun element(id: Int): ScreenElement? = elements.getOrNull(id - 1)?.takeIf { it.id == id } ?: elements.firstOrNull { it.id == id }
 }
@@ -145,7 +143,6 @@ class IndexedElement(
 
 object ScreenFormat {
     const val LABEL_CAP = 60
-    const val COMPANION_LABEL_CAP = 200
     const val FULL_CAP = 300
     const val POOR_TREE = 5
     private const val ROW_CAP = 64
@@ -162,12 +159,7 @@ object ScreenFormat {
     // l10n:keep model screen format
     const val POOR_TREE_NOTE = "提示：本页文字很少（游戏、自绘界面常见）。能看图的模型可以 screen 加 image；否则请用户协助。"
 
-    fun format(input: ScreenInput): FormattedScreen = format(input, LABEL_CAP, toolHints = true)
-
-    /** Read-only companion sampling keeps longer utterances without phone-tool advice. */
-    fun formatCompanion(input: ScreenInput): FormattedScreen = format(input, COMPANION_LABEL_CAP, toolHints = false)
-
-    private fun format(input: ScreenInput, labelCap: Int, toolHints: Boolean): FormattedScreen {
+    fun format(input: ScreenInput): FormattedScreen {
         val nativeRead = NativeReadObservation.Builder()
         val nativeIds = java.util.IdentityHashMap<UiNode, Int>()
         fun count(node: UiNode, window: UiWindow, parent: Int): Int {
@@ -200,11 +192,11 @@ object ScreenFormat {
         val poor = textNodes < POOR_TREE && windows.isNotEmpty()
         // 读不到内容(大概率被敏感视图策略挡了)不能说成"游戏、自绘界面",那会把模型带到
         // 另一个方向;这时 publish() 已经给了一条更准确的说明。
-        if (poor && !input.unreadable && toolHints) notes += POOR_TREE_NOTE
+        if (poor && !input.unreadable) notes += POOR_TREE_NOTE
 
         // Page budget: keep the 底部 zone (navigation) and cut the middle with a hint.
         val headerLen = 40 + QUOTED_LABELS.length + (input.appLabel?.length ?: 0) + notes.sumOf { it.length + 1 }
-        val lengths = lines.map { it.estimate(input.detail, labelCap) }
+        val lengths = lines.map { it.estimate(input.detail, LABEL_CAP) }
         val total = headerLen + lengths.sum()
         var kept: List<Line> = lines
         var hidden = 0
@@ -217,7 +209,7 @@ object ScreenFormat {
             for ((i, line) in lines.withIndex()) {
                 if (keepReserved && line.reserved) { out += line; continue }
                 if (!cut && lengths[i] <= available) { out += line; available -= lengths[i]; continue }
-                if (!cut) { cut = true; out += Line.More(line.indent, toolHints) }
+                if (!cut) { cut = true; out += Line.More(line.indent) }
                 hidden += line.elementCount()
             }
             if (hidden > 0) out.filterIsInstance<Line.More>().forEach { it.count = hidden }
@@ -232,7 +224,7 @@ object ScreenFormat {
 
         val prev = input.previousKeys
         val keyOf = HashMap<Item, String>()
-        for (item in ids.keys) keyOf[item] = item.key(labelCap)
+        for (item in ids.keys) keyOf[item] = item.key(LABEL_CAP)
         val markNew = prev != null && count > 0 &&
             ids.keys.count { it.kind != ElementKind.LIST && keyOf[it] !in prev }.toDouble() / count <= NEW_RATIO_LIMIT
 
@@ -254,29 +246,15 @@ object ScreenFormat {
         if (count == 0) header.append('\n').append("（没有可读的元素）")
         for (line in kept) {
             header.append('\n')
-            header.append(line.render(ids, input.detail, labelCap) { item -> markNew && item.kind != ElementKind.LIST && keyOf[item] !in prev })
+            header.append(line.render(ids, input.detail, LABEL_CAP) { item -> markNew && item.kind != ElementKind.LIST && keyOf[item] !in prev })
         }
 
         val identityCounts = lines.flatMap { it.items() }.groupingBy { it.dispatchIdentity() }.eachCount()
-        val companionTexts = mutableListOf<String>()
         val elements = ids.entries.map { (item, id) ->
             val listItem = item.list
             val parentItem = item.parent
-            val element = item.toElement(id, listItem?.let { ids[it] }, parentItem?.let { ids[it] }, keyOf[item]!!,
-                identityCounts.getValue(item.dispatchIdentity()), input.captureComplete, labelCap)
-            if (!toolHints) {
-                if (element.label.isNotBlank()) companionTexts += element.label
-                // Only complete children inside the rendered prefix can be independent terms.
-                val visible = element.label.length - if (item.label.length > labelCap) 1 else 0
-                var start = 0
-                for (part in item.labelParts) {
-                    if (start + part.length > visible) break
-                    companionTexts += part
-                    start += part.length + " · ".length
-                }
-                element.value?.takeIf { it.isNotBlank() }?.let { companionTexts += clip(it, labelCap) }
-            }
-            element
+            item.toElement(id, listItem?.let { ids[it] }, parentItem?.let { ids[it] }, keyOf[item]!!,
+                identityCounts.getValue(item.dispatchIdentity()), input.captureComplete, LABEL_CAP)
         }
         for (line in lines) for (item in line.items()) {
             val node = checkNotNull(nativeIds[item.node])
@@ -292,8 +270,7 @@ object ScreenFormat {
             }
         }
         return FormattedScreen(header.toString(), elements, textNodes, poor, keyOf.values.toSet(), hidden,
-            nativeRead = nativeRead.build().takeUnless { input.unreadable }, nativeWindowPackage = nativeWindowPackage,
-            companionElementTexts = companionTexts)
+            nativeRead = nativeRead.build().takeUnless { input.unreadable }, nativeWindowPackage = nativeWindowPackage)
     }
 
     /** All elements of [windows] (no budget, no ids), for matching a fingerprint or reading a list. */
@@ -684,13 +661,13 @@ object ScreenFormat {
             override fun render(ids: Map<Item, Int>, detail: Boolean, labelCap: Int, isNew: (Item) -> Boolean) = text
         }
 
-        class More(indent: Int, val toolHints: Boolean) : Line(indent, false) {
+        class More(indent: Int) : Line(indent, false) {
             var count = 0
             override fun items() = emptyList<Item>()
             override fun estimate(detail: Boolean, labelCap: Int) = 30
             override fun render(ids: Map<Item, Int>, detail: Boolean, labelCap: Int, isNew: (Item) -> Boolean) =
                 // l10n:keep model screen format
-                " ".repeat(indent / 2) + if (toolHints) "…另有 $count 项，用 collect 或 scroll" else "…另有 $count 项"
+                " ".repeat(indent / 2) + "…另有 $count 项，用 collect 或 scroll"
         }
 
         class Row(indent: Int, reserved: Boolean, val row: List<Item>) : Line(indent, reserved) {

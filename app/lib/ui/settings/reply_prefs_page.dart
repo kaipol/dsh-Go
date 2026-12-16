@@ -1,5 +1,4 @@
-// 个人偏好: the person's own AGENTS.md in the guest's shared agents root,
-// the same file a share-code import replaces.
+// 个人偏好: the person's own AGENTS.md in the guest's shared agents root.
 
 import 'dart:async';
 
@@ -7,8 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../share_code/guest_fs.dart';
-import '../../share_code/share_models.dart';
+import '../../runtime/guest_fs.dart';
 import '../providers/provider_widgets.dart' show FormBottomBar, FormFieldGroup;
 import '../shell/page_frame.dart';
 import '../theme/theme.dart';
@@ -103,7 +101,7 @@ class _ReplyPrefsPageState extends ConsumerState<ReplyPrefsPage> {
                   enabled: _fs != null && !_saving,
                   minLines: 8,
                   maxLines: null,
-                  maxLength: ProfileShare.maxAgentsMdChars,
+                  maxLength: GuestFs.maxAgentsMdChars,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(hintText: l10n.pluginsPreferencesHint, counterText: ''),
                 ),

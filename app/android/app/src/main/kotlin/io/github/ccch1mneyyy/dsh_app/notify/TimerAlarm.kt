@@ -39,8 +39,7 @@ internal object TimerAlarm {
         val alarm = PendingIntent.getBroadcast(context, 0, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val alarms = context.getSystemService(AlarmManager::class.java)
-        // As the companion's reminders do: without exact-alarm access (never the case at
-        // targetSdk 28) it still rings, maybe late.
+        // Without exact-alarm access (never the case at targetSdk 28) it still rings, maybe late.
         if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarm)
         } else {

@@ -412,14 +412,14 @@ void main() {
     });
   });
 
-  test('her conversation folds every call away, however the turn ended', () {
-    final items = <ChatItem>[user(1, '帮我看看'), _tool(2, 'look'), assistant(3, '看完啦。')];
-    final stopped = _trace(0, 4, reason: 'interrupted');
-    final plain = deriveRows(items: items, turns: [stopped], foldTurns: true);
-    expect(plain.whereType<ToolCallRow>(), hasLength(1), reason: 'an ordinary chat keeps a stopped turn open');
-    final hers = deriveRows(items: items, turns: [stopped], foldTurns: true, compactTools: true);
-    expect(hers.whereType<ToolCallRow>(), isEmpty);
-    expect(hers.whereType<TurnProcessRow>().single.toolCalls, 1);
-    _expectSane(hers);
+  test('an interrupted turn keeps the tool call and the final reply visible', () {
+    final rows = deriveRows(
+      items: [user(1, '帮我看看'), _tool(2, 'look'), assistant(3, '看完啦。')],
+      turns: [_trace(0, 4, reason: 'interrupted')],
+      foldTurns: true,
+    );
+    expect(_types(rows), [UserRow, ToolCallRow, AssistantRow]);
+    expect(_calls(rows), ['look']);
+    _expectSane(rows);
   });
 }

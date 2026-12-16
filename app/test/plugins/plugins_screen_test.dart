@@ -49,8 +49,7 @@ void main() {
       ('android', HostKind.local, false, true),
       ('android', HostKind.local, true, false),
       ('android', HostKind.ssh, false, false),
-      ('ohos', HostKind.local, false, false),
-      ('ios', HostKind.local, false, false),
+      ('linux', HostKind.local, false, false),
     ]) {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(

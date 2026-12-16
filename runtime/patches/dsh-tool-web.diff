@@ -1,6 +1,6 @@
 # Preserve Unicode scalar boundaries at source/output caps: 0.3 slices UTF-16 pairs; web-fetch-unicode.test.mjs covers rendered text and metadata.
 # Escape every table pipe: 0.3 collapses repeated operators; web-table-pipes.test.mjs covers a || b.
-# Load the HTML converter on first conversion: 0.3 eagerly imports the DOM parser for text-only use; ohos-web-converter-lazy.test.mjs covers module loading.
+# Load the HTML converter on first conversion: 0.3 eagerly imports the DOM parser for text-only use; web-converter-lazy.test.mjs covers module loading.
 --- a/node_modules/@deepseek-ai/dsh-tool-web/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-tool-web/lib/index.js
 @@ -2,8 +2,7 @@

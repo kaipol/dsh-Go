@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 
 /** Real in-memory SQLite adapter matching Cloudflare DurableObjectStorage.sql
  *  and transactionSync semantics so DDL, AUTOINCREMENT, UNIQUE constraints,
@@ -8,7 +8,7 @@ export class SqliteDoStorage {
   private txDepth = 0;
 
   readonly sql = {
-    exec: <T extends Record<string, SqlStorageValue>>(query: string, ...bindings: SqlStorageValue[]) => {
+    exec: <T extends Record<string, SqlStorageValue>>(query: string, ...bindings: SQLInputValue[]) => {
       const stmt = this.db.prepare(query);
       const trimmed = query.trimStart().toUpperCase();
       const rows = trimmed.startsWith('SELECT') || trimmed.includes(' RETURNING ')

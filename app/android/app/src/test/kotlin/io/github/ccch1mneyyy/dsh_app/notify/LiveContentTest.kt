@@ -16,10 +16,9 @@ class LiveContentTest {
         "chip" to "工作中",
         "publicText" to "DSH 正在工作",
         "sinceMs" to 1_793_000_000_000L,
-        "packId" to "deepy",
-        "mood" to "working",
         "sessionId" to "s1",
         "host" to "local",
+        "iconApp" to "com.example.chat",
     )
 
     @Test fun readsTheAgentsActivity() {
@@ -28,8 +27,8 @@ class LiveContentTest {
         assertEquals("修一下登录页", c.title)
         assertEquals("工作中", c.chip)
         assertEquals(1_793_000_000_000L, c.sinceMs)
-        assertEquals("deepy", c.packId)
         assertEquals("s1", c.sessionId)
+        assertEquals("com.example.chat", c.iconApp)
         assertTrue(c.busy)
         assertFalse(c.ending)
     }
@@ -41,12 +40,6 @@ class LiveContentTest {
         assertNull(LiveContent.fromMap(running + ("kind" to "sleeping")))
         // Phone control is native's alone: Dart can't post a 「正在操作手机」.
         assertNull(LiveContent.fromMap(running + ("kind" to "phone")))
-    }
-
-    @Test fun noPetAndNoClockAreReadAsNone() {
-        val c = LiveContent.fromMap(running + ("packId" to "none") + ("sinceMs" to 0))!!
-        assertNull(c.packId)
-        assertNull(c.sinceMs)
     }
 
     @Test fun longTextIsCut() {

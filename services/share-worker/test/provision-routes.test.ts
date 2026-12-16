@@ -60,7 +60,7 @@ it.each(cases)('keeps domain selection safe with $name', async scenario => {
   try {
     const bin = join(dir, 'bin'), responses = join(dir, 'responses');
     mkdirSync(bin); mkdirSync(responses);
-    commands.forEach((name, i) => symlinkSync(paths[i], join(bin, name)));
+    commands.forEach((name, i) => symlinkSync(paths[i]!, join(bin, name)));
     for (const name of ['npx', 'wrangler', 'node', 'python3', 'openssl', 'rclone', 'gh', 'ossutil', 'coscli']) {
       symlinkSync(join(worker, 'test/publish-fakes/forbidden'), join(bin, name));
     }
@@ -80,12 +80,12 @@ it.each(cases)('keeps domain selection safe with $name', async scenario => {
     response('bucket', { name: 'dshgo-share' });
     response('kv', [{ id: account, title: 'dshgo-share-quota' }]);
     const result = await new Promise<{ code: number | null; signal: string | null; stdout: string; stderr: string }>(done => {
-      execFile(paths[0], ['--noprofile', '--norc', join(worker, 'scripts/provision.sh'), 'check'], {
+      execFile(paths[0]!, ['--noprofile', '--norc', join(worker, 'scripts/provision.sh'), 'check'], {
         cwd: worker, timeout: 10_000, killSignal: 'SIGKILL', env: {
           ...clean, PATH: bin, CF_API: api, ZONE_NAME: 'chimneys.ai',
           CF_ACCOUNT_ID: account, CF_KV_QUOTA_ID: account, CF_TOKEN_FILE: join(dir, 'token'),
           CF_ACCOUNT_ID_FILE: join(dir, 'absent-account'), CF_KV_QUOTA_ID_FILE: join(dir, 'absent-kv'),
-          ADMIN_FILE: join(dir, 'unused-admin'), TEST_TOKEN: token, TEST_RESPONSES: responses,
+          TEST_TOKEN: token, TEST_RESPONSES: responses,
           FAKE_CURL_LOG: join(dir, 'curl.log'), FAKE_CURL_UNKNOWN: join(dir, 'unknown.log'),
           FAKE_LOG: join(dir, 'forbidden.log'),
         },

@@ -31,7 +31,7 @@ int _bytes(String expression) =>
     expression.replaceAll('L', '').split('*').map((p) => int.parse(p.trim())).reduce((a, b) => a * b);
 
 void main() {
-  const glyphs = ['ic_shortcut_new_chat_glyph', 'ic_shortcut_voice_glyph', 'ic_shortcut_chat_glyph'];
+  const glyphs = ['ic_shortcut_new_chat_glyph', 'ic_shortcut_chat_glyph'];
 
   group('shortcut glyphs', () {
     for (final name in glyphs) {
@@ -55,7 +55,7 @@ void main() {
     }
 
     test('each adaptive icon layers its glyph over the container tone', () {
-      for (final name in ['new_chat', 'voice', 'chat']) {
+      for (final name in ['new_chat', 'chat']) {
         final xml = readRes('drawable/ic_shortcut_$name.xml');
         expect(xml, contains('<adaptive-icon'));
         expect(xml, contains('<background android:drawable="@color/shortcut_icon_background" />'));
@@ -97,20 +97,21 @@ void main() {
     final applicationId = RegExp(r'applicationId = "([^"]+)"').firstMatch(gradle)!.group(1)!;
     final strings = readRes('values-zh/entry_strings.xml');
 
-    final shortcuts = RegExp(r'<shortcut\b([\s\S]*?)</shortcut>').allMatches(xml).map((m) => m.group(1)!).toList();
+    final shortcuts = RegExp(r'<shortcut\b([\s\S]*?)</shortcut>')
+        .allMatches(xml)
+        .map((m) => m.group(1)!)
+        .where((s) => s.contains('android:shortcutId="new_chat"'))
+        .toList();
 
     String attr(String block, String name) => RegExp('android:$name="([^"]+)"').firstMatch(block)!.group(1)!;
 
-    test('新对话 then 语音输入, with their labels and icons', () {
-      expect(shortcuts.map((s) => attr(s, 'shortcutId')), ['new_chat', 'voice_input']);
+    test('the new chat shortcut has its label and icon', () {
+      expect(shortcuts.map((s) => attr(s, 'shortcutId')), ['new_chat']);
       final labels = {
         for (final m in RegExp(r'<string name="([^"]+)">([^<]+)</string>').allMatches(strings))
           m.group(1)!: m.group(2)!,
       };
-      expect(
-        [for (final s in shortcuts) labels[attr(s, 'shortcutShortLabel').replaceFirst('@string/', '')]],
-        ['新对话', '语音输入'],
-      );
+      expect([for (final s in shortcuts) labels[attr(s, 'shortcutShortLabel').replaceFirst('@string/', '')]], ['新对话']);
       for (final s in shortcuts) {
         final icon = attr(s, 'icon').replaceFirst('@drawable/', '');
         expect(File('$resDir/drawable/$icon.xml').existsSync(), isTrue, reason: icon);
@@ -121,10 +122,7 @@ void main() {
     });
 
     test('point at EntryActivity with the actions it knows', () {
-      expect(
-        [for (final s in shortcuts) attr(s, 'action')],
-        [_constant(entry, 'ACTION_NEW_CHAT'), _constant(entry, 'ACTION_VOICE')],
-      );
+      expect([for (final s in shortcuts) attr(s, 'action')], [_constant(entry, 'ACTION_NEW_CHAT')]);
       for (final s in shortcuts) {
         expect(attr(s, 'targetPackage'), applicationId);
         expect(attr(s, 'targetClass'), '$applicationId.shortcuts.EntryActivity');

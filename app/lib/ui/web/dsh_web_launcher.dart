@@ -39,8 +39,8 @@ final class SshDshWeb extends DshWebAccess {
 }
 
 /// A DSH Remote host: its DSH Web through the Remote tunnel, on the live
-/// Noise session ([RemoteWebPage]; Android and iPhone, the Host's Remote
-/// plugin 0.6.6 or later with DSH Web running). It lands on the home page:
+/// Noise session ([RemoteWebPage], the Host's Remote plugin 0.6.6 or later
+/// with DSH Web running). It lands on the home page:
 /// the page gets no JavaScript bridge, so no [DshWebTarget].
 final class RelayDshWeb extends DshWebAccess {
   const RelayDshWeb(this.carrier, this.session);
@@ -61,8 +61,7 @@ final dshWebAccessProvider = Provider.autoDispose<DshWebAccess>((ref) {
     case HostKind.local:
       return const LocalDshWeb();
     case HostKind.relay:
-      final os = ref.watch(operatingSystemProvider);
-      if (os != 'android' && os != 'ios') return NoDshWeb(appL10n.webRelayUnavailable);
+      if (!ref.watch(androidSystemFeaturesProvider)) return NoDshWeb(appL10n.webRelayUnavailable);
       // Rebuild on session replacement and link changes; the answer itself is
       // read at once, for a tap nothing watched before (their first events
       // arrive a moment later).

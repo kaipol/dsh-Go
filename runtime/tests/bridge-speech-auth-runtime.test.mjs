@@ -93,12 +93,7 @@ async function fixture(t, options = {}) {
       res.end(JSON.stringify({ code: 0, data: { biz_code: 0, biz_data: null } })); return;
     }
     if (options.upstream) return options.upstream(req, res, record);
-    if (req.url === '/v1/tools/asr') {
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ text: 'runtime transcript', duration_ms: 4 }));
-    } else {
-      res.writeHead(200, { 'content-type': 'application/octet-stream' }); res.end(PCM);
-    }
+    res.writeHead(200, { 'content-type': 'application/octet-stream' }); res.end(PCM);
   }
   const accountOrigin = await listen((req, res) => upstream('account', req, res));
   const keyOrigin = await listen((req, res) => upstream('api-key', req, res));
@@ -195,11 +190,9 @@ test('real 0.3 account authorization sends its full headers and keeps canonical 
   assert.ok(Object.keys(released.headers).some(name => name !== 'x-dsh-auth-token'), 'real account omitted client identity');
   const speech = await f.request();
   assert.equal(speech.status, 200); assert.deepEqual(speech.bytes, PCM);
-  const transcript = await f.request('/asr', { headers: { 'content-type': 'audio/ogg' }, body: Buffer.from('OggS-fixture') });
-  assert.deepEqual(transcript.body, { text: 'runtime transcript', duration_ms: 4 });
   const status = await f.request('', { method: 'GET', body: undefined, headers: {} });
   assert.deepEqual(status.body, { v: 1, credential: null }, 'private deployments must not redefine the canonical status URL');
-  assert.equal(f.state.requests.length, 2);
+  assert.equal(f.state.requests.length, 1);
   for (const record of f.state.requests) {
     assert.equal(record.kind, 'account');
     for (const [header, value] of Object.entries(released.headers)) assert.equal(record.headers[header.toLowerCase()], value);
@@ -301,17 +294,13 @@ test('real configured invalid key cannot become a usable bridge credential', asy
 });
 
 for (const [key, prefix] of [[KEY, ''], ['QmVhcmVy', ''], ['xQmVhcmVy', 'x']]) test(`real bridge key redaction covers an encoded complete Authorization value, overlapping=${key !== KEY}, offset=${prefix.length}`, async t => {
-  let transcript = false;
   const encoded = Buffer.from('Bearer ' + key).toString('base64');
   const f = await fixture(t, { account: false, key, upstream(_req, res) {
-    res.writeHead(transcript ? 200 : 400, { 'content-type': 'application/json' });
-    res.end(JSON.stringify(transcript ? { text: prefix + encoded, duration_ms: 1 } : { error: { message: prefix + encoded } }));
+    res.writeHead(400, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: prefix + encoded } }));
   } });
   const failure = await f.request();
   assert.equal(failure.status, 400);
   assert.equal(failure.body.error.message, 'DeepSeek speech request failed (HTTP 400): [redacted]',
     'a short key must not leave a recoverable suffix of the complete encoded header');
-  transcript = true;
-  const result = await f.request('/asr', { headers: { 'content-type': 'audio/wav' }, body: Buffer.from('RIFF-fixture') });
-  assert.equal(result.status, 502); assert.equal(result.body.error.code, 'speech/upstream-unreachable');
 });

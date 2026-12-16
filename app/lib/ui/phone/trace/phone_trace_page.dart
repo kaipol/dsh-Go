@@ -65,8 +65,8 @@ class _PhoneTracePageState extends ConsumerState<PhoneTracePage> {
         await Clipboard.setData(ClipboardData(text: json));
         if (mounted) showBriefNotice(context, context.l10n.pluginsDiagnosticsCopied);
       }
-    } catch (error) {
-      if (mounted && !saveWindowDismissed(error)) showBriefNotice(context, context.l10n.commonFailedTryAgain);
+    } catch (_) {
+      if (mounted) showBriefNotice(context, context.l10n.commonFailedTryAgain);
     } finally {
       if (mounted) setState(() => _exporting = null);
     }

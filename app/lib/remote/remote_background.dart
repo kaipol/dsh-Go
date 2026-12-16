@@ -23,12 +23,8 @@ class RemoteBackgroundPreferences extends AsyncNotifier<RemoteBackgroundOptions>
   static const _audioKey = 'remote_background_audio';
   static const _locationKey = 'remote_background_location';
 
-  // HarmonyOS freezes the app seconds after it leaves the foreground unless a
-  // continuous task holds it, and the audio task is the only one remote has.
-  RemoteBackgroundOptions _read(SharedPreferences prefs) => (
-    audio: prefs.getBool(_audioKey) ?? ref.read(operatingSystemProvider) == 'ohos',
-    location: prefs.getBool(_locationKey) ?? false,
-  );
+  RemoteBackgroundOptions _read(SharedPreferences prefs) =>
+      (audio: prefs.getBool(_audioKey) ?? false, location: prefs.getBool(_locationKey) ?? false);
 
   @override
   Future<RemoteBackgroundOptions> build() async => _read(await SharedPreferences.getInstance());
@@ -61,8 +57,7 @@ final _remoteHostLinkProvider = Provider.autoDispose<HostLink?>((ref) {
 
 /// Reports the active link independently of the UI route and the local engine.
 final remoteBackgroundProvider = Provider.autoDispose<void>((ref) {
-  final os = ref.watch(operatingSystemProvider);
-  if (os != 'android' && os != 'ohos') return;
+  if (!ref.watch(androidSystemFeaturesProvider)) return;
 
   Future<void> report(String method, bool enabled) async {
     try {
@@ -77,11 +72,9 @@ final remoteBackgroundProvider = Provider.autoDispose<void>((ref) {
   ref.listen(remoteBackgroundOptionsProvider.select((s) => s.value?.audio ?? false), (previous, enabled) {
     if (previous != null || enabled) unawaited(report('setRemoteAudio', enabled));
   }, fireImmediately: true);
-  if (os == 'android') {
-    ref.listen(remoteBackgroundOptionsProvider.select((s) => s.value?.location ?? false), (previous, enabled) {
-      if (previous != null || enabled) unawaited(report('setRemoteLocation', enabled));
-    }, fireImmediately: true);
-  }
+  ref.listen(remoteBackgroundOptionsProvider.select((s) => s.value?.location ?? false), (previous, enabled) {
+    if (previous != null || enabled) unawaited(report('setRemoteLocation', enabled));
+  }, fireImmediately: true);
 
   var active = false;
   HostLink? boundLink;
@@ -170,15 +163,13 @@ final remoteBackgroundProvider = Provider.autoDispose<void>((ref) {
 
   void syncClient() => bindClient(active ? boundLink?.currentClient : null);
 
-  if (os == 'android') {
-    ref.listen(_remoteHostLinkProvider, (_, next) {
-      if (identical(boundLink, next)) return;
-      boundLink = next;
-      unawaited(linkClients?.cancel());
-      linkClients = next?.clients.listen((_) => syncClient());
-      syncClient();
-    }, fireImmediately: true);
-  }
+  ref.listen(_remoteHostLinkProvider, (_, next) {
+    if (identical(boundLink, next)) return;
+    boundLink = next;
+    unawaited(linkClients?.cancel());
+    linkClients = next?.clients.listen((_) => syncClient());
+    syncClient();
+  }, fireImmediately: true);
 
   ref.listen(_remotePhaseProvider, (previous, next) {
     final (host, phase) = next;
@@ -187,10 +178,10 @@ final remoteBackgroundProvider = Provider.autoDispose<void>((ref) {
         phase == HostLinkPhase.connected || phase == HostLinkPhase.reconnecting && active && previous?.$1 == host;
     if (active != armed) {
       active = armed;
-      if (!active && os == 'android') syncClient();
+      if (!active) syncClient();
       unawaited(report('setRemoteActive', active));
     }
-    if (active && os == 'android') syncClient();
+    if (active) syncClient();
   }, fireImmediately: true);
   ref.onDispose(() {
     unawaited(linkClients?.cancel());

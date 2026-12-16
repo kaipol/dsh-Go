@@ -419,7 +419,7 @@ void main() {
       await settle();
     });
 
-    test('C907 a same-client rename retains request history; a new client retires it', () async {
+    test('a same-client rename retains request history; a new client retires it', () async {
       final old = fakeHostConnection(local: false, kind: HostKind.ssh, hostId: 'lab');
       final selected = NotifierProvider<_MutableConnection, HostConnection>(() => _MutableConnection(old));
       final request = question('q1', 'r1', ['继续吗？']);
@@ -459,23 +459,12 @@ void main() {
       expect(sources, 1);
       expect(banners, hasLength(1));
       expect(container.read(chatAlertsProvider), isNull);
-      // No ready generation in this fake; reaching 'failed' instead of 'gone'
-      // demonstrates that the original pet request scope/token survived rename.
-      expect(
-        await controller.answerFromPet(_ssh, 'q1', sessionId: 'r1', token: first.petToken!),
-        NotifyActionResult.failed,
-      );
 
       final replacement = fakeHostConnection(local: false, kind: HostKind.ssh, hostId: 'lab');
       container.read(selected.notifier).set(replacement);
       await settle();
       expect(sources, 2);
       expect(banners, hasLength(2));
-      expect(banners.last.petToken, isNot(first.petToken));
-      expect(
-        await controller.answerFromPet(_ssh, 'q1', sessionId: 'r1', token: first.petToken!),
-        NotifyActionResult.gone,
-      );
     });
   });
 
@@ -506,21 +495,6 @@ void main() {
       expect(c.read(viewedChatProvider), isNull);
       c.read(appForegroundProvider.notifier).set(true);
       c.read(chatOnScreenProvider.notifier).set(false);
-      expect(c.read(viewedChatProvider), isNull);
-    });
-
-    test('on a call, the call\'s conversation, though the chat is under the call page', () async {
-      SharedPreferences.setMockInitialValues({});
-      final c = ProviderContainer();
-      addTearDown(c.dispose);
-      c.read(currentSessionProvider.notifier).select('s1');
-      c.read(chatOnScreenProvider.notifier).set(false);
-      c.read(callChatProvider.notifier).set((host: HostRef.local, sessionId: 's2'));
-      expect(c.read(viewedChatProvider), (host: HostRef.local, sessionId: 's2'));
-      c.read(appForegroundProvider.notifier).set(false);
-      expect(c.read(viewedChatProvider), isNull);
-      c.read(appForegroundProvider.notifier).set(true);
-      c.read(callChatProvider.notifier).set(null);
       expect(c.read(viewedChatProvider), isNull);
     });
   });

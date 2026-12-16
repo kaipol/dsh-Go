@@ -57,6 +57,8 @@ void main() {
     null,
     <String>[],
     ['file:///data/user/0/app/private'],
+    ['file://docs/document/12'],
+    ['file://media/Photo/1'],
     ['content:///missing-authority'],
   ]) {
     test('cancellation or unsupported URI produces an empty callback: $response', () async {
@@ -70,35 +72,6 @@ void main() {
     expect(await choose(), isEmpty);
     messenger.setMockMethodCallHandler(_channel, (_) async => [_file]);
     expect(await choose(), [_file]);
-  });
-
-  group('HarmonyOS', () {
-    const docs = 'file://docs/storage/Users/currentUser/Download/a.pdf';
-    const media = 'file://media/Photo/12/IMG_1/a.jpg';
-
-    late WebFileChooser ohos;
-    setUp(() => ohos = WebFileChooser(channel: _channel, ohos: true));
-    tearDown(() => ohos.dispose());
-
-    Future<List<String>> pick(List<String> response) {
-      messenger.setMockMethodCallHandler(_channel, (call) async => response);
-      return ohos.choose(_params(mode: FileSelectorMode.openMultiple), webViewId: 7, currentUrl: () async => url);
-    }
-
-    test("the system picker's URIs reach the page", () async {
-      expect(await pick(const [docs, media]), const [docs, media]);
-    });
-
-    for (final bad in [
-      'file:///data/storage/el2/base/haps/entry/files/secret',
-      'file://com.example.app/data/storage/el2/base/files/secret',
-      '/data/storage/el2/base/files/secret',
-      _file,
-    ]) {
-      test('$bad is refused, along with the rest of the pick', () async {
-        expect(await pick([docs, bad]), isEmpty);
-      });
-    }
   });
 
   test('save mode and non-web documents never invoke a file picker', () async {
@@ -150,6 +123,26 @@ void main() {
       return [_file];
     });
     expect(await choose(), isEmpty);
+  });
+
+  test('an allowed URL predicate gates the initial and final URL checks', () async {
+    var allowed = false;
+    final selected = Completer<List<String>>();
+    chooser = WebFileChooser(channel: _channel, allowedUrl: (_) => allowed);
+    messenger.setMockMethodCallHandler(_channel, (call) {
+      calls.add(call);
+      return call.method == 'pick' ? selected.future : null;
+    });
+    expect(await choose(), isEmpty);
+    expect(calls, isEmpty);
+
+    allowed = true;
+    final pending = choose();
+    await pumpEventQueue();
+    expect(calls.where((call) => call.method == 'pick'), hasLength(1));
+    allowed = false;
+    selected.complete([_file]);
+    expect(await pending, isEmpty);
   });
 
   test('same-URL reload during the final URL lookup still retires the callback', () async {

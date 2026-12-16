@@ -1,5 +1,4 @@
 import 'package:dsh_app/ui/chat/composer.dart';
-import 'package:dsh_app/ui/pets/pet_perch.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,11 +57,14 @@ class _Builds {
   int fields = 0;
   int editors = 0;
 
-  void observe() {
+  _Builds(WidgetTester tester) {
+    final controls = tester.element(
+      find.ancestor(of: find.byType(TextField), matching: find.byType(ListenableBuilder)).first,
+    );
     final previous = debugOnRebuildDirtyWidget;
     debugOnRebuildDirtyWidget = (element, builtOnce) {
       previous?.call(element, builtOnce);
-      if (element.widget is PetCover) chrome++;
+      if (element == controls) chrome++;
       if (element.widget is TextField) fields++;
       if (element.widget is EditableText) editors++;
     };
@@ -70,7 +72,7 @@ class _Builds {
   }
 
   void report(String scenario) =>
-      debugPrint('[WORK] $scenario: PetCover=$chrome TextField=$fields EditableText=$editors');
+      debugPrint('[WORK] $scenario: controls=$chrome TextField=$fields EditableText=$editors');
 }
 
 void main() {
@@ -90,7 +92,7 @@ void main() {
     testWidgets('typing a nonempty draft leaves composer controls idle (footer $withFooter)', (tester) async {
       final rig = await mount(tester, text: '草稿', withFooter: withFooter);
       final field = tester.widget<TextField>(find.byType(TextField));
-      final builds = _Builds()..observe();
+      final builds = _Builds(tester);
       for (var i = 1; i <= 20; i++) {
         final text = '草稿${'字' * i}';
         tester.testTextInput.updateEditingValue(
@@ -113,7 +115,7 @@ void main() {
 
   testWidgets('selection and composing updates do not rebuild the surrounding controls', (tester) async {
     final rig = await mount(tester, text: '拼音草稿');
-    final builds = _Builds()..observe();
+    final builds = _Builds(tester);
     for (final value in [
       const TextEditingValue(text: '拼音草稿', selection: TextSelection.collapsed(offset: 1)),
       const TextEditingValue(
@@ -135,7 +137,7 @@ void main() {
   testWidgets('whitespace can grow the editor without changing empty-draft controls', (tester) async {
     final rig = await mount(tester);
     final initialHeight = tester.getSize(find.byType(TextField)).height;
-    final builds = _Builds()..observe();
+    final builds = _Builds(tester);
     for (final text in [' ', '  ', '\n\n']) {
       tester.testTextInput.updateEditingValue(
         TextEditingValue(
@@ -194,13 +196,14 @@ void main() {
     await rig.pump(tester);
     expect(find.byIcon(AppIcons.stopGenerating), findsOneWidget);
     expect(old.listening, isFalse);
-    final builds = _Builds()..observe();
+    final builds = _Builds(tester);
     old.clear();
     await tester.pump();
     expect(builds.chrome, 0);
     expect(replacement.text, isEmpty);
     replacement.text = '当前草稿';
     await pumpFrames(tester, 3);
+    expect(builds.chrome, greaterThan(0), reason: 'the new draft must update the stop and send controls');
     expect(find.byIcon(AppIcons.send), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).controller, same(replacement));
     await tester.pumpWidget(const SizedBox.shrink());

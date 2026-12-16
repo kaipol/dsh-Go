@@ -467,13 +467,12 @@ export function attachPhoneSkills(ctx, bridge, renderSkillContent, guestNames = 
     return next();
   });
   async function draftResponse(state, run, proposal, signal) {
-    const prepared = await state.llm.prepareCompanionAuxiliaryCall(
+    const prepared = await state.llm.preparePhoneSkillDraft(
       { ...run.route, maxTokens: 3000 }, signal,
       { guard: () => {
         if (disposed || state.closed || run.adapterRevision !== adapterRevision)
           throw new Error('PHONE_SKILLS_RETIRED');
-      },
-        observe: () => {} });
+      } });
     const textBlocks = new Map();
     let length = 0, completed = false;
     for await (const chunk of prepared.stream({ system: proposal.prompt,

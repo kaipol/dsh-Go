@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# GitHub's own download counts for the releases on ccch1mneyyy/dsh-go: a
-# supplement to scripts/stats.sh. GitHub counts every download of an asset,
-# from anywhere: the page's GitHub button, the release page, apps updating
-# through GitHub and the accelerator mirrors (update.json counts their checks).
-# Totals since each release, not per day.
+# GitHub's own download counts for releases on ccch1mneyyy/dsh-go, read from
+# GitHub's public release API. Totals since each release, not per day.
 #
 #   scripts/github-downloads.sh            all releases
 #   scripts/github-downloads.sh --dry-run  print the gh command, run nothing

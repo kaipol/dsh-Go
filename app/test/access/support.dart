@@ -21,48 +21,38 @@ import '../shell/golden_harness.dart';
 const offPhone = AccessReadings(
   vendor: 'vivo',
   appLabel: 'DSH Go',
-  mic: false,
   storage: false,
   notifications: false,
   battery: false,
   accessibility: false,
-  overlay: false,
   restricted: RestrictedSettingsState.clear,
   sdk: 34,
   manufacturer: 'vivo',
   sideloaded: true,
-  metered: false,
 );
 
 AccessReadings readingsWith(
   AccessReadings r, {
   String? vendor,
   bool clearVendor = false,
-  bool? mic,
   bool? storage,
   bool? notifications,
   bool? battery,
   bool? accessibility,
-  bool? overlay,
   RestrictedSettingsState? restricted,
   bool clearRestricted = false,
   String? manufacturer,
-  bool? metered,
 }) => AccessReadings(
   vendor: clearVendor ? null : (vendor ?? r.vendor),
   appLabel: r.appLabel,
-  mic: mic ?? r.mic,
   storage: storage ?? r.storage,
   notifications: notifications ?? r.notifications,
   battery: battery ?? r.battery,
   accessibility: accessibility ?? r.accessibility,
-  overlay: overlay ?? r.overlay,
-  overlayBlocked: r.overlayBlocked,
   restricted: clearRestricted ? null : (restricted ?? r.restricted),
   sdk: r.sdk,
   manufacturer: manufacturer ?? r.manufacturer,
   sideloaded: r.sideloaded,
-  metered: metered ?? r.metered,
 );
 
 /// What the person does in system settings for an item: the readings after.
@@ -74,7 +64,7 @@ class FakeAccessDriver implements AccessDriver {
   AccessReadings readings;
   Answer? answer;
 
-  /// `mic`, `notifications+` (again), `appInfo`, in order.
+  /// `notifications`, `battery+` (again), `appInfo`, in order.
   final opened = <String>[];
   int reads = 0;
 

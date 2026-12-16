@@ -37,7 +37,7 @@ const _capsule = ValueKey('setup-capsule');
 const _slot = ValueKey('setup-capsule-slot');
 
 Widget _beside(Widget page, {int step = 2}) =>
-    OnboardingProgress(step: step, steps: 3, runtime: true, onRemote: () {}, child: page);
+    OnboardingProgress(step: step, steps: 4, runtime: true, onRemote: () {}, child: page);
 
 /// [goldenApp] in either language, with the text size the platform reports.
 Widget _app(Widget home, {required Locale locale, required List<Override> overrides}) => ProviderScope(
@@ -165,7 +165,7 @@ void main() {
     });
 
     testWidgets('steps aside for the keyboard', (tester) async {
-      await _pump(tester, _beside(ConnectPage(onDone: () {}), step: 3), runtime: unpackingState(0.5));
+      await _pump(tester, _beside(ConnectPage(onDone: () {}), step: 4), runtime: unpackingState(0.5));
       expect(find.byKey(_slot), findsOneWidget);
       tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 2);
       await frames(tester, 2);
@@ -177,7 +177,12 @@ void main() {
   });
 
   group('status sheet after a failure', () {
-    Future<Rect> open(WidgetTester tester, {Size size = const Size(390, 844), double scale = 1, bool english = false}) async {
+    Future<Rect> open(
+      WidgetTester tester, {
+      Size size = const Size(390, 844),
+      double scale = 1,
+      bool english = false,
+    }) async {
       await _pump(
         tester,
         _beside(AppearanceStepPage(onDone: () {})),
@@ -197,7 +202,10 @@ void main() {
     testWidgets('the two ways on are twins, centred, when both names fit', (tester) async {
       final sheet = await open(tester);
       final (r, t) = (remote(tester), retry(tester));
-      expect(find.descendant(of: find.byKey(const ValueKey('setup-use-remote')), matching: find.text('改用远程主机')), findsOneWidget);
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('setup-use-remote')), matching: find.text('改用远程主机')),
+        findsOneWidget,
+      );
       expect(r.size, t.size);
       expect(r.top, t.top);
       expect(t.left - r.right, moreOrLessEquals(12, epsilon: 0.01));
@@ -208,18 +216,19 @@ void main() {
     });
 
     for (final (english, width, scale) in [(true, 390.0, 1.0), (false, 320.0, 2.0), (true, 320.0, 1.3)]) {
-      testWidgets('a name that would wrap stacks them, 重试 on top (${english ? 'en' : 'zh'}, ${width.round()} dp, ×$scale)', (
-        tester,
-      ) async {
-        final sheet = await open(tester, size: Size(width, 844), scale: scale, english: english);
-        final (r, t) = (remote(tester), retry(tester));
-        expect(r.top - t.bottom, moreOrLessEquals(10, epsilon: 0.01));
-        expect(r.left, t.left);
-        expect(r.width, t.width);
-        expect(t.left - sheet.left, moreOrLessEquals(sheet.right - t.right, epsilon: 0.01));
-        expect(tester.takeException(), isNull);
-        _expectNothingCut(tester, 'stacked');
-      });
+      testWidgets(
+        'a name that would wrap stacks them, 重试 on top (${english ? 'en' : 'zh'}, ${width.round()} dp, ×$scale)',
+        (tester) async {
+          final sheet = await open(tester, size: Size(width, 844), scale: scale, english: english);
+          final (r, t) = (remote(tester), retry(tester));
+          expect(r.top - t.bottom, moreOrLessEquals(10, epsilon: 0.01));
+          expect(r.left, t.left);
+          expect(r.width, t.width);
+          expect(t.left - sheet.left, moreOrLessEquals(sheet.right - t.right, epsilon: 0.01));
+          expect(tester.takeException(), isNull);
+          _expectNothingCut(tester, 'stacked');
+        },
+      );
     }
   });
 
@@ -227,51 +236,52 @@ void main() {
     final low = [
       performanceChannelProvider.overrideWithValue(FakePerformanceChannel(Future.value(snapshot(DeviceTier.low)))),
     ];
-    final screens = <String, (Widget Function(), LocalRuntimeState, List<Override>, Future<void> Function(WidgetTester)?)>{
-      'appearance': (() => _beside(AppearanceStepPage(onDone: () {})), unpackingState(0.42), const [], null),
-      'appearance, low-end, failed': (
-        () => _beside(AppearanceStepPage(onDone: () {})),
-        const LocalRuntimeState(loaded: true, status: failedStatus),
-        low,
-        null,
-      ),
-      'connect': (() => _beside(ConnectPage(onDone: () {}), step: 3), unpackingState(0.68), const [], null),
-      'sign-in waits': (
-        () => _beside(ConnectPage(onDone: () {}), step: 3),
-        unpackingState(0.68),
-        const [],
-        (tester) async {
-          // At a large text size the page scrolls: bring the sign-in in first.
-          final signIn = find.byType(FilledButton).first;
-          await tester.ensureVisible(signIn);
-          await tester.pump();
-          await tester.tap(signIn);
-          await frames(tester, 6);
-          expect(find.byType(ProgressHalo), findsOneWidget);
-        },
-      ),
-      'waiting': (() => RuntimeSetupPage(onDone: () {}, waiting: true), unpackingState(0.86), const [], null),
-      'status sheet': (
-        () => _beside(AppearanceStepPage(onDone: () {})),
-        unpackingState(0.42),
-        const [],
-        (tester) async {
-          await tester.tap(find.byKey(_capsule));
-          await frames(tester, 6);
-          expect(find.byKey(const ValueKey('setup-status-sheet')), findsOneWidget);
-        },
-      ),
-      'status sheet, failed': (
-        () => _beside(AppearanceStepPage(onDone: () {})),
-        const LocalRuntimeState(loaded: true, status: failedStatus),
-        const [],
-        (tester) async {
-          await tester.tap(find.byKey(_capsule));
-          await frames(tester, 6);
-          expect(find.byKey(const ValueKey('setup-status-sheet')), findsOneWidget);
-        },
-      ),
-    };
+    final screens =
+        <String, (Widget Function(), LocalRuntimeState, List<Override>, Future<void> Function(WidgetTester)?)>{
+          'appearance': (() => _beside(AppearanceStepPage(onDone: () {})), unpackingState(0.42), const [], null),
+          'appearance, low-end, failed': (
+            () => _beside(AppearanceStepPage(onDone: () {})),
+            const LocalRuntimeState(loaded: true, status: failedStatus),
+            low,
+            null,
+          ),
+          'connect': (() => _beside(ConnectPage(onDone: () {}), step: 4), unpackingState(0.68), const [], null),
+          'sign-in waits': (
+            () => _beside(ConnectPage(onDone: () {}), step: 4),
+            unpackingState(0.68),
+            const [],
+            (tester) async {
+              // At a large text size the page scrolls: bring the sign-in in first.
+              final signIn = find.byType(FilledButton).first;
+              await tester.ensureVisible(signIn);
+              await tester.pump();
+              await tester.tap(signIn);
+              await frames(tester, 6);
+              expect(find.byType(ProgressHalo), findsOneWidget);
+            },
+          ),
+          'waiting': (() => RuntimeSetupPage(onDone: () {}, waiting: true), unpackingState(0.86), const [], null),
+          'status sheet': (
+            () => _beside(AppearanceStepPage(onDone: () {})),
+            unpackingState(0.42),
+            const [],
+            (tester) async {
+              await tester.tap(find.byKey(_capsule));
+              await frames(tester, 6);
+              expect(find.byKey(const ValueKey('setup-status-sheet')), findsOneWidget);
+            },
+          ),
+          'status sheet, failed': (
+            () => _beside(AppearanceStepPage(onDone: () {})),
+            const LocalRuntimeState(loaded: true, status: failedStatus),
+            const [],
+            (tester) async {
+              await tester.tap(find.byKey(_capsule));
+              await frames(tester, 6);
+              expect(find.byKey(const ValueKey('setup-status-sheet')), findsOneWidget);
+            },
+          ),
+        };
     for (final english in [false, true]) {
       for (final scale in [1.3, 2.0]) {
         for (final MapEntry(key: name, value: (home, runtime, overrides, then)) in screens.entries) {

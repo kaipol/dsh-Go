@@ -6,70 +6,11 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../state/android_features.dart';
 import 'system_ime_evidence.dart';
 
-/// A second content boundary for the native voice observation. Unexpected
-/// transcript/audio fields never enter an export, even from an older plugin.
-Map<String, Object?> voiceDiagnosticsFacts(Object? raw) {
-  if (raw is! Map) return const {};
-  Map<String, Object?> fields(Map row) {
-    const numbers = {'sdk', 'serviceVersion', 'serviceUpdatedAt', 'at', 'code'};
-    const booleans = {
-      'recognizerAvailable',
-      'onDeviceFactoryApiAvailable',
-      'onDeviceAvailable',
-      'onDeviceFactoryProbed',
-      'systemUnreliable',
-    };
-    const strings = {'defaultService', 'servicePackage', 'environmentId', 'name', 'stage', 'exceptionType'};
-    return {
-      for (final key in numbers)
-        if (row[key] is num) key: row[key],
-      for (final key in booleans)
-        if (row[key] is bool) key: row[key],
-      for (final key in strings)
-        if (row[key] case final String value) key: value.length > 256 ? value.substring(0, 256) : value,
-    };
-  }
-
-  final failures = raw['recentFailures'];
-  final services = raw['visibleServices'];
-  return {
-    ...fields(raw),
-    if (failures is List)
-      'recentFailures': failures.whereType<Map>().toList().reversed.take(20).toList().reversed.map(fields).toList(),
-    if (services is List)
-      'visibleServices': services
-          .whereType<String>()
-          .take(16)
-          .map((s) => s.length > 256 ? s.substring(0, 256) : s)
-          .toList(),
-  };
-}
-
-const diagnosticVoiceStages = {
-  'preparing',
-  'listening',
-  'stopping',
-  'transcribing',
-  'completed',
-  'cancelled',
-  'error',
-  'call_started',
-  'capture_started',
-  'utterance_ready',
-  'recognizing',
-  'recognized',
-  'reply_received',
-  'synthesis_requested',
-  'playback_opening',
-  'playback_started',
-  'interrupted',
-  'call_ended',
-  'failed',
-};
-const diagnosticVoiceBackends = {'deepseek', 'cloud', 'system', 'local', 'unknown'};
+// Older native stores may also contain stages from retired input and call sessions.
+const diagnosticVoiceStages = {'synthesis_requested', 'playback_opening', 'playback_started', 'failed'};
+const diagnosticVoiceBackends = {'deepseek', 'system', 'unknown'};
 const diagnosticErrorTypes = {
   'StateError',
   'ArgumentError',
@@ -125,17 +66,8 @@ Map<String, Object?> diagnosticEvidenceFacts(Object? raw) {
         fields['backend'] = row['backend'];
         if (row['code'] is int) fields['code'] = row['code'];
       } else {
-        if (row['source'] == 'hiAppEvent') {
-          if (!const {'APP_CRASH', 'APP_FREEZE'}.contains(row['event'])) continue;
-          fields['source'] = 'hiAppEvent';
-          fields['event'] = row['event'];
-          if (row['event'] == 'APP_CRASH' && const {'NativeCrash', 'JsError'}.contains(row['crashType'])) {
-            fields['crashType'] = row['crashType'];
-          }
-        } else {
-          for (final key in const ['reason', 'status', 'importance', 'pssKb', 'rssKb']) {
-            if (row[key] is int) fields[key] = row[key];
-          }
+        for (final key in const ['reason', 'status', 'importance', 'pssKb', 'rssKb']) {
+          if (row[key] is int) fields[key] = row[key];
         }
       }
       final size = utf8.encode(jsonEncode(fields)).length + 1;
@@ -159,7 +91,6 @@ class NativeDiagnostics {
     this.app = const {},
     this.device = const {},
     this.manifest = const {},
-    this.voice = const {},
     this.evidence = const {},
   });
 
@@ -170,7 +101,6 @@ class NativeDiagnostics {
       app: section(map['app']),
       device: section(map['device']),
       manifest: section(map['manifest']),
-      voice: voiceDiagnosticsFacts(map['voice']),
       evidence: diagnosticEvidenceFacts(map['evidence']),
     );
   }
@@ -186,21 +116,14 @@ class NativeDiagnostics {
   /// Summary of `assets/runtime/manifest.json`: versions, sizes, file count.
   final Map<String, Object?> manifest;
 
-  /// Content-free recognition service facts and at most 20 failure observations.
-  final Map<String, Object?> voice;
-
   /// Bounded persisted failure metadata, with explicit per-source availability.
   final Map<String, Object?> evidence;
 }
 
-/// MethodChannel `dsh/diagnostics`. Without the native side (tests, other
-/// platforms) it answers empty.
 class DiagnosticsChannel {
-  const DiagnosticsChannel([this.channel = const MethodChannel('dsh/diagnostics')]) : _imeSource = 'privilegedIme';
-  const DiagnosticsChannel.ohos([this.channel = const MethodChannel('dsh/diagnostics')]) : _imeSource = 'ohosWindowGeometry';
+  const DiagnosticsChannel([this.channel = const MethodChannel('dsh/diagnostics')]);
 
   final MethodChannel channel;
-  final String _imeSource;
 
   Future<void> recordVoiceStage(String stage, {String backend = 'unknown', int? code}) async {
     if (!diagnosticVoiceStages.contains(stage) || !diagnosticVoiceBackends.contains(backend)) return;
@@ -220,20 +143,15 @@ class DiagnosticsChannel {
     }
   }
 
-  /// Explicit user export. Android prompts for privileged capture; OH reads
-  /// only its own bounded window geometry, with no system log permission.
+  /// Android prompts for consent on every capture.
   Future<SystemImeEvidence> collectSystemIme() async {
     try {
       final raw = await channel.invokeMethod<Object?>('collectSystemIme');
-      final at = DateTime.now();
-      final evidence = SystemImeEvidence.fromNative(raw, now: at);
-      return evidence.source == _imeSource
-          ? evidence
-          : SystemImeEvidence.failure('failed', at, source: _imeSource);
+      return SystemImeEvidence.fromNative(raw, now: DateTime.now());
     } on MissingPluginException {
-      return SystemImeEvidence.failure('unsupported', DateTime.now(), source: _imeSource);
+      return SystemImeEvidence.failure('unsupported', DateTime.now());
     } on PlatformException {
-      return SystemImeEvidence.failure('failed', DateTime.now(), source: _imeSource);
+      return SystemImeEvidence.failure('failed', DateTime.now());
     }
   }
 
@@ -267,5 +185,4 @@ class DiagnosticsChannel {
   }
 }
 
-final diagnosticsChannelProvider = Provider<DiagnosticsChannel>((ref) =>
-    ref.watch(operatingSystemProvider) == 'ohos' ? const DiagnosticsChannel.ohos() : const DiagnosticsChannel());
+final diagnosticsChannelProvider = Provider<DiagnosticsChannel>((ref) => const DiagnosticsChannel());

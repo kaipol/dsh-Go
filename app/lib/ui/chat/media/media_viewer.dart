@@ -231,16 +231,9 @@ class _MediaViewerPageState extends ConsumerState<MediaViewerPage> {
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              if (!item.isVideo) ...[
-                                GallerySaveButton(load: _bytes, name: item.name, grouped: false),
-                                const SizedBox(width: 8),
-                                GlassIconButton(
-                                  icon: AppIcons.share,
-                                  tooltip: l10n.commonShare,
-                                  grouped: false,
-                                  onPressed: () => unawaited(shareImageFile(context, _bytes, name: item.name)),
-                                ),
-                              ] else
+                              if (!item.isVideo)
+                                GallerySaveButton(load: _bytes, name: item.name, grouped: false)
+                              else
                                 GlassIconButton(
                                   icon: AppIcons.openWith,
                                   tooltip: l10n.mediaOpenElsewhere,
@@ -357,13 +350,6 @@ class _MediaViewerPageState extends ConsumerState<MediaViewerPage> {
                               if (bytes != null) ...[
                                 const SizedBox(width: 12),
                                 GallerySaveButton(load: bytes, name: picture.name, grouped: false),
-                                const SizedBox(width: 8),
-                                GlassIconButton(
-                                  icon: AppIcons.share,
-                                  tooltip: l10n.commonShare,
-                                  grouped: false,
-                                  onPressed: () => unawaited(shareImageFile(context, bytes, name: picture.name)),
-                                ),
                               ],
                             ],
                           ),

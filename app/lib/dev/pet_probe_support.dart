@@ -7,7 +7,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:dsh_client/dsh_client.dart';
 
@@ -337,46 +336,3 @@ class FakeNotifyChannel extends NotifyChannel {
   Future<void> completeAction(NotifyAction action, NotifyActionResult result) async =>
       actionResults.add((action, result));
 }
-
-/// A canonical 16 kHz mono PCM16 WAV of [seconds] of silence.
-Uint8List silentWav(double seconds) {
-  final samples = (seconds * 16000).round();
-  final data = samples * 2;
-  final bytes = ByteData(44 + data);
-  void ascii(int at, String s) {
-    for (var i = 0; i < s.length; i++) {
-      bytes.setUint8(at + i, s.codeUnitAt(i));
-    }
-  }
-
-  ascii(0, 'RIFF');
-  bytes.setUint32(4, 36 + data, Endian.little);
-  ascii(8, 'WAVE');
-  ascii(12, 'fmt ');
-  bytes.setUint32(16, 16, Endian.little);
-  bytes.setUint16(20, 1, Endian.little);
-  bytes.setUint16(22, 1, Endian.little);
-  bytes.setUint32(24, 16000, Endian.little);
-  bytes.setUint32(28, 32000, Endian.little);
-  bytes.setUint16(32, 2, Endian.little);
-  bytes.setUint16(34, 16, Endian.little);
-  ascii(36, 'data');
-  bytes.setUint32(40, data, Endian.little);
-  return bytes.buffer.asUint8List();
-}
-
-/// `speech/catalog` with SenseVoice ready, as the voice-input bundle serves it.
-Map<String, Object?> readySpeechCatalog({String phase = 'standby'}) => {
-  'providers': [
-    {
-      'id': 'sensevoice-local',
-      'name': 'SenseVoice',
-      'location': 'host-local',
-      'languages': ['auto', 'zh', 'en'],
-      'preparation': {'phase': phase},
-    },
-  ],
-  'selection': {'providerId': 'sensevoice-local', 'language': 'auto'},
-  'maxAudioBytes': 4 * 1024 * 1024,
-  'maxDurationSeconds': 120,
-};

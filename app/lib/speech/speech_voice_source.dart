@@ -1,0 +1,562 @@
+// TTS voice sources, user preferences, and audio fetching for reply read-aloud.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:dsh_client/dsh_client.dart' show DshHttpAbort;
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import 'deepseek_speech.dart';
+
+/// The voice selected for reply read-aloud.
+enum SpeechVoiceSource { deepseek, system, preset, openai, custom }
+
+/// A default style for services that accept speaking instructions.
+const speechVoiceStyleDefault = '用自然、温柔、清晰的语气朗读，像在和朋友聊天。';
+
+/// A voice a preset offers: its id at the service, and what kind it is.
+typedef SpeechPresetVoice = ({String id, String? kind});
+
+/// A service the person only needs a key for. [build] turns the key, voice and
+/// style into an ordinary OpenAI-compatible or custom request; nothing of it is
+/// stored, so a change to a preset reaches everyone who uses it.
+@immutable
+class SpeechVoicePreset {
+  const SpeechVoicePreset({
+    required this.id,
+    required this.name,
+    required this.site,
+    required this.voices,
+    required this.build,
+    this.styled = false,
+  });
+
+  final String id;
+  final String name;
+
+  /// Where to get a key.
+  final String site;
+  final List<SpeechPresetVoice> voices;
+
+  /// Whether the service takes a speaking style.
+  final bool styled;
+
+  final SpeechVoiceSettings Function(SpeechVoiceSettings base, String key, String voice, String style) build;
+}
+
+String _jsonText(Object value) => jsonEncode(value);
+
+final speechVoicePresets = <SpeechVoicePreset>[
+  SpeechVoicePreset(
+    id: 'mimo',
+    name: '小米 MiMo',
+    site: 'platform.xiaomimimo.com',
+    styled: true,
+    voices: const [
+      (id: '冰糖', kind: 'f'),
+      (id: '茉莉', kind: 'f'),
+      (id: '苏打', kind: 'm'),
+      (id: '白桦', kind: 'm'),
+      (id: 'mimo_default', kind: null),
+      (id: 'Mia', kind: 'f'),
+      (id: 'Chloe', kind: 'f'),
+      (id: 'Milo', kind: 'm'),
+      (id: 'Dean', kind: 'm'),
+    ],
+    // Chat completions, not /audio/speech: the line is the assistant's message;
+    // the style the user's; the audio comes back as base64 WAV (24 kHz PCM16).
+    build: (base, key, voice, style) => base.copyWith(
+      source: SpeechVoiceSource.custom,
+      customUrl: 'https://api.xiaomimimo.com/v1/chat/completions',
+      customPost: true,
+      customHeaders: 'api-key: $key\nAuthorization: Bearer $key',
+      customBody: _jsonText({
+        'model': 'mimo-v2.5-tts',
+        'messages': [
+          {'role': 'user', 'content': style},
+          {'role': 'assistant', 'content': '{text}'},
+        ],
+        'audio': {'format': 'wav', 'voice': voice},
+      }),
+      customField: 'choices.0.message.audio.data',
+    ),
+  ),
+  SpeechVoicePreset(
+    id: 'openai',
+    name: 'OpenAI',
+    site: 'platform.openai.com',
+    styled: true,
+    voices: const [
+      (id: 'coral', kind: null),
+      (id: 'nova', kind: null),
+      (id: 'shimmer', kind: null),
+      (id: 'sage', kind: null),
+      (id: 'alloy', kind: null),
+      (id: 'ash', kind: null),
+      (id: 'ballad', kind: null),
+      (id: 'echo', kind: null),
+      (id: 'fable', kind: null),
+      (id: 'onyx', kind: null),
+      (id: 'verse', kind: null),
+    ],
+    build: (base, key, voice, style) => base.copyWith(
+      source: SpeechVoiceSource.openai,
+      openaiBase: 'https://api.openai.com/v1',
+      openaiKey: key,
+      openaiModel: 'gpt-4o-mini-tts',
+      openaiVoice: voice,
+      openaiInstructions: style,
+    ),
+  ),
+  SpeechVoicePreset(
+    id: 'siliconflow',
+    name: '硅基流动',
+    site: 'cloud.siliconflow.cn',
+    voices: const [
+      (id: 'claire', kind: 'f'),
+      (id: 'diana', kind: 'f'),
+      (id: 'anna', kind: 'f'),
+      (id: 'bella', kind: 'f'),
+      (id: 'alex', kind: 'm'),
+      (id: 'benjamin', kind: 'm'),
+      (id: 'charles', kind: 'm'),
+      (id: 'david', kind: 'm'),
+    ],
+    build: (base, key, voice, style) => base.copyWith(
+      source: SpeechVoiceSource.openai,
+      openaiBase: 'https://api.siliconflow.cn/v1',
+      openaiKey: key,
+      openaiModel: 'FunAudioLLM/CosyVoice2-0.5B',
+      // A voice of its own (speech:…) is sent as it is.
+      openaiVoice: voice.contains(':') ? voice : 'FunAudioLLM/CosyVoice2-0.5B:$voice',
+      openaiInstructions: '',
+    ),
+  ),
+  SpeechVoicePreset(
+    id: 'bailian',
+    name: '阿里云百炼',
+    site: 'bailian.console.aliyun.com',
+    voices: const [
+      (id: 'Cherry', kind: 'f'),
+      (id: 'Ethan', kind: 'm'),
+      (id: 'Jennifer', kind: 'f'),
+      (id: 'Ryan', kind: 'm'),
+    ],
+    // Qwen-TTS (Beijing region): the reply links to a WAV for 24 hours.
+    build: (base, key, voice, style) => base.copyWith(
+      source: SpeechVoiceSource.custom,
+      customUrl: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
+      customPost: true,
+      customHeaders: 'Authorization: Bearer $key',
+      customBody: _jsonText({
+        'model': 'qwen3-tts-flash',
+        'input': {'text': '{text}', 'voice': voice},
+      }),
+      customField: 'output.audio.url',
+    ),
+  ),
+];
+
+SpeechVoicePreset speechVoicePreset(String id) =>
+    speechVoicePresets.firstWhere((p) => p.id == id, orElse: () => speechVoicePresets.first);
+
+@immutable
+class SpeechVoiceSettings {
+  const SpeechVoiceSettings({
+    this.source = SpeechVoiceSource.system,
+    this.deepseekVoice = 'stella',
+    this.preset = 'mimo',
+    this.presetKeys = const {},
+    this.presetVoices = const {},
+    this.presetStyle = '',
+    this.openaiBase = 'https://api.openai.com/v1',
+    this.openaiKey = '',
+    this.openaiModel = 'gpt-4o-mini-tts',
+    this.openaiVoice = 'alloy',
+    this.openaiInstructions = '',
+    this.customUrl = '',
+    this.customPost = true,
+    this.customHeaders = '',
+    this.customBody = '{"text": "{text}"}',
+    this.customField = '',
+  });
+
+  final SpeechVoiceSource source;
+
+  /// [deepSeekVoices]: stella (海星) or tide (暗潮).
+  final String deepseekVoice;
+
+  /// The chosen preset id, and per preset its key (secure storage) and voice.
+  final String preset;
+  final Map<String, String> presetKeys;
+  final Map<String, String> presetVoices;
+  final String presetStyle;
+
+  final String openaiBase;
+  final String openaiKey;
+  final String openaiModel;
+  final String openaiVoice;
+
+  /// How to speak, for models that take it (gpt-4o-mini-tts). Presets set it.
+  final String openaiInstructions;
+  final String customUrl;
+  final bool customPost;
+
+  /// One `Name: value` per line. Kept in secure storage: it often carries a key.
+  final String customHeaders;
+  final String customBody;
+
+  /// Where the audio is in a JSON reply; empty when the reply is raw audio.
+  final String customField;
+
+  SpeechVoicePreset get presetInfo => speechVoicePreset(preset);
+
+  /// The voice chosen for the current preset (its first until one is picked).
+  String get presetVoice => presetVoices[presetInfo.id] ?? presetInfo.voices.first.id;
+
+  String get presetKey => presetKeys[presetInfo.id] ?? '';
+
+  /// What is actually asked: a preset becomes its OpenAI-compatible or custom request.
+  SpeechVoiceSettings resolved() {
+    if (source != SpeechVoiceSource.preset) return this;
+    final style = presetStyle.trim().isEmpty ? speechVoiceStyleDefault : presetStyle.trim();
+    return presetInfo.build(this, presetKey.trim(), presetVoice.trim(), style);
+  }
+
+  /// Whether the chosen source has what it needs to be asked at all.
+  bool get configured => switch (source) {
+    SpeechVoiceSource.deepseek || SpeechVoiceSource.system => true,
+    SpeechVoiceSource.preset => presetKey.trim().isNotEmpty && presetVoice.trim().isNotEmpty,
+    SpeechVoiceSource.openai => openaiBase.trim().isNotEmpty && openaiVoice.trim().isNotEmpty,
+    SpeechVoiceSource.custom => customUrl.trim().isNotEmpty,
+  };
+
+  SpeechVoiceSettings copyWith({
+    SpeechVoiceSource? source,
+    String? deepseekVoice,
+    String? preset,
+    Map<String, String>? presetKeys,
+    Map<String, String>? presetVoices,
+    String? presetStyle,
+    String? openaiBase,
+    String? openaiKey,
+    String? openaiModel,
+    String? openaiVoice,
+    String? openaiInstructions,
+    String? customUrl,
+    bool? customPost,
+    String? customHeaders,
+    String? customBody,
+    String? customField,
+  }) => SpeechVoiceSettings(
+    source: source ?? this.source,
+    deepseekVoice: deepseekVoice ?? this.deepseekVoice,
+    preset: preset ?? this.preset,
+    presetKeys: presetKeys ?? this.presetKeys,
+    presetVoices: presetVoices ?? this.presetVoices,
+    presetStyle: presetStyle ?? this.presetStyle,
+    openaiBase: openaiBase ?? this.openaiBase,
+    openaiKey: openaiKey ?? this.openaiKey,
+    openaiModel: openaiModel ?? this.openaiModel,
+    openaiVoice: openaiVoice ?? this.openaiVoice,
+    openaiInstructions: openaiInstructions ?? this.openaiInstructions,
+    customUrl: customUrl ?? this.customUrl,
+    customPost: customPost ?? this.customPost,
+    customHeaders: customHeaders ?? this.customHeaders,
+    customBody: customBody ?? this.customBody,
+    customField: customField ?? this.customField,
+  );
+
+  /// Plain preferences never contain API keys or custom request headers.
+  Map<String, Object?> plain() => {
+    'source': source.name,
+    'deepseekVoice': deepseekVoice,
+    'preset': preset,
+    'presetVoices': presetVoices,
+    'presetStyle': presetStyle,
+    'openaiBase': openaiBase,
+    'openaiModel': openaiModel,
+    'openaiVoice': openaiVoice,
+    'customUrl': customUrl,
+    'customPost': customPost,
+    'customBody': customBody,
+    'customField': customField,
+  };
+
+  /// Existing stored source and voice ids remain stable across the namespace move.
+  static SpeechVoiceSettings fromPlain(Object? json, {SpeechVoiceSettings defaults = const SpeechVoiceSettings()}) {
+    if (json is! Map) return defaults;
+    final map = json;
+    String text(String key, String fallback) => map[key] is String ? map[key] as String : fallback;
+    final voices = map['presetVoices'];
+    final d = defaults;
+    return SpeechVoiceSettings(
+      source: SpeechVoiceSource.values.asNameMap()[map['source']] ?? d.source,
+      deepseekVoice: deepSeekVoices.contains(map['deepseekVoice']) ? map['deepseekVoice'] as String : d.deepseekVoice,
+      preset: text('preset', d.preset),
+      presetVoices: {
+        if (voices is Map)
+          for (final MapEntry(:key, :value) in voices.entries)
+            if (key is String && value is String) key: value,
+      },
+      presetStyle: text('presetStyle', d.presetStyle),
+      openaiBase: text('openaiBase', d.openaiBase),
+      openaiModel: text('openaiModel', d.openaiModel),
+      openaiVoice: text('openaiVoice', d.openaiVoice),
+      customUrl: text('customUrl', d.customUrl),
+      customPost: map['customPost'] is bool ? map['customPost'] as bool : d.customPost,
+      customBody: text('customBody', d.customBody),
+      customField: text('customField', d.customField),
+    );
+  }
+}
+
+// ── Fetching ───────────────────────────────────────────────────────────────
+
+class SpeechVoiceError implements Exception {
+  const SpeechVoiceError(this.reason);
+
+  /// Short and technical: `HTTP 401 …`, `timeout`, `not audio`, `no field data.audio`.
+  final String reason;
+
+  @override
+  String toString() => 'SpeechVoiceError($reason)';
+}
+
+@immutable
+class SpeechVoiceAudio {
+  const SpeechVoiceAudio(this.bytes, this.ext);
+
+  final Uint8List bytes;
+
+  /// wav, mp3, ogg, flac, m4a, or bin when unknown (the player may still manage).
+  final String ext;
+}
+
+/// The format [bytes] are in, by their first bytes.
+String speechAudioKind(Uint8List bytes) {
+  bool at(int i, List<int> magic) =>
+      bytes.length >= i + magic.length && Iterable<int>.generate(magic.length).every((k) => bytes[i + k] == magic[k]);
+  if (at(0, ascii.encode('RIFF')) && at(8, ascii.encode('WAVE'))) return 'wav';
+  if (at(0, ascii.encode('ID3')) || (bytes.length > 1 && bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)) return 'mp3';
+  if (at(0, ascii.encode('OggS'))) return 'ogg';
+  if (at(0, ascii.encode('fLaC'))) return 'flac';
+  if (at(4, ascii.encode('ftyp'))) return 'm4a';
+  return 'bin';
+}
+
+/// One sentence of [text] from the settings' external source.
+Future<SpeechVoiceAudio> fetchSpeechVoiceAudio(
+  SpeechVoiceSettings settings,
+  String text,
+  http.Client client, {
+  Duration timeout = const Duration(seconds: 20),
+  DeepSeekSpeechResolver? deepseek,
+}) async {
+  if (settings.source == SpeechVoiceSource.deepseek) {
+    return fetchDeepSeekVoiceAudio(settings, text, deepseek, timeout: timeout);
+  }
+  settings = settings.resolved();
+  final http.Response response;
+  try {
+    response = await switch (settings.source) {
+      SpeechVoiceSource.openai => client.post(
+        Uri.parse('${settings.openaiBase.trim().replaceAll(RegExp(r'/+$'), '')}/audio/speech'),
+        headers: {
+          'content-type': 'application/json',
+          if (settings.openaiKey.trim().isNotEmpty) 'authorization': 'Bearer ${settings.openaiKey.trim()}',
+        },
+        body: jsonEncode({
+          'model': settings.openaiModel.trim(),
+          'input': text,
+          'voice': settings.openaiVoice.trim(),
+          'response_format': 'wav',
+          if (settings.openaiInstructions.trim().isNotEmpty) 'instructions': settings.openaiInstructions.trim(),
+        }),
+      ),
+      SpeechVoiceSource.custom => _custom(settings, text, client),
+      SpeechVoiceSource.deepseek ||
+      SpeechVoiceSource.system ||
+      SpeechVoiceSource.preset => throw const SpeechVoiceError('system voice is not fetched'),
+    }.timeout(timeout);
+  } on TimeoutException {
+    throw const SpeechVoiceError('timeout');
+  } on SpeechVoiceError {
+    rethrow;
+  } on Object catch (error) {
+    throw SpeechVoiceError(error.toString().split('\n').first);
+  }
+  if (response.statusCode != 200) {
+    final note = utf8.decode(response.bodyBytes.take(160).toList(), allowMalformed: true).replaceAll('\n', ' ').trim();
+    throw SpeechVoiceError('HTTP ${response.statusCode}${note.isEmpty ? '' : ' $note'}');
+  }
+  var bytes = response.bodyBytes;
+  final field = settings.source == SpeechVoiceSource.custom ? settings.customField.trim() : '';
+  if (field.isNotEmpty) bytes = await _fromJson(bytes, field, client, timeout);
+  final kind = speechAudioKind(bytes);
+  // A JSON or HTML error page that came back as 200.
+  if (kind == 'bin' && bytes.isNotEmpty && (bytes.first == 0x7B || bytes.first == 0x3C)) {
+    throw const SpeechVoiceError('not audio');
+  }
+  if (bytes.isEmpty) throw const SpeechVoiceError('empty reply');
+  return SpeechVoiceAudio(bytes, kind);
+}
+
+/// A DeepSeek preview is played as a single WAV clip.
+Future<SpeechVoiceAudio> fetchDeepSeekVoiceAudio(
+  SpeechVoiceSettings settings,
+  String text,
+  DeepSeekSpeechResolver? resolve, {
+  Duration timeout = const Duration(seconds: 20),
+  Stream<void>? stopped,
+}) async {
+  final retired = Completer<SpeechVoiceAudio>();
+  final abort = stopped == null ? null : DshHttpAbort();
+  DeepSeekSpeech? owner;
+  StreamIterator<Uint8List>? chunks;
+  void release() {
+    final speech = owner;
+    owner = null;
+    speech?.close();
+    chunks?.cancel().ignore();
+    chunks = null;
+  }
+
+  final stop = stopped?.listen((_) {
+    if (retired.isCompleted) return;
+    retired.completeError(const SpeechVoiceError('cancelled'));
+    abort!.abort();
+    release();
+  });
+  Future<SpeechVoiceAudio> collect() async {
+    final speech = resolve is CancellableDeepSeekSpeechResolver ? await resolve(abort: abort) : await resolve?.call();
+    if (retired.isCompleted) {
+      // A resolver supplied by an older caller may finish after its preview.
+      speech?.close();
+      throw const SpeechVoiceError('cancelled');
+    }
+    if (speech == null) throw const SpeechVoiceError('no-deepseek');
+    owner = speech;
+    final pcm = BytesBuilder(copy: false);
+    final reader = chunks = StreamIterator(speech.synthesize(text, voice: settings.deepseekVoice));
+    while (await reader.moveNext().timeout(timeout)) {
+      pcm.add(reader.current);
+    }
+    if (pcm.isEmpty) throw const SpeechVoiceError('empty reply');
+    return SpeechVoiceAudio(deepSeekWav(pcm.takeBytes()), 'wav');
+  }
+
+  try {
+    return await Future.any([collect(), if (stop != null) retired.future]);
+  } on DeepSeekSpeechError catch (error) {
+    throw SpeechVoiceError('deepseek ${error.failure.name}${error.detail.isEmpty ? '' : ' ${error.detail}'}');
+  } on TimeoutException {
+    throw const SpeechVoiceError('timeout');
+  } finally {
+    await stop?.cancel();
+    release();
+  }
+}
+
+Future<http.Response> _custom(SpeechVoiceSettings settings, String text, http.Client client) {
+  final url = Uri.parse(settings.customUrl.trim().replaceAll('{text}', Uri.encodeQueryComponent(text)));
+  final headers = <String, String>{};
+  for (final line in const LineSplitter().convert(settings.customHeaders)) {
+    final colon = line.indexOf(':');
+    if (colon <= 0) continue;
+    headers[line.substring(0, colon).trim()] = line.substring(colon + 1).trim();
+  }
+  if (!settings.customPost) return client.get(url, headers: headers);
+  // Inside the template's quotes: the text escaped as a JSON string's content.
+  final escaped = jsonEncode(text);
+  final body = settings.customBody.replaceAll('{text}', escaped.substring(1, escaped.length - 1));
+  headers.putIfAbsent('content-type', () => 'application/json');
+  return client.post(url, headers: headers, body: body);
+}
+
+/// The audio at [path] in a JSON reply: base64 (a data: URL too) or a link.
+Future<Uint8List> _fromJson(Uint8List body, String path, http.Client client, Duration timeout) async {
+  Object? node;
+  try {
+    node = jsonDecode(utf8.decode(body));
+  } on FormatException {
+    throw const SpeechVoiceError('reply is not JSON');
+  }
+  for (final step in path.split('.')) {
+    final index = int.tryParse(step);
+    if (node is Map && node.containsKey(step)) {
+      node = node[step];
+    } else if (node is List && index != null && index >= 0 && index < node.length) {
+      node = node[index];
+    } else {
+      throw SpeechVoiceError('no field $path');
+    }
+  }
+  if (node is! String || node.isEmpty) throw SpeechVoiceError('no field $path');
+  if (node.startsWith('http://') || node.startsWith('https://')) {
+    try {
+      final audio = await client.get(Uri.parse(node)).timeout(timeout);
+      if (audio.statusCode != 200) throw SpeechVoiceError('HTTP ${audio.statusCode} for the audio link');
+      return audio.bodyBytes;
+    } on TimeoutException {
+      throw const SpeechVoiceError('timeout');
+    }
+  }
+  final data = node.contains(',') && node.startsWith('data:') ? node.substring(node.indexOf(',') + 1) : node;
+  try {
+    return base64.decode(base64.normalize(data.replaceAll(RegExp(r'\s'), '')));
+  } on FormatException {
+    throw SpeechVoiceError('field $path is neither base64 nor a link');
+  }
+}
+
+/// Playback levels relative to the loudest frame of a 16-bit PCM WAV.
+List<double>? speechWavLevels(Uint8List wav, {int frameMs = 40}) {
+  if (speechAudioKind(wav) != 'wav') return null;
+  final data = ByteData.sublistView(wav);
+  int? channels;
+  int? rate;
+  int? bits;
+  var offset = 12;
+  int? start;
+  int? length;
+  while (offset + 8 <= wav.length) {
+    final id = ascii.decode(wav.sublist(offset, offset + 4), allowInvalid: true);
+    var size = data.getUint32(offset + 4, Endian.little);
+    final body = offset + 8;
+    if (id == 'fmt ' && body + 16 <= wav.length) {
+      if (data.getUint16(body, Endian.little) != 1) return null; // Not PCM.
+      channels = data.getUint16(body + 2, Endian.little);
+      rate = data.getUint32(body + 4, Endian.little);
+      bits = data.getUint16(body + 14, Endian.little);
+    } else if (id == 'data') {
+      start = body;
+      // Streaming servers write a placeholder size: take what is there.
+      if (size == 0 || size == 0xFFFFFFFF || body + size > wav.length) size = wav.length - body;
+      length = size;
+      break;
+    }
+    offset = body + size + (size.isOdd ? 1 : 0);
+  }
+  if (channels == null || rate == null || bits != 16 || start == null || length == null || channels == 0) return null;
+  final frameSamples = max(1, rate * frameMs ~/ 1000);
+  final stride = 2 * channels;
+  final count = length ~/ stride;
+  final levels = <double>[];
+  for (var first = 0; first < count; first += frameSamples) {
+    var sum = 0.0;
+    final last = min(count, first + frameSamples);
+    final end = start + last * stride;
+    for (var at = start + first * stride; at < end; at += 2) {
+      final sample = data.getInt16(at, Endian.little) / 32768.0;
+      sum += sample * sample;
+    }
+    levels.add(sqrt(sum / ((last - first) * channels)));
+  }
+  final peak = levels.fold<double>(0, max);
+  if (peak < 1e-4) return List.filled(levels.length, 0);
+  return [for (final level in levels) level / peak < 0.12 ? 0 : (pow(level / peak, 0.7) * 0.9).toDouble()];
+}

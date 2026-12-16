@@ -28,8 +28,7 @@ import kotlin.concurrent.thread
  * - `{uri}`: an ACTION_VIEW link (`dshgo://…`, or `https://…` once App Links are verified).
  * - `{uri: "file://…", name}`: a file opened with the app (ACTION_VIEW `content:` / `file:`),
  *   copied into `cache/links/` first so Dart can read it with dart:io. The copy keeps the
- *   sender's display name as its last path segment. (Files *shared* to the app, `.dshgo`
- *   included, come through share/SharePlugin.kt.)
+ *   sender's display name as its last path segment. Shared items come through share/SharePlugin.kt.
  * - `{error, name}`: a file that couldn't be read (`too_large` over [MAX_FILE_BYTES],
  *   `unreadable`).
  *

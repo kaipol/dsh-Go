@@ -155,8 +155,8 @@ void main() {
     await remove(tester);
   });
 
-  testWidgets('OHOS keeps 网页版 unavailable over DSH Remote without sending open', (tester) async {
-    await pump(tester, os: 'ohos');
+  testWidgets('without Android WebView support the relay stays closed', (tester) async {
+    await pump(tester, os: 'linux');
     await tester.tap(find.text('open'));
     await tester.pump();
     expect(find.text(appL10n.webRelayUnavailable), findsOneWidget);
@@ -337,7 +337,7 @@ void main() {
   });
 
   testWidgets('only tunnel-origin navigation is allowed, never local or external URLs', (tester) async {
-    await pump(tester, os: 'ios');
+    await pump(tester);
     await open(tester);
     final web = platform.last;
     final navigate = web.navigation.navigate!;
@@ -499,7 +499,7 @@ void main() {
 
   for (final withUrl in [true, false]) {
     testWidgets('HTTP 429 with URL=$withUrl is friendly and does not replay POST', (tester) async {
-      await pump(tester, os: withUrl ? 'android' : 'ios');
+      await pump(tester);
       await open(tester);
       final web = platform.last;
       web.navigation.httpError!(

@@ -14,7 +14,7 @@ class EvidenceStoreTest {
     fun recordsSurviveStoreRecreationAndRemainBounded() {
         val store = EvidenceStore(dir.root)
         repeat(70) { i ->
-            store.append("voiceStages", mapOf("stage" to "recognizing", "backend" to "local", "audio" to "PRIVATE_AUDIO"), i.toLong())
+            store.append("voiceStages", mapOf("stage" to "playback_started", "backend" to "system", "audio" to "PRIVATE_AUDIO"), i.toLong())
         }
         val rows = EvidenceStore(dir.root).read("voiceStages")
         assertEquals(40, rows.size)
@@ -22,6 +22,25 @@ class EvidenceStoreTest {
         assertEquals(69L, rows.last()["at"])
         assertFalse(File(dir.root, "voiceStages.json").readText().contains("PRIVATE_AUDIO"))
         assertTrue(File(dir.root, "voiceStages.json").length() <= EvidenceStore.MAX_FILE_BYTES)
+    }
+
+    @Test
+    fun olderStoresKeepOnlyPlaybackEvents() {
+        File(dir.root, "voiceStages.json").writeText(
+            """[
+                {"at":1,"stage":"transcribing","backend":"system"},
+                {"at":2,"stage":"call_started","backend":"deepseek"},
+                {"at":3,"stage":"synthesis_requested","backend":"unknown"},
+                {"at":4,"stage":"playback_opening","backend":"deepseek"},
+                {"at":5,"stage":"playback_started","backend":"system"},
+                {"at":6,"stage":"failed","backend":"deepseek"}
+            ]""",
+        )
+        val rows = EvidenceStore(dir.root).read("voiceStages")
+        assertEquals(
+            listOf("synthesis_requested", "playback_opening", "playback_started", "failed"),
+            rows.map { it["stage"] },
+        )
     }
 
     @Test

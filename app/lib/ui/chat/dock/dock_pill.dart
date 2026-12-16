@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../state/android_features.dart';
 import '../../common/expand_reveal.dart';
-import '../../pets/pet_perch.dart';
 import '../../theme/theme.dart';
 
 /// 停靠在输入条上方的一组条:和思考胶囊同高、同字号、同左右边,一根接一根
@@ -213,7 +212,7 @@ class DockCardParentData extends ContainerBoxParentData<RenderBox> {
   }
 }
 
-/// Keep this below the pet's leader so the pet still follows the clipped card.
+/// A clipped glass face that shares its contour with the dock deck when stacked.
 class DockCardFace extends ConsumerWidget {
   const DockCardFace({super.key, this.stadium = false, required this.child});
 
@@ -366,8 +365,7 @@ class _DockSlotState extends ConsumerState<DockSlot> {
       curve: AppMotion.std,
       child: Padding(
         padding: const EdgeInsets.only(bottom: DockMetrics.gap),
-        // The chat page's pet may stand on the bar (not while it folds away).
-        child: PetPerch(kind: PerchKind.dock, active: child != null, child: DockCardFace(child: last)),
+        child: DockCardFace(child: last),
       ),
     );
   }

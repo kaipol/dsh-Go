@@ -42,9 +42,7 @@
   "pluginsNamespaceWebGeneral": "网页版通用",
   "pluginsNamespaceAutoReview": "自动审查",
   "pluginsNamespaceAgentTeam": "智能体团队",
-  "pluginsNamespaceVoiceInput": "语音输入",
   "pluginsOfficialPlugin": "官方插件",
-  "pluginsLocalUnshareable": "本地安装，无法分享",
   "pluginsIncludesPresets": "含预设「{names}」",
   "@pluginsIncludesPresets": {
     "placeholders": {
@@ -53,7 +51,6 @@
       }
     }
   },
-  "pluginsSecretsUnshareable": "含有密钥，无法分享",
   "pluginsLineCount": "{count} 行",
   "@pluginsLineCount": {
     "placeholders": {
@@ -117,21 +114,8 @@
   "pluginsHostUnreachable": "没能连上主机",
   "pluginsFileWriteFailed": "没能写入文件",
   "pluginsProfileTitle": "DSH Go 配置",
-  "pluginsGistTokenInvalid": "GitHub 令牌无效或没有 Gist 权限",
-  "pluginsGistCreateHttpFailed": "没能创建 Gist（HTTP {status}）",
-  "@pluginsGistCreateHttpFailed": {
-    "placeholders": {
-      "status": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsGistCreateFailed": "没能创建 Gist",
   "pluginsGitHubUnreachable": "连不上 GitHub",
   "pluginsGitHubTimeout": "连接 GitHub 超时",
-  "pluginsGistNotFound": "找不到这个 Gist",
-  "pluginsGistNoProfile": "这个 Gist 里没有可导入的配置",
-  "pluginsGistReadFailed": "没能读取 Gist",
   "pluginsListReadFailed": "没能读取插件列表",
   "pluginsReadingPlugins": "正在读取插件…",
   "pluginsDshOfficial": "DSH 官方",
@@ -426,7 +410,6 @@
   "pluginsColors": "配色",
   "pluginsFeatureIcons": "功能图标",
   "pluginsAppIcon": "桌面图标",
-  "pluginsPet": "宠物",
   "pluginsCustomColor": "自定义",
   "pluginsColorLabel": "配色：{label}",
   "@pluginsColorLabel": {
@@ -585,7 +568,6 @@
   "pluginsPreferencesDescription": "新对话会照这里的要求回答",
   "pluginsPreferencesHint": "比如：用中文回答，我主要写 Flutter",
   "pluginsSaving": "正在保存",
-  "pluginsShareLink": "分享链接",
   "pluginsInstallPlugin": "安装插件",
   "pluginsImportProfile": "导入配置",
   "pluginsImportTo": "导入到",
@@ -653,8 +635,6 @@
       }
     }
   },
-  "pluginsLocalPluginUnshareable": "本地安装的插件无法分享",
-  "pluginsSharePlugin": "分享插件",
   "pluginsPluginCount": "{count} 个插件",
   "@pluginsPluginCount": {
     "placeholders": {
@@ -689,9 +669,7 @@
   },
   "pluginsNothingSelected": "未选择内容",
   "pluginsNext": "下一步",
-  "pluginsNothingToShare": "没有可以分享的内容",
   "pluginsProfileReadFailed": "没能读取配置",
-  "pluginsShareProfile": "分享配置",
   "pluginsFileCount": "{count} 个文件",
   "@pluginsFileCount": {
     "placeholders": {
@@ -700,23 +678,12 @@
       }
     }
   },
-  "pluginsShareNeedsUpdate": "需要更新 App 才能打开",
-  "pluginsShareUnusable": "这个分享码无法使用",
-  "pluginsShareDamaged": "这个分享码不完整或已损坏",
-  "pluginsShareFileReadFailed": "没能读取这个文件",
-  "pluginsShareOpenFailed": "没能打开这个分享码",
-  "pluginsPluginShareTitle": "DSH Go 插件",
-  "pluginsShareSheetOpenFailed": "没能打开分享",
   "pluginsSavePermissionDenied": "没有存储权限，没能保存",
   "pluginsQrCode": "二维码",
   "pluginsSaveAsFile": "存为文件",
-  "pluginsGistLinkReady": "已生成 Gist 链接",
-  "pluginsTooLargeShareFile": "内容较多，以文件分享",
   "pluginsGenerateLink": "生成链接",
   "pluginsGitHubToken": "GitHub 令牌",
-  "pluginsGistPermissionNeeded": "需要 gist 权限",
   "pluginsGenerateGistLink": "用 Gist 生成链接",
-  "pluginsShareQrCode": "分享码二维码",
   "pluginsUpdateCurrentWarning": "更新会先卸载当前版本，再装 {to}。\n\n若安装失败，插件会被移除，需手动重装。",
   "@pluginsUpdateCurrentWarning": {
     "placeholders": {
@@ -856,25 +823,6 @@
       }
     }
   },
-  "pluginsWorkshopSection": "创意工坊作品",
-  "pluginsWorkshopCount": "{count} 件工坊作品",
-  "@pluginsWorkshopCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsWorkshopNotFound": "工坊目录中未找到",
-  "pluginsWorkshopUnavailable": "当前无法从工坊安装",
-  "pluginsWorkshopNeedHostForPlugins": "需要连接可安装插件的主机",
-  "pluginsWorkshopShareTitle": "分享桌搭",
-  "pluginsWorkshopShareDefaultName": "我的桌搭",
-  "pluginsWorkshopShareNameHint": "合集名称（选填）",
-  "pluginsWorkshopKindPet": "像素宠物",
-  "pluginsWorkshopKindCompanion": "伙伴",
-  "pluginsWorkshopKindTheme": "主题包",
-  "pluginsWorkshopInstallFailed": "没能从工坊安装",
   "connectorsTitle": "连接器与 MCP",
   "connectorsEntrySubtitle": "官方连接器的账号，和主机上的 MCP 服务器",
   "connectorsHint": "飞书、钉钉这些官方连接器，和主机上运行的 MCP 服务器。点开一个连接器登录它的账号。",

@@ -14,7 +14,7 @@ import 'package:test/test.dart';
 
 Map<String, Object?> _entry({String revision = 'r1', Map<String, Object?> user = const {}}) => {
   'v': 1,
-  'entryId': 'speech-to-text-sensevoice',
+  'entryId': 'search-index',
   'revision': revision,
   'schema': {
     'uid': 1,
@@ -46,7 +46,7 @@ Map<String, Object?> _entry({String revision = 'r1', Map<String, Object?> user =
   'base': {'language': 'auto', 'threads': 2},
   'user': user,
   'secrets': [
-    {'path': ['apiKey'], 'configured': true, 'credentialRef': 'SENSEVOICE_KEY', 'writable': true},
+    {'path': ['apiKey'], 'configured': true, 'credentialRef': 'SEARCH_KEY', 'writable': true},
     {'path': ['token'], 'configured': false},
   ],
   'writable': true,
@@ -72,7 +72,13 @@ class _Bridge {
   Object? list = {
     'v': 1,
     'entries': [
-      {'entryId': 'speech-to-text-sensevoice', 'package': '@deepseek-ai/dsh-experimental-speech-to-text-sensevoice', 'label': {'zh': '本机语音识别', 'en': 'On-device recognition'}, 'state': 'active', 'configurable': true},
+      {
+        'entryId': 'search-index',
+        'package': '@example/dsh-search-index',
+        'label': {'zh': '本地索引', 'en': 'Local index'},
+        'state': 'active',
+        'configurable': true,
+      },
       {'entryId': 'nested', 'state': 'unsupported', 'configurable': false, 'reason': 'nested-include'},
       {'state': 'active'},
     ],
@@ -163,9 +169,9 @@ void main() {
 
   test('the list: entries with why one cannot be edited; no routes reads null', () async {
     final entries = (await client.listPluginConfig())!;
-    expect(entries.map((e) => e.entryId), ['speech-to-text-sensevoice', 'nested'], reason: 'an entry without id is dropped');
+    expect(entries.map((e) => e.entryId), ['search-index', 'nested'], reason: 'an entry without id is dropped');
     expect(entries.first.configurable, isTrue);
-    expect(entries.first.label!.resolve('en'), 'On-device recognition');
+    expect(entries.first.label!.resolve('en'), 'Local index');
     expect(entries.last.reason, 'nested-include');
     expect(entries.last.state, 'unsupported');
 
@@ -182,15 +188,14 @@ void main() {
     bridge.list = {
       'v': 1,
       'entries': [
-        // As an r14 Host lists them (app/test/plugin_config/fixtures/bridge_catalog_r14.json).
         {
-          'entryId': 'speech-to-text-sensevoice',
-          'package': '@deepseek-ai/dsh-experimental-speech-to-text-sensevoice',
+          'entryId': 'search-index',
+          'package': '@example/dsh-search-index',
           'owner': 'optional',
-          'bundle': '@deepseek-ai/dsh-experimental-voice-input-bundle',
+          'bundle': '@example/dsh-search-bundle',
           'kind': 'plugin',
           'source': 'official-optional-bundle',
-          'label': {'en': 'Voice input', 'zh': '语音输入'},
+          'label': {'en': 'Workspace search', 'zh': '工作区搜索'},
           'state': 'active',
           'configurable': true,
           'writable': false,
@@ -212,19 +217,19 @@ void main() {
         {'entryId': 'older', 'configurable': true, 'writable': 'yes'},
       ],
     };
-    final [voice, phone, older] = (await client.listPluginConfig())!;
+    final [search, phone, older] = (await client.listPluginConfig())!;
     expect(
-      (voice.owner, voice.bundle, voice.kind, voice.source, voice.writable, voice.reason),
+      (search.owner, search.bundle, search.kind, search.source, search.writable, search.reason),
       (
         'optional',
-        '@deepseek-ai/dsh-experimental-voice-input-bundle',
+        '@example/dsh-search-bundle',
         'plugin',
         'official-optional-bundle',
         false,
         'overridden',
       ),
     );
-    expect(voice.label!.resolve('zh'), '语音输入', reason: 'the bundle title');
+    expect(search.label!.resolve('zh'), '工作区搜索', reason: 'the bundle title');
     expect((phone.owner, phone.bundle, phone.kind, phone.writable), ('overlay', null, 'overlay', false));
     expect((older.owner, older.bundle, older.kind, older.source, older.writable), (null, null, null, null, null));
   });
@@ -235,16 +240,16 @@ void main() {
   });
 
   test('one entry: schema with the live marker, layers, secret facts, opaque revision', () async {
-    final detail = await client.readPluginConfig('speech-to-text-sensevoice');
+    final detail = await client.readPluginConfig('search-index');
     expect(detail.revision, 'r1');
     expect(detail.schema.fields!['language']!.meta.volatile, isTrue);
     expect(detail.schema.fields!['threads']!.meta.volatile, isFalse);
-    expect(detail.secrets.first.credentialRef, 'SENSEVOICE_KEY');
+    expect(detail.secrets.first.credentialRef, 'SEARCH_KEY');
     expect(detail.secrets.first.writable, isTrue);
     expect(detail.secrets.last.credentialRef, isNull);
     expect(detail.secrets.last.writable, isFalse, reason: 'a bare secret is not written in v1');
     final view = detail.view;
-    expect(view.ns, 'speech-to-text-sensevoice');
+    expect(view.ns, 'search-index');
     expect(view.secrets.map((s) => s.set), [true, false]);
     expect(view.value.containsKey('apiKey'), isFalse);
   });
@@ -257,7 +262,7 @@ void main() {
   test('a write sends the revision as read and the path ops; the answer is the new entry', () async {
     bridge.entry = _entry(revision: 'r2', user: {'threads': 4});
     final detail = await client.writePluginConfig(
-      'speech-to-text-sensevoice',
+      'search-index',
       revision: 'r1',
       ops: const [SettingsOp.set(['threads'], 4), SettingsOp.unset(['language'])],
     );
@@ -302,8 +307,8 @@ void main() {
     }
 
     test('422 names the field', () async {
-      final error = await refusal(422, _error('invalid-config', ['vad', 'threshold']));
-      expect(error.details['path'], ['vad', 'threshold']);
+      final error = await refusal(422, _error('invalid-config', ['ranking', 'threshold']));
+      expect(error.details['path'], ['ranking', 'threshold']);
     });
 
     test('a code at the top level is read too', () async {

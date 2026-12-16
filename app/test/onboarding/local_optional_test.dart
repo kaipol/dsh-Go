@@ -10,7 +10,7 @@ import 'package:dsh_app/runtime/local_footprint.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/account_state.dart';
-import 'package:dsh_app/state/app_mode_state.dart';
+import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/onboarding_state.dart';
@@ -38,6 +38,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../account/support.dart' show FakeBrowser, FixedAccount, NoConnection;
 import '../remote/support/fake_relay.dart';
 import '../remote/support/fake_ssh.dart';
+import '../safe_mode/support.dart' show FakeBridge;
 import '../shell/golden_harness.dart';
 import 'local_optional_support.dart';
 
@@ -144,6 +145,7 @@ void main() {
       var remote = 0;
       final (runtime, _) = await pump(tester, onRemote: () => remote++);
       expect(find.text('DSH 在哪里运行？'), findsOneWidget);
+      expect(find.byType(RuntimeOptionCard), findsNWidgets(2));
       expect(find.text('存储约 750 MB · 内存约 300 MB'), findsOneWidget);
       expect(find.text('推荐'), findsNothing);
       expect(tester.getSemantics(find.byKey(_local)), isSemantics(isSelected: true));
@@ -331,18 +333,15 @@ void main() {
       await _frames(tester);
     }
 
-    testWidgets('远程主机 → pick a host → 要精简一点吗 → home, nothing installed', (tester) async {
+    testWidgets('远程主机 → pick a host → home, nothing installed', (tester) async {
       final (runtime, container) = await pumpGate(tester);
-      expect(find.text('想怎么用 dsh-Go？'), findsOneWidget);
+      expect(find.text('DSH 在哪里运行？'), findsOneWidget);
       await chooseRemote(tester);
       expect(find.byType(RemoteScreen), findsOneWidget);
 
       await tester.tap(find.text('电脑'));
       await _frames(tester);
       expect(find.byType(RemoteScreen), findsNothing);
-      expect(find.text('要精简一点吗？'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('slim-continue')));
-      await _frames(tester);
       expect(find.text('home'), findsOneWidget);
       expect(container.read(activeHostProvider), HostRef.ssh(sampleSsh.id));
       expect(container.read(onboardingPrefsProvider).localDeclined, isTrue);
@@ -355,20 +354,8 @@ void main() {
       await tester.binding.handlePopRoute();
       await _frames(tester);
       expect(find.byType(RemoteScreen), findsNothing);
-      expect(find.text('想怎么用 dsh-Go？'), findsOneWidget);
+      expect(find.text('DSH 在哪里运行？'), findsOneWidget);
       expect(container.read(onboardingPrefsProvider).localDeclined, isFalse);
-      expect(runtime.calls, isEmpty);
-    });
-
-    testWidgets('和角色聊天 → home in 酒馆, nothing installed and no key asked for', (tester) async {
-      final (runtime, container) = await pumpGate(tester);
-      await tester.tap(find.byKey(const ValueKey('runtime-option-tavern')));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.widgetWithText(FilledButton, '继续'));
-      await _frames(tester);
-      expect(find.text('home'), findsOneWidget);
-      expect(container.read(onboardingPrefsProvider).localDeclined, isTrue);
-      expect(container.read(appModeProvider).startup, AppMode.tavern);
       expect(runtime.calls, isEmpty);
     });
 
@@ -525,6 +512,8 @@ void main() {
           home: const EngineScreen(),
           brightness: Brightness.light,
           overrides: [
+            operatingSystemProvider.overrideWithValue('android'),
+            runtimeBridgeProvider.overrideWithValue(FakeBridge()),
             localRuntimeProvider.overrideWith(() => runtime),
             settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
             footprint(roomyPhone),
@@ -551,6 +540,8 @@ void main() {
           home: const EngineScreen(),
           brightness: Brightness.light,
           overrides: [
+            operatingSystemProvider.overrideWithValue('android'),
+            runtimeBridgeProvider.overrideWithValue(FakeBridge()),
             localRuntimeProvider.overrideWith(() => runtime),
             settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
           ],

@@ -802,6 +802,22 @@ test('a different pre-step observer signal explains the missing route without su
   assert(!JSON.stringify(f.warnings).includes(finalAnswer));
 });
 
+test('a prepared phone draft checks its owner and cancellation again before dispatch', async t => {
+  const f = await fixture(t);
+  const route = { provider: 'actual-provider', model: 'actual-model', maxTokens: 3000 };
+  const input = { system: 'Draft a procedure', input: 'Synthetic result' };
+  const controller = new AbortController();
+  let active = true;
+  const owner = { guard() { if (!active) throw new Error('retired'); } };
+  const draft = await f.ctx.llm.preparePhoneSkillDraft(route, controller.signal, owner);
+  active = false;
+  assert.throws(() => draft.stream(input), /retired/);
+  active = true;
+  controller.abort();
+  assert.throws(() => draft.stream(input), { name: 'AbortError' });
+  assert.equal(f.requests.length, 0);
+});
+
 test('same-named adapter replacement after a task request prevents auxiliary dispatch', async t => {
   const f = await fixture(t, { script: [[tool('mcp__phone__tap')]], replaceAdapter: true });
   await f.send('Use the phone');

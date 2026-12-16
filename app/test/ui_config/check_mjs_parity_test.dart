@@ -58,6 +58,7 @@ void main() {
         '{"version": 99999, "density": "compact"}',
         '{"version": -1}',
         '{"version": 1, "density": "compact"} ',
+        '{"version":1,"density":"compact","pet":{"id":"deepy-whale"}}',
         '{"version":1,"theme":{"accentPreset":"amber","accent":"#000000"}}',
         '{"version":1,"theme":{"accent":"#000000","accentPreset":"amber"}}',
         '{"version":1,"density":"${'长' * 40}"}',

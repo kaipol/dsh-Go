@@ -25,11 +25,11 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import io.github.ccch1mneyyy.dsh_app.R
-import io.github.ccch1mneyyy.dsh_app.pet.Dock
-import io.github.ccch1mneyyy.dsh_app.pet.EdgeSnap
-import io.github.ccch1mneyyy.dsh_app.pet.SafeArea
-import io.github.ccch1mneyyy.dsh_app.pet.Side
-import io.github.ccch1mneyyy.dsh_app.pet.WindowPos
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.Dock
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.EdgeSnap
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.SafeArea
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.Side
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.WindowPos
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -40,9 +40,9 @@ import kotlin.math.roundToInt
  * fills round it first, letting go cancels); screen readers get the same stop as an action. Under
  * an island at the top it first rests at the top centre, where the island was ([atTop]); else on
  * the right, level with the capsule. Dragged, it follows the finger and settles on the nearer side
- * — or back at the top centre, let go near it — where it stays (kept across tasks, like the pet's
- * dock: pet/EdgeSnap.kt). A confirm card lifts a ball resting on a side above it. Left alone it
- * fades, all of it alike, to the 闲置时不透明度, and one on a side slides half out of sight over it
+ * — or back at the top centre, let go near it — where it stays, kept across tasks. A confirm card lifts
+ * a ball resting on a side above it. Left alone it fades, all of it alike, to the 闲置时不透明度,
+ * and one on a side slides half out of sight over it
  * ([tucked]); a touch brings it back. The whole window (the ball and the room round it) takes the
  * touch, so the half that shows is easy to hit, and it is kept out of the system's edge-back
  * gesture.

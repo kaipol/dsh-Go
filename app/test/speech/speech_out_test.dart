@@ -112,19 +112,19 @@ print('不读');
       });
       final audio = FakeAudio();
       final speech = FakeDeepSeek();
-      final out = DeepSeekOut(() async => speech, audio, call: true);
+      final out = DeepSeekOut(() async => speech, audio);
       out.add('今天北京是晴天。最高气温二十度，适合出门散步。');
       out.finish();
       await pumpEventQueue();
       expect(speech.asked, ['今天北京是晴天。', '最高气温二十度，适合出门散步。']);
       expect(writes.isCompleted, false);
-      expect(audio.calls, ['open:${out.id}:call=true', 'end:${out.id}']);
+      expect(audio.calls, ['open:${out.id}', 'end:${out.id}']);
       out.stop();
     });
     test('streams every piece, in order, into one native stream, then ends it', () async {
       final audio = FakeAudio();
       final speech = FakeDeepSeek();
-      final out = DeepSeekOut(() async => speech, audio, call: true);
+      final out = DeepSeekOut(() async => speech, audio);
       final events = <SpeechOutEvent>[];
       out.events.listen(events.add);
       out.add('今天北京是晴天。最高气温二十度，');
@@ -134,7 +134,7 @@ print('不读');
       expect(speech.asked.first, '今天北京是晴天。');
       expect(speech.asked, ['今天北京是晴天。', '最高气温二十度，适合出门散步。']);
       final id = out.id;
-      expect(audio.calls, ['open:$id:call=true', 'end:$id']);
+      expect(audio.calls, ['open:$id', 'end:$id']);
       final played = String.fromCharCodes([
         for (var i = 0; i + 1 < audio.written[id]!.length; i += 2)
           audio.written[id]![i] | (audio.written[id]![i + 1] << 8),
@@ -148,24 +148,17 @@ print('不读');
       expect(out.ended, isTrue);
     });
 
-    test('what was heard follows playback: whole pieces, then the share of the one playing', () async {
+    test('playback levels are forwarded to the reader', () async {
       final audio = FakeAudio();
-      final out = DeepSeekOut(() async => _Seconds(), audio, call: true, levels: true);
+      final out = DeepSeekOut(() async => _Seconds(), audio);
+      final nextLevel = out.events.where((event) => event is SpeechOutLevel).first;
       out
         ..add('第一句话说完了。')
-        ..add('第二句也很长很长。')
         ..finish();
       await pumpEventQueue();
-      expect(out.heard, '');
-      // Each piece is 80 ms of audio here; each level tick is 40 ms heard.
       audio.emit(PlayLevel(out.id, 0.5));
-      expect(out.heard, '第一句话');
-      audio.emit(PlayLevel(out.id, 0.5));
-      expect(out.heard, '第一句话说完了。');
-      audio.emit(PlayLevel(out.id, 0.5));
-      expect(out.heard, '第一句话说完了。第二句也');
-      audio.emit(PlayEvent(out.id, PlayPhase.done));
-      expect(out.heard, '第一句话说完了。第二句也很长很长。');
+      expect((await nextLevel as SpeechOutLevel).value, 0.5);
+      out.stop();
     });
 
     test('nobody to pay: fails before any sound', () async {
@@ -214,9 +207,6 @@ class _Seconds implements DeepSeekSpeech {
   Stream<Uint8List> synthesize(String text, {String voice = 'stella'}) async* {
     yield Uint8List(deepSeekTtsRate * 2 * 80 ~/ 1000);
   }
-
-  @override
-  Future<String> transcribe(Uint8List wav) async => '';
 
   @override
   void close() {}

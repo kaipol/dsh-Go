@@ -5,10 +5,8 @@ import 'dart:math' as math;
 
 import 'package:dsh_client/dsh_client.dart' show AssistantChatItem;
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../pets/pet_signals.dart' show petTakesWhaleProvider;
 import '../../chat/composer.dart';
 import '../../chat/empty_state.dart';
 import '../../chat/widgets/assistant_message.dart';
@@ -97,54 +95,49 @@ class _ThemeStudioPreviewState extends State<ThemeStudioPreview> {
     final chat = widget.page == StudioPreviewPage.chat;
     return Theme(
       data: widget.theme,
-      // The chat page's pet hides the new-chat whale; there is no pet in here.
-      child: ProviderScope(
-        overrides: [petTakesWhaleProvider.overrideWithValue(false)],
-        // The widgets size themselves to the screen they think they are on.
-        child: MediaQuery(
-          data: MediaQueryData(
-            size: ThemeStudioPreview.canvas,
-            devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-            textScaler: MediaQuery.textScalerOf(context),
-            disableAnimations: MediaQuery.disableAnimationsOf(context),
-          ),
-          child: AppBackdrop(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Header(title: chat ? studioPreviewTitle : (AppLocale.isEnglish ? 'New chat' : '新对话')),
-                Expanded(
-                  // Large type or wide gaps: the middle shrinks rather than run under the composer.
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: chat ? Alignment.topCenter : Alignment.center,
-                    child: SizedBox(
-                      width: ThemeStudioPreview.canvas.width,
-                      child: chat
-                          ? const _Conversation()
-                          : ChatEmptyState(
-                              connected: true,
-                              onSuggestion: (_) {},
-                              suggestions: defaultSuggestions.sublist(0, 2),
-                              tips: const [],
-                            ),
-                    ),
+      child: MediaQuery(
+        data: MediaQueryData(
+          size: ThemeStudioPreview.canvas,
+          devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          disableAnimations: MediaQuery.disableAnimationsOf(context),
+        ),
+        child: AppBackdrop(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Header(title: chat ? studioPreviewTitle : (AppLocale.isEnglish ? 'New chat' : '新对话')),
+              Expanded(
+                // Large type or wide gaps: the middle shrinks rather than run under the composer.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: chat ? Alignment.topCenter : Alignment.center,
+                  child: SizedBox(
+                    width: ThemeStudioPreview.canvas.width,
+                    child: chat
+                        ? const _Conversation()
+                        : ChatEmptyState(
+                            connected: true,
+                            onSuggestion: (_) {},
+                            suggestions: defaultSuggestions.sublist(0, 2),
+                            tips: const [],
+                          ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSpace.floatInset, 8, AppSpace.floatInset, 12),
-                  // A draft on the new-chat page shows the send key lit; the idle one shows the hint.
-                  child: Composer(
-                    controller: chat ? _idle : _draft,
-                    connected: true,
-                    running: false,
-                    onSend: () {},
-                    onStop: () {},
-                    leading: AttachButton(onPressed: () {}),
-                  ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpace.floatInset, 8, AppSpace.floatInset, 12),
+                // A draft on the new-chat page shows the send key lit; the idle one shows the hint.
+                child: Composer(
+                  controller: chat ? _idle : _draft,
+                  connected: true,
+                  running: false,
+                  onSend: () {},
+                  onStop: () {},
+                  leading: AttachButton(onPressed: () {}),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

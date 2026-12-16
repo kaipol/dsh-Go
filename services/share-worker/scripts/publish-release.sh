@@ -795,8 +795,7 @@ if [[ $MODE == public ]]; then
     [[ $attempt == 8 ]] && die "the page still doesn't offer $VERSION"
     sleep 10
   done
-  # Each button goes through /download/get (which counts a GET; HEAD isn't
-  # counted) to the file on its route.
+  # Each button goes through /download/get to validate the selected route.
   for r in "${ROUTES[@]}"; do
     case $r in
       global) want=${GLOBAL_URL#"$ORIGIN"} ;;

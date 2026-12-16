@@ -1,9 +1,7 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter/services.dart' show BinaryMessenger;
 import 'package:flutter/widgets.dart';
 
-import '../../clipboard/paste_button_messenger.dart';
+import '../../clipboard/clipboard_text_messenger.dart';
 
 /// 动画时钟防跳帧。
 ///
@@ -56,6 +54,5 @@ class SteadyFrameBinding extends WidgetsFlutterBinding {
   }
 
   @override
-  BinaryMessenger createBinaryMessenger() =>
-      clipboardMessengerFor(Platform.operatingSystem, super.createBinaryMessenger());
+  BinaryMessenger createBinaryMessenger() => ClipboardTextMessenger(super.createBinaryMessenger());
 }

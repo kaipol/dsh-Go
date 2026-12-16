@@ -3,21 +3,14 @@
   "stateStoragePermission": "没有存储权限，存不进「下载」",
   "stateDiagnosticsStorageFull": "存储空间不足，没能生成诊断包",
   "stateDiagnosticsExportFailed": "没能导出诊断包",
-  "stateForumUnreachable": "没能连上论坛",
   "stateSignInExpired": "登录已失效，请重新登录",
   "stateForbidden": "没有权限",
-  "stateForumContentMissing": "内容不存在或已删除",
   "stateTooManyActions": "操作太频繁，稍后再试",
-  "stateForumSendFailed": "没能发出去",
-  "stateForumServerError": "论坛暂时出了问题",
   "stateBrowserOpenFailed": "没能打开浏览器",
   "stateSignInStartFailed": "没能开始登录",
   "stateSignInIncompleteRetry": "登录没有完成，请重试",
   "statePluginLabel": "插件",
   "stateConfigLabel": "配置",
-  "stateConfigShare": "配置分享",
-  "stateShareCode": "分享码",
-  "stateCopyShareCodeFirst": "先在分享里复制分享码",
   "stateFileOpenFailed": "无法打开这个文件",
   "stateLinkOpenFailed": "无法打开这个链接",
   "stateAlertPublicDone": "有一轮完成了",
@@ -41,8 +34,6 @@
   "stateSizeStandard": "标准",
   "stateSizeLarge": "大",
   "stateSizeCustom": "自定义",
-  "statePetDone": "做完了",
-  "statePetFailed": "出错了",
   "statePhoneNotReady": "手机操控模块未就绪",
   "stateBackgroundRestricted": "后台联网被系统限制",
   "stateBackgroundFinish": "让对话在后台也能跑完",
@@ -145,7 +136,7 @@
   "stateModelLabel": "模型",
   "stateCommandModelDescription": "切换模型与思考深度",
   "stateCommandExportLabel": "导出日志",
-  "stateCommandExportDescription": "把这个对话的完整记录打包成 ZIP，分享或存到「下载」",
+  "stateCommandExportDescription": "把这个对话的完整记录打包成 ZIP，存到「下载」",
   "stateAllFeatures": "全部功能",
   "stateCommandFeaturesDescription": "官方网页版每项功能的入口",
   "stateCompactLabel": "压缩",
@@ -333,30 +324,6 @@
     }
   },
   "stateDownloadsPrefix": "下载/",
-  "stateSharePluginCount": "{count} 个插件",
-  "@stateSharePluginCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "stateShareSkillCount": "{count} 个技能",
-  "@stateShareSkillCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "stateShareSettingCount": "{count} 组设置",
-  "@stateShareSettingCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "stateAlertCompletedReply": "已完成 · {reply}",
   "@stateAlertCompletedReply": {
     "placeholders": {
@@ -416,38 +383,6 @@
     "placeholders": {
       "question": {
         "type": "String"
-      }
-    }
-  },
-  "statePetChatsDone": "{count} 个对话做完了",
-  "@statePetChatsDone": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "statePetChatsFailed": "{count} 个对话出错了",
-  "@statePetChatsFailed": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "statePetChatsApproval": "{count} 个对话等你确认",
-  "@statePetChatsApproval": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "statePetChatsQuestion": "{count} 个对话等你回答",
-  "@statePetChatsQuestion": {
-    "placeholders": {
-      "count": {
-        "type": "int"
       }
     }
   },

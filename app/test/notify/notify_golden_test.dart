@@ -18,15 +18,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/support/harness.dart';
 
-class _FixedAlerts extends ChatAlertsController {
-  _FixedAlerts(this.alert);
-
-  final ChatAlert? alert;
-
-  @override
-  ChatAlert? build() => alert;
-}
-
 class _FixedPrefs extends NotifyPrefsController {
   _FixedPrefs(this.prefs);
 
@@ -177,25 +168,4 @@ void main() {
   _golden('notify_banners', () => const _Gallery());
 
   _golden('notify_tile', () => const _TileGallery());
-
-  // The real slot: under the status bar, over whatever page is open.
-  _golden(
-    'notify_banner_over_page',
-    () => const Stack(children: [NotificationSettingsPage(), AlertBannerLayer()]),
-    overrides: () => [..._settings(), chatAlertsProvider.overrideWith(() => _FixedAlerts(_approval))],
-  );
-
-  _golden('notify_settings', () => const NotificationSettingsPage(), overrides: _settings);
-
-  _golden(
-    'notify_settings_blocked',
-    () => const NotificationSettingsPage(),
-    overrides: () => _settings(system: const NotifySystemStatus(enabled: false)),
-  );
-
-  _golden(
-    'notify_settings_off',
-    () => const NotificationSettingsPage(),
-    overrides: () => _settings(prefs: const NotifyPrefs(enabled: false, loaded: true)),
-  );
 }

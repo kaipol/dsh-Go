@@ -32,8 +32,6 @@ for (const entry of config.kv_namespaces) if (entry.binding === 'QUOTA') entry.i
 if (values.host && config.routes?.[0]?.pattern !== values.host) {
   config.routes = [{ pattern: values.host, custom_domain: true }];
 }
-if (process.env.ANALYTICS === '0') delete config.analytics_engine_datasets;
-
 // Keep relative main/build/assets paths relative to the original directory.
 // Exclusive creation and close-before-remove also work on Windows.
 const output = join(dirname(source), `.wrangler-${randomUUID()}.json`);

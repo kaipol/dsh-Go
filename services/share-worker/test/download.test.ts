@@ -149,12 +149,14 @@ describe('public page (DOWNLOAD_ACCESS=public)', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(res.headers.get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
     const html = await res.text();
+    expect(html).toContain('<link rel="icon" href="/assets/dsh-go.svg" type="image/svg+xml">');
+    expect(html).toContain('<link rel="apple-touch-icon" href="/assets/dsh-go.svg">');
     expect(html).not.toContain('<form');
     expect(html).not.toContain('<script');
     const p = picker(html);
     expect(p.ids).toEqual(['cn', 'global', 'github']);
     expect(p.checked).toBe('cn');
-    // Every button counts the click first (src/stats.ts, test/stats.test.ts).
+    // Each button is a validated route-specific redirect.
     expect(p.links).toEqual([
       { id: 'cn', url: `/download/get?via=cn&v=${VERSION}` },
       { id: 'global', url: `/download/get?via=global&v=${VERSION}` },
@@ -172,10 +174,9 @@ describe('public page (DOWNLOAD_ACCESS=public)', () => {
     expect(html).toContain('Android 8.0');
     expect(html).toContain('安装未知应用');
     expect(html).toContain('社区作品，非 DeepSeek 官方应用');
-    // What is counted, and what isn't (src/stats.ts, src/usage.ts).
-    expect(html).toContain('隐私：我们只统计下载和更新检查的次数');
-    expect(html).toContain('这些统计记录里没有 IP，也不收集账号、对话和文件');
-    expect(html).toContain('可在 App 里关闭');
+    // The page does not report download or update-check counts.
+    expect(html).toContain('不记录下载或更新检查的统计');
+    expect(html).not.toContain('匿名使用统计');
     expect(html).toContain('随时随刻，想go就Go！');
     expect(html).toContain('<li>中文说明</li>');
   });
@@ -227,7 +228,8 @@ describe('public page (DOWNLOAD_ACCESS=public)', () => {
     expect(en).toContain('<html lang="en">');
     expect(en).toContain('Download APK');
     expect(en).toContain('Not an official DeepSeek app');
-    expect(en).toContain("These records hold no IP addresses, and we never collect accounts, chats or files.");
+    expect(en).toContain('We do not record download or update-check analytics');
+    expect(en).toContain('we do not collect accounts, chats or files');
     expect(en).toContain('<li>English notes</li>');
     expect(en).toContain('href="/download?lang=zh"');
     const zh = await (await fetchWorker(env, req('/download?lang=zh', { headers: { 'Accept-Language': 'en' } }))).text();
@@ -237,7 +239,7 @@ describe('public page (DOWNLOAD_ACCESS=public)', () => {
 
   it('keeps an explicit language when an old download card returns to the new release', async () => {
     for (const [lang, browserLanguage, htmlLang] of [['en', 'zh-CN', 'en'], ['zh', 'en-US', 'zh-CN']] as const) {
-      const { env, put, downloads } = await pub();
+      const { env, put } = await pub();
       const run = async (path: string) => {
         const { ctx, settle } = makeCtx();
         const res = await worker.fetch(req(path, { headers: { 'Accept-Language': browserLanguage }, country: 'CN' }), env, ctx);
@@ -263,7 +265,6 @@ describe('public page (DOWNLOAD_ACCESS=public)', () => {
 
       const stale = await run(oldButton.url);
       expect(stale.status).toBe(302);
-      expect(downloads.points).toHaveLength(0);
       const back = stale.headers.get('Location')!;
       expect(new URL(back, ORIGIN).pathname).toBe('/download');
       expect(new URL(back, ORIGIN).searchParams.get('via')).toBe('github');
@@ -276,7 +277,6 @@ describe('public page (DOWNLOAD_ACCESS=public)', () => {
       const download = await run(freshButton.url);
       expect(download.status).toBe(302);
       expect(download.headers.get('Location')).toBe(`https://github.com/ccch1mneyyy/dsh-go/releases/download/v${nextVersion}/${nextName}`);
-      expect(downloads.points.map((p) => p.blobs.slice(1, 3))).toEqual([['github', nextVersion]]);
     }
   });
 
@@ -392,7 +392,7 @@ describe('key mode (the default)', () => {
   it('keeps /download 404 and /beta behind the key', async () => {
     for (const vars of [{}, { DOWNLOAD_ACCESS: 'key' }, { DOWNLOAD_ACCESS: 'Public!' }]) {
       const { env } = await seeded(vars);
-      for (const p of ['/download', '/download/', `/download/${VERSION}/${APK}`, `/download/${VERSION}/SHA256SUMS`]) {
+      for (const p of ['/download', '/download/', `/download/get?via=global&v=${VERSION}`, `/download/${VERSION}/${APK}`, `/download/${VERSION}/SHA256SUMS`]) {
         expect((await fetchWorker(env, req(p))).status, p).toBe(404);
       }
       const page = await fetchWorker(env, req('/beta'));

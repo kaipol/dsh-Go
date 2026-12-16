@@ -36,7 +36,6 @@ const until = async (predicate, label) => {
 const post = (body, type = 'application/json') => ({ method: 'POST',
   headers: { 'content-type': type }, body: typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body) });
 const tts = (body = { text: 'hello' }) => post(body);
-const asr = (body = Buffer.from('RIFF-test-audio'), type = 'audio/wav') => post(body, type);
 
 async function readAll(req) {
   const chunks = [];
@@ -58,9 +57,6 @@ async function fixture(t, options = {}) {
       if (req.url === '/v1/tools/tts') {
         res.writeHead(200, { 'content-type': 'application/octet-stream' });
         res.end(PCM);
-      } else if (req.url === '/v1/tools/asr') {
-        res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ text: '你好，世界', duration_ms: 1250, request_id: 'upstream-r1', ignored: TOKEN }));
       } else { res.writeHead(404); res.end('wrong endpoint'); }
     })().catch(error => { if (!state.disposed) state.faults.push(error); res.destroy(); });
   });
@@ -192,7 +188,6 @@ test('GET reports null without an account or a reliable host key', async t => {
   const f = await fixture(t, { account: false });
   assert.deepEqual((await f.request()).body, { v: 1, credential: null });
   errorIs(await f.request('/tts', tts()), 401, 'speech/no-credential');
-  errorIs(await f.request('/asr', asr()), 401, 'speech/no-credential');
   assert.equal(f.state.calls.length, 0);
 });
 
@@ -231,27 +226,6 @@ test('TTS uses the account inference origin, fixed upstream fields and default v
   assert.equal(tide.status, 200);
   assert.equal(JSON.parse(f.state.seen[1].body).voice_id, 'tide');
 });
-
-for (const [type, filename] of [['audio/wav', 'speech.wav'], ['audio/ogg', 'speech.ogg']]) {
-  test(`ASR forwards ${type} as multipart file and returns only contract fields`, async t => {
-    const f = await fixture(t);
-    const input = Buffer.from([82, 73, 70, 70, 0, 255, 1, 17]);
-    const result = await f.request('/asr', asr(input, type));
-    assert.equal(result.status, 200);
-    assert.deepEqual(result.body, { text: '你好，世界', duration_ms: 1250 });
-    const upstream = f.state.seen[0];
-    assert.equal(upstream.path, '/v1/tools/asr');
-    assert.equal(upstream.headers['x-dsh-auth-token'], TOKEN);
-    assert.match(upstream.headers['content-type'], /^multipart\/form-data; boundary=/);
-    const form = await new Response(upstream.body, { headers: { 'content-type': upstream.headers['content-type'] } }).formData();
-    assert.deepEqual([...form.keys()], ['file']);
-    const file = form.get('file');
-    assert.equal(file.name, filename);
-    assert.equal(file.type, type);
-    assert.deepEqual(Buffer.from(await file.arrayBuffer()), input);
-    assert.equal(result.text.includes(TOKEN), false);
-  });
-}
 
 test('TTS forwards three chunks before upstream completion and does not abort on normal req close', { timeout: 10000 }, async t => {
   const second = deferred(), third = deferred();
@@ -350,9 +324,9 @@ test('all upstream status mappings preserve a safe reason on both POST routes', 
     [408, 400, 'speech/rejected'], [413, 413, 'speech/too-large'], [429, 429, 'speech/rate-limited'],
     [500, 500, 'speech/busy'], [502, 502, 'speech/busy'], [503, 503, 'speech/busy'],
     [504, 504, 'speech/busy'], [599, 599, 'speech/busy'],
-  ]) for (const [route, init] of [['/tts', tts()], ['/asr', asr()]]) {
+  ]) {
     status = upStatus;
-    const result = await f.request(route, init);
+    const result = await f.request('/tts', tts());
     errorIs(result, expected, code);
     assert.match(result.body.error.message, new RegExp(`upstream-reason-${status}`));
   }
@@ -375,9 +349,7 @@ test('connectivity failure and upstream disconnect before headers return a safe 
   const f = await fixture(t, { upstream(_req, res) { res.destroy(); } });
   errorIs(await f.request('/tts', tts()), 502, 'speech/upstream-unreachable');
   f.state.transportError = new Error(`fetch failed; secret ${TOKEN} ${KEY}`);
-  for (const [path, body] of [['/tts', tts()], ['/asr', asr()]]) {
-    errorIs(await f.request(path, body), 502, 'speech/upstream-unreachable');
-  }
+  errorIs(await f.request('/tts', tts()), 502, 'speech/upstream-unreachable');
   assert.equal(JSON.stringify(f.state.logs).includes(TOKEN), false);
   assert.equal(JSON.stringify(f.state.logs).includes(KEY), false);
 });
@@ -420,27 +392,13 @@ test('redirects are never followed with a credential', async t => {
   assert.ok(['error', 'manual'].includes(f.state.calls[0].init.redirect));
 });
 
-test('ASR malformed success bodies are protocol failures', async t => {
-  let body;
-  const f = await fixture(t, { upstream(_req, res) {
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(body);
-  } });
-  for (body of ['not JSON', '{}', '{"text":123,"duration_ms":1}', '{"text":"ok"}',
-    '{"text":"ok","duration_ms":"1"}', '{"text":"ok","duration_ms":-1}', 'null']) {
-    errorIs(await f.request('/asr', asr()), 502, 'speech/upstream-unreachable');
-  }
-  body = '{"text":"","duration_ms":0}';
-  assert.deepEqual((await f.request('/asr', asr())).body, { text: '', duration_ms: 0 });
-});
-
 test('method, media type, malformed JSON, empty text and unsupported voices are rejected locally', async t => {
   const f = await fixture(t);
   for (const [route, init, status, code] of [
     ['', { method: 'POST' }, 405, 'method-not-allowed'],
-    ['/tts', {}, 405, 'method-not-allowed'], ['/asr', {}, 405, 'method-not-allowed'],
+    ['/tts', {}, 405, 'method-not-allowed'],
     ['/tts', post('{}', 'text/plain'), 415, 'unsupported-media-type'],
-    ['/asr', post('x', 'application/octet-stream'), 415, 'unsupported-media-type'],
+    ['/asr', post('x', 'audio/wav'), 404, 'route-not-found'],
     ['/tts', post('{'), 400, 'speech/rejected'],
     ...[null, [], {}, { text: 3 }, { text: '' }, { text: ' \n\t' }, { text: 'hello', voice: null },
       { text: 'hello', voice: 'other' }].map(body => ['/tts', tts(body), 400, 'speech/rejected']),
@@ -464,17 +422,10 @@ test('TTS limit is 64 KiB of request bytes, with an inclusive boundary', async t
   assert.equal(f.state.seen.length, 1);
 });
 
-test('ASR accepts 8 MiB and rejects one additional byte before upstream dispatch', async t => {
-  const f = await fixture(t);
-  assert.equal((await f.request('/asr', asr(Buffer.alloc(8 * 1024 * 1024)))).status, 200);
-  errorIs(await f.request('/asr', asr(Buffer.alloc(8 * 1024 * 1024 + 1))), 413, 'speech/too-large');
-  assert.equal(f.state.seen.length, 1);
-});
-
 for (const guardRoutes of [false, true]) for (const rejection of [401, 403, 503]) {
   test(`existing Connection guard precedes speech, status=${rejection}, fallback=${guardRoutes}`, async t => {
     const f = await fixture(t, { guardRoutes, rejection, connection: rejection !== 503 });
-    for (const [route, init] of [['', {}], ['/tts', tts()], ['/asr', asr()]]) {
+    for (const [route, init] of [['', {}], ['/tts', tts()]]) {
       assert.equal((await f.request(route, init)).status, rejection);
     }
     assert.equal(f.state.tokens.length, 0);
@@ -536,16 +487,15 @@ for (const kind of ['account', 'api-key']) test(`a late ${kind} resolver cannot 
   assert.equal(f.state.calls.length, 0, 'a late credential started billable upstream work');
 });
 
-test('chunked uploads enforce both byte limits without Content-Length', async t => {
+test('chunked uploads enforce the TTS byte limit without Content-Length', async t => {
   const f = await fixture(t);
-  for (const [suffix, type, size] of [['/tts', 'application/json', 64 * 1024], ['/asr', 'audio/wav', 8 * 1024 * 1024]]) {
-    const body = async function* () {
-      for (let sent = 0; sent < size; sent += 16384) yield Buffer.alloc(Math.min(16384, size - sent));
-      yield Buffer.from([1]);
-    };
-    errorIs(await f.request(suffix, { method: 'POST', headers: { 'content-type': type }, body: body(), duplex: 'half' }),
-      413, 'speech/too-large');
-  }
+  const size = 64 * 1024;
+  const body = async function* () {
+    for (let sent = 0; sent < size; sent += 16384) yield Buffer.alloc(Math.min(16384, size - sent));
+    yield Buffer.from([1]);
+  };
+  errorIs(await f.request('/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: body(), duplex: 'half' }),
+    413, 'speech/too-large');
   assert.equal(f.state.calls.length, 0);
 });
 
@@ -640,28 +590,6 @@ test('TTS rejects a nominally successful JSON or text credential echo before sen
     assert.match(result.body.error.message, /speech-provider-reason/);
     assert.equal(result.headers.get('content-type').startsWith('application/octet-stream'), false);
   }
-});
-
-test('ASR credential echoes inside valid transcripts fail instead of returning altered successful text', async t => {
-  const f = await fixture(t, { key: KEY, upstream(req, res) {
-    const secret = req.headers['x-dsh-auth-token'] ?? req.headers.authorization.slice(7);
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ text: `upstream echoed ${secret} as transcript`, duration_ms: 10 }));
-  } });
-  for (const account of [true, false]) {
-    f.account.resolveToken = async () => account ? TOKEN : undefined;
-    const result = await f.request('/asr', asr());
-    errorIs(result, 502, 'speech/upstream-unreachable');
-    assert.equal(Object.hasOwn(result.body, 'text'), false);
-  }
-});
-
-test('ASR success JSON must be valid UTF-8 without replacement decoding', async t => {
-  const f = await fixture(t, { upstream(_req, res) {
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(Buffer.concat([Buffer.from('{"text":"'), Buffer.from([0xff]), Buffer.from('","duration_ms":10}')]));
-  } });
-  errorIs(await f.request('/asr', asr()), 502, 'speech/upstream-unreachable');
 });
 
 test('TTS accepts PCM media types or an undeclared type and rejects declared non-PCM formats', async t => {
@@ -791,9 +719,8 @@ test('public speech authorization preserves full account headers without private
   const auth = publicSpeech(f);
   assert.deepEqual((await f.request()).body, { v: 1, credential: 'account' });
   assert.deepEqual((await f.request('/tts', tts())).bytes, PCM);
-  assert.deepEqual((await f.request('/asr', asr())).body, { text: '你好，世界', duration_ms: 1250 });
   assert.equal(auth.state.privateReads, 0);
-  assert.deepEqual(auth.state.reads.map(read => read.kind), ['account', 'account', 'account']);
+  assert.deepEqual(auth.state.reads.map(read => read.kind), ['account', 'account']);
   assert.equal(f.state.keys.length, 0);
   for (const seen of f.state.seen) assert.equal(seen.headers['x-client-language'], 'zh');
   assert.equal(auth.state.requests[0].destination.url, `${OFFICIAL}/v1/tools/tts`);
@@ -899,11 +826,10 @@ test('public authorization redacts every credential header while retaining ordin
   const second = 'another-private-header+/="x"';
   const forms = value => [value, JSON.stringify(value).slice(1, -1), encodeURIComponent(value),
     Buffer.from(value).toString('base64'), Buffer.from(value).toString('base64url')];
-  let transcript = false;
   const f = await fixture(t, { upstream(_req, res) {
     const message = ['zh identity', ...forms(TOKEN), ...forms(second), ...forms(KEY)].join('; ');
-    res.writeHead(transcript ? 200 : 400, { 'content-type': 'application/json' });
-    res.end(JSON.stringify(transcript ? { text: message, duration_ms: 10 } : { error: { message } }));
+    res.writeHead(400, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { message } }));
   } });
   publicSpeech(f, { resolve: ({ kind, endpoint }) => ({ kind, endpoint,
     headers: { 'x-dsh-auth-token': TOKEN, 'x-second-secret': second,
@@ -915,8 +841,6 @@ test('public authorization redacts every credential header while retaining ordin
   for (const secret of [TOKEN, second, KEY]) for (const value of forms(secret)) {
     assert.equal(failure.text.includes(value), false, 'an encoded credential was returned');
   }
-  transcript = true;
-  errorIs(await f.request('/asr', asr()), 502, 'speech/upstream-unreachable');
 });
 
 test('public redaction merges overlaps and adjacent secrets without rescanning markers', async t => {
@@ -974,25 +898,4 @@ test('an unresolved public deployment is not disguised as missing credentials', 
   assert.equal(f.state.calls.length, 0);
   assert.equal(auth.state.privateReads, 0);
   assert.equal(JSON.stringify(f.state.logs).includes(KEY), false);
-});
-
-test('public ASR revocation during final body cleanup cannot publish a successful transcript', async t => {
-  const cleaning = deferred(), release = deferred(), revoked = new AbortController();
-  t.after(release.resolve);
-  const f = await fixture(t, { observeSpeechResponse(response) {
-    const getReader = response.body.getReader;
-    t.mock.method(response.body, 'getReader', function (...args) {
-      const reader = getReader.apply(this, args), cancel = reader.cancel;
-      t.mock.method(reader, 'cancel', async function (...params) {
-        await cancel.apply(this, params); cleaning.resolve(); await release.promise;
-      });
-      return reader;
-    });
-  } });
-  publicSpeech(f, { resolve: ({ kind, endpoint }) => ({ kind, endpoint,
-    headers: { 'x-dsh-auth-token': TOKEN }, revoked: revoked.signal }) });
-  const pending = f.request('/asr', asr());
-  await bounded(cleaning.promise, 'ASR did not reach body cleanup');
-  revoked.abort(); release.resolve();
-  errorIs(await bounded(pending, 'ASR cleanup did not settle'), 401, 'speech/sign-in-required');
 });

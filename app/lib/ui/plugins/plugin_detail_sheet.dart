@@ -9,18 +9,14 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../plugins/native/native_state.dart';
 import '../../plugins/seams/seams.dart' show PluginSeat, SeatPlacement, Slots, seatPlanProvider;
-import '../../share_code/plugin_share.dart' show sharedPluginFromBundle;
-import '../../state/plugin_config/plugin_config_state.dart';
-import '../../links/plugin_links.dart' show marketPluginLink;
 import '../../state/market_stats.dart';
+import '../../state/plugin_config/plugin_config_state.dart';
 import '../../state/plugins_state.dart';
-import '../../state/runtime_capabilities_state.dart';
 import '../../update/version.dart';
 import '../common/app_sheet.dart';
 import '../common/list_page_row.dart';
 import '../common/sheet_navigator.dart';
 import '../engine_settings/engine_settings_page.dart';
-import '../share_code/plugin_share_sheet.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'config/plugin_config_entries.dart';
@@ -86,17 +82,6 @@ String _sourceText(MarketVersion version) => switch (version.source) {
   MarketGitSource(:final url) => 'Git · ${Uri.tryParse(url)?.path.replaceFirst('/', '') ?? url}',
 };
 
-/// The share key in a plugin sheet's header.
-class _ShareKey extends StatelessWidget {
-  const _ShareKey({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) =>
-      SheetIconButton(icon: AppIcons.share, tooltip: context.l10n.hubPluginShare, onPressed: onPressed);
-}
-
 class MarketPluginSheet extends ConsumerWidget {
   const MarketPluginSheet({super.key, required this.entry, this.ownerRoute});
 
@@ -154,18 +139,6 @@ class MarketPluginSheet extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: EngagementLikeButton(target: target, stats: itemStats, compact: true),
-            ),
-            _ShareKey(
-              onPressed: () => unawaited(
-                shareMarketPlugin(
-                  context,
-                  plugin,
-                  card: entry,
-                  // The official market's page for it (§6); the share-code
-                  // link for plugins only the community directory lists.
-                  webLink: listing == null ? null : marketPluginLink(plugin.name),
-                ),
-              ),
             ),
           ],
         ),
@@ -225,7 +198,7 @@ class MarketPluginSheet extends ConsumerWidget {
               ],
               if (listing != null) ...[const SizedBox(height: 24), MarketRiskCard(listing: listing)],
               const SizedBox(height: 20),
-              EngagementReactionsSection(target: target, stats: itemStats, isWorkshop: false),
+              EngagementReactionsSection(target: target, stats: itemStats),
               const SizedBox(height: 20),
               ListPageCard(
                 margin: EdgeInsets.zero,
@@ -285,15 +258,7 @@ class MarketPluginSheet extends ConsumerWidget {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: _primaryAction(
-              context,
-              host,
-              status,
-              job,
-              installed,
-              needsApp,
-              ref.watch(marketInstallRefusedProvider),
-            ),
+            child: _primaryAction(context, host, status, job, installed, needsApp),
           ),
         ),
       ],
@@ -307,7 +272,6 @@ class MarketPluginSheet extends ConsumerWidget {
     PluginInstallJob? job,
     PluginBundle? installed,
     AppVersion? needsApp,
-    bool installRefused,
   ) {
     final l10n = context.l10n;
     final plugin = entry.plugin;
@@ -337,14 +301,14 @@ class MarketPluginSheet extends ConsumerWidget {
     );
     // Nothing to install or update from here: manage what is there.
     if (manageable &&
-        (status == MarketInstallStatus.installed || host.safeMode || (!host.canInstall && !installRefused))) {
+        (status == MarketInstallStatus.installed || host.safeMode || (!host.canInstall && !host.installRefused))) {
       return manage();
     }
     // Listed, but this app is too old for it or the engine takes no market
     // installs: shown, not installed.
     final barred = needsApp != null
         ? l10n.marketNeedsApp(needsApp.name)
-        : (installRefused ? l10n.marketInstallRefused : null);
+        : (host.installRefused ? l10n.marketInstallRefused : null);
     if (barred != null) {
       final reason = FilledButton(
         style: FilledButton.styleFrom(minimumSize: size),
@@ -478,13 +442,8 @@ class BundleSheet extends ConsumerWidget {
       }
     }
 
-    // Local installs can't be shared; a market entry adds the picture card.
-    final shareable = !gone && sharedPluginFromBundle(bundle) != null;
     // The official market's entry: a newer pinned version, or this one withdrawn.
     final listed = gone ? null : ref.watch(officialMarketProvider.select((c) => c.value?.byName[bundle.name]));
-    final market = shareable
-        ? (listed ?? ref.watch(marketCatalogProvider.select((c) => c.value?.byName[bundle.name])))
-        : null;
     final update = listed != null && marketInstallStatus(listed.plugin, [bundle]) == MarketInstallStatus.updateAvailable
         ? listed
         : null;
@@ -495,12 +454,7 @@ class BundleSheet extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetHeader(
-          title ?? l10n.hubPluginDetails,
-          actions: [
-            if (shareable) _ShareKey(onPressed: () => unawaited(shareInstalledPlugin(context, bundle, card: market))),
-          ],
-        ),
+        SheetHeader(title ?? l10n.hubPluginDetails),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
@@ -741,7 +695,7 @@ class BundleSheet extends ConsumerWidget {
       return FilledButton(
         style: FilledButton.styleFrom(minimumSize: size),
         onPressed: null,
-        child: Text(l10n.harmonyPluginRemoveRefused, maxLines: 1, overflow: TextOverflow.ellipsis),
+        child: Text(l10n.statePluginManagementUnsupported, maxLines: 1, overflow: TextOverflow.ellipsis),
       );
     }
     if (!host.canInstall) {

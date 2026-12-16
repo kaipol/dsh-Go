@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 async function setup(grant: Grant, token = TOKEN) {
-  const state = makeEnv({ BETA_SECRET: SECRET, CHECKS: undefined, DOWNLOADS: undefined });
+  const state = makeEnv({ BETA_SECRET: SECRET });
   const key = CHANNEL_PREFIX + await channelId(token);
   state.kv.values.set(key, JSON.stringify(grant));
   const reads = vi.spyOn(state.kv, 'get');

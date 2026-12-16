@@ -21,7 +21,6 @@ import { accessMode } from './download';
 import { COMMON, type Ctx, plain, serveObject } from './files';
 import { burstAllowed, clientKey } from './limits';
 import { type RouteId, countryOf, parseRoutes, pickRoute, routesFor } from './routes';
-import { countCheck } from './stats';
 
 export const BETA_PREFIX = 'beta/';
 export const BETA_MANIFEST = `${BETA_PREFIX}update.json`;
@@ -231,8 +230,6 @@ export async function beta(request: Request, env: Env, ctx: Ctx): Promise<Respon
 
   if (path === '/beta/update.json') {
     if (!(await channelAuthorized(env, request))) return unauthorized();
-    // An installed app checking for updates: the near-daily-active count.
-    if (method === 'GET') ctx.waitUntil(countCheck(env, request));
     return serveObject(request, env, ctx, { key: BETA_MANIFEST, name: 'update.json', cacheControl: NO_STORE });
   }
 

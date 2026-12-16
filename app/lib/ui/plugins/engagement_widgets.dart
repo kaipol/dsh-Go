@@ -14,9 +14,6 @@ import '../theme/theme.dart';
 /// Display order of the 6 reaction tags on plugin detail sheets.
 const pluginReactionOrder = <String>['stable', 'adapted', 'useful', 'polished', 'fun', 'cute'];
 
-/// Display order of the 6 reaction tags on Creative Workshop detail sheets.
-const workshopReactionOrder = <String>['cute', 'polished', 'fun', 'adapted', 'stable', 'useful'];
-
 /// Compact locale-aware count formatting (`999`, `1.2k`, `1.5w` in zh / `15k`
 /// in en, `1.2M` in en).
 String formatCompactCount(int n, {String? locale}) {
@@ -59,7 +56,7 @@ String marketReactionLabel(L10n l10n, String tag) => switch (tag) {
   _ => tag,
 };
 
-/// Quiet single-line downloads & likes indicator for market and workshop cards.
+/// Quiet single-line downloads & likes indicator for plugin cards.
 /// Collapses to zero size when both counts are 0 so cold-start lists stay clean.
 class EngagementInlineRow extends StatelessWidget {
   const EngagementInlineRow({
@@ -133,7 +130,7 @@ class EngagementDownloadsBadge extends StatelessWidget {
   }
 }
 
-/// Interactive like capsule for plugin and workshop detail sheets.
+/// Interactive like capsule for plugin detail sheets.
 class EngagementLikeButton extends ConsumerWidget {
   const EngagementLikeButton({
     super.key,
@@ -233,16 +230,12 @@ class EngagementReactionsSection extends ConsumerWidget {
     super.key,
     required this.target,
     this.stats,
-    required this.isWorkshop,
   });
 
   final String target;
 
   /// Optional baseline stats; local optimistic overrides still layer on top.
   final ItemEngagementStats? stats;
-
-  /// Picks the workshop-first or plugin-first ordering of the 6 shared tags.
-  final bool isWorkshop;
 
   Future<void> _toggleTag(
     BuildContext context,
@@ -288,7 +281,6 @@ class EngagementReactionsSection extends ConsumerWidget {
     final effective = engagement.resolve(target, base, snapshotGeneratedAt: snapshot?.generatedAt);
     final selected = engagement.reactionsFor(target);
     final pending = engagement.isReactionsPending(target);
-    final order = isWorkshop ? workshopReactionOrder : pluginReactionOrder;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,7 +304,7 @@ class EngagementReactionsSection extends ConsumerWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final tag in order)
+            for (final tag in pluginReactionOrder)
               _ReactionChip(
                 label: marketReactionLabel(l10n, tag),
                 count: effective.reactionCount(tag),
@@ -411,7 +403,7 @@ class _ReactionChip extends StatelessWidget {
   }
 }
 
-/// Restrained sort menu capsule for plugin market and workshop filter bars.
+/// Restrained sort menu capsule for plugin market filter bars.
 class MarketSortBar extends StatelessWidget {
   const MarketSortBar({
     super.key,

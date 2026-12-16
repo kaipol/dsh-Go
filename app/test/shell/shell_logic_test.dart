@@ -290,40 +290,25 @@ void main() {
     expect(find.text('全程在本机完成'), findsOneWidget);
   });
 
-  group('while it installs', () {
-    Future<void> setup(WidgetTester tester, String os, {bool waiting = false}) async {
-      usePhoneSurface(tester);
-      final runtime = _ProgressRuntime();
-      await tester.pumpWidget(
-        goldenApp(
-          home: RuntimeSetupPage(onDone: () {}, waiting: waiting),
-          brightness: Brightness.light,
-          overrides: [
-            operatingSystemProvider.overrideWithValue(os),
-            localRuntimeProvider.overrideWith(() => runtime),
-            notifyChannelProvider.overrideWithValue(_CountingNotify()),
-          ],
-        ),
-      );
-      await tester.pump();
-      runtime.progress(1);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-
-    final zh = lookupL10n(AppLocale.zhCN);
-
-    testWidgets('on HarmonyOS: stay here, no notification promised', (tester) async {
-      await setup(tester, 'ohos', waiting: true);
-      expect(find.text(zh.harmonySetupStay), findsOneWidget);
-      expect(find.text(zh.setupNotifyWhenDone), findsNothing);
-    });
-
-    testWidgets('on Android: as ever', (tester) async {
-      await setup(tester, 'android');
-      expect(find.text(zh.shellRuntimeLocalOnly), findsOneWidget);
-      expect(find.text(zh.harmonySetupStay), findsNothing);
-    });
+  testWidgets('Android setup reports on-device installation', (tester) async {
+    usePhoneSurface(tester);
+    final runtime = _ProgressRuntime();
+    await tester.pumpWidget(
+      goldenApp(
+        home: RuntimeSetupPage(onDone: () {}),
+        brightness: Brightness.light,
+        overrides: [
+          operatingSystemProvider.overrideWithValue('android'),
+          localRuntimeProvider.overrideWith(() => runtime),
+          notifyChannelProvider.overrideWithValue(_CountingNotify()),
+        ],
+      ),
+    );
+    await tester.pump();
+    runtime.progress(1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text(lookupL10n(AppLocale.zhCN).shellRuntimeLocalOnly), findsOneWidget);
   });
 
   testWidgets('update notes begin 16 inside the card', (tester) async {

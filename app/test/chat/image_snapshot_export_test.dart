@@ -13,8 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 const _channel = MethodChannel('test/image-snapshot-export');
 const _session = 'session';
 
-Artifact _image(int turn, {bool snapshot = true, String path = '/workspace/chart.png'}) =>
-    Artifact(path: path, origin: ArtifactOrigin.linked, turn: turn, snapshotImage: snapshot);
+Artifact _image(int turn, {bool snapshot = true}) =>
+    Artifact(path: '/workspace/chart.png', origin: ArtifactOrigin.linked, turn: turn, snapshotImage: snapshot);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -32,26 +32,12 @@ void main() {
     await native?.call(action, path);
   }
 
-  ArtifactFiles files({String os = 'ohos'}) => ArtifactFiles(
+  ArtifactFiles files() => ArtifactFiles(
     connection: HostConnection(client: client, hostId: 'local', isLocal: true),
     channel: const FilesChannel(_channel),
-    operatingSystem: os,
     cacheRoot: () async => cache,
     snapshots: snapshots,
-    share: (params) async {
-      expect(params.files, hasLength(1));
-      final file = params.files!.single;
-      await record('share', file.path, params.fileNameOverrides!.single, file.mimeType!);
-    },
   );
-
-  Future<List<Directory>> exports() async {
-    final entries = await cache.list(followLinks: false).toList();
-    return entries
-        .whereType<Directory>()
-        .where((entry) => entry.path.split('/').last.startsWith('image-snapshot-export-'))
-        .toList();
-  }
 
   Future<void> overwrite(String text) async {
     await source.writeAsString(text, flush: true);
@@ -75,7 +61,7 @@ void main() {
         throw StateError('Unexpected native method ${call.method}');
       }
       await record(call.method, args['path'] as String, args['name'] as String, args['mime'] as String);
-      if (call.method == 'saveToDownloads') return 'file://downloads/${args['name']}';
+      if (call.method == 'saveToDownloads') return 'Download/DSH-Go/${args['name']}';
       return null;
     });
   });
@@ -86,48 +72,33 @@ void main() {
     await root.delete(recursive: true);
   });
 
-  test('Harmony open save and share get named cache copies of the old durable snapshot', () async {
+  test('open and save keep the durable turn snapshot and original file name', () async {
     final artifacts = files();
     final old = _image(1);
     final durable = await artifacts.materialize(_session, old);
     expect(durable.path, startsWith('${support.path}/image-snapshots/'));
     await overwrite('current image');
-    final nativeCopies = <File>[];
-    native = (method, path) async {
-      expect(path, startsWith('${cache.path}/image-snapshot-export-'));
-      expect(path, isNot(startsWith('${support.path}/')));
-      expect(File(path).uri.pathSegments.last, 'chart.png');
-      // The real Harmony handlers copy before settling their Dart Future.
-      nativeCopies.add(await File(path).copy('${root.path}/native-${nativeCopies.length}.png'));
-    };
-
     await artifacts.open(_session, old, chooser: true);
-    expect(await artifacts.saveToDownloads(_session, old), 'file://downloads/chart.png');
-    await artifacts.share(_session, old);
+    expect(await artifacts.saveToDownloads(_session, old), 'Download/DSH-Go/chart.png');
 
-    expect(calls.map((call) => call.action), ['open', 'saveToDownloads', 'share']);
+    expect(calls.map((call) => call.action), ['open', 'saveToDownloads']);
     for (final call in calls) {
       expect(call.name, 'chart.png');
       expect(call.mime, 'image/png');
       expect(call.bytes, utf8.encode('old image'));
-      expect(await File(call.path).exists(), isFalse);
+      expect(call.path, durable.path);
     }
-    for (final file in nativeCopies) {
-      expect(await file.readAsString(), 'old image', reason: 'external readers keep the native copy, not the bridge');
-    }
-    expect(await exports(), isEmpty);
     expect(await durable.readAsString(), 'old image');
     expect(await source.readAsString(), 'current image');
   });
 
-  test('concurrent turns own distinct exports and never overwrite an older in-flight input', () async {
+  test('concurrent turns never overwrite an older in-flight snapshot', () async {
     final entered = Completer<void>();
     final release = Completer<void>();
     native = (method, path) async {
       if (calls.length == 1) {
         expect(await File(path).exists(), isTrue);
         expect(await File(path).parent.exists(), isTrue);
-        expect(await exports(), hasLength(1));
         entered.complete();
         await release.future;
       }
@@ -145,34 +116,19 @@ void main() {
       final next = calls.last.path;
       expect(next, isNot(first));
       expect(calls.last.bytes, utf8.encode('new image'));
-      expect(await File(next).exists(), isFalse);
+      expect(await File(next).exists(), isTrue);
       expect(await File(first).readAsString(), 'old image');
-      expect(await exports(), hasLength(1));
     } finally {
       release.complete();
       await pending;
     }
-    expect(await File(first).exists(), isFalse);
-    await files().share(_session, _image(1));
-    expect(calls.last.bytes, utf8.encode('old image'));
-    expect(await exports(), isEmpty);
+    expect(await File(first).readAsString(), 'old image');
   });
 
-  test('repeated operations do not accumulate exports and preserve a safe image filename', () async {
-    final image = _image(1, path: '/workspace/chart:old.png');
-    for (var i = 0; i < 12; i++) {
-      await files().open(_session, image);
-      expect(File(calls.last.path).uri.pathSegments.last, 'chart_old.png');
-      expect(calls.last.bytes, utf8.encode('old image'));
-      expect(await exports(), isEmpty);
-    }
-  });
-
-  for (final action in ['open', 'saveToDownloads', 'share']) {
-    test('failed $action removes its bridge directory and leaves history retryable', () async {
+  for (final action in ['open', 'saveToDownloads']) {
+    test('failed $action leaves the snapshot retryable', () async {
       native = (method, path) async {
         expect(await File(path).exists(), isTrue);
-        expect(await exports(), hasLength(1));
         throw PlatformException(code: 'failed');
       };
       Future<void> invoke() async {
@@ -184,19 +140,14 @@ void main() {
           case 'saveToDownloads':
             await artifacts.saveToDownloads(_session, _image(1));
             break;
-          case 'share':
-            await artifacts.share(_session, _image(1));
-            break;
         }
       }
 
       await expectLater(invoke(), throwsA(isA<PlatformException>()));
-      expect(await exports(), isEmpty);
       native = null;
       await overwrite('new source');
       await invoke();
       expect(calls.last.bytes, utf8.encode('old image'));
-      expect(await exports(), isEmpty);
     });
   }
 
@@ -207,23 +158,9 @@ void main() {
     await files().materialize(_session, _image(2));
     await expectLater(files().open(_session, _image(1)), throwsA(isA<ImageSnapshotMissing>()));
     expect(calls, isEmpty);
-    expect(await exports(), isEmpty);
   });
 
-  test('Android snapshot actions still use the durable file directly', () async {
-    final artifacts = files(os: 'android');
-    await artifacts.open(_session, _image(1));
-    await artifacts.saveToDownloads(_session, _image(1));
-    await artifacts.share(_session, _image(1));
-    expect(calls, hasLength(3));
-    for (final call in calls) {
-      expect(call.path, startsWith('${support.path}/image-snapshots/'));
-      expect(await File(call.path).readAsString(), 'old image');
-    }
-    expect(await exports(), isEmpty);
-  });
-
-  test('Harmony live preview and non-image actions do not enter snapshot exports', () async {
+  test('live preview and non-image actions use the original file', () async {
     await files().open(_session, _image(1, snapshot: false));
     final document = Artifact(
       path: '/workspace/report.pdf',
@@ -233,6 +170,5 @@ void main() {
     );
     await files().saveToDownloads(_session, document);
     expect(calls.map((call) => call.path), [source.path, source.path]);
-    expect(await exports(), isEmpty);
   });
 }

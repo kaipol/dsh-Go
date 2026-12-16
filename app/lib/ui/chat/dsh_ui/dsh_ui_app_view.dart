@@ -415,7 +415,7 @@ class _DshAppLiveState extends State<DshAppLive> {
             child: IgnorePointer(
               ignoring: !ready,
               child: AnimatedOpacity(
-                opacity: ready ? 1 : dshAppHiddenOpacity,
+                opacity: ready ? 1 : 0,
                 duration: duration,
                 curve: AppMotion.std,
                 child: Listener(onPointerDown: (_) => session.touched(), child: _webView(session)),

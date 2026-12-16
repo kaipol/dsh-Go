@@ -55,10 +55,27 @@ ABI = {
     "arm64-v8a": {"machine": 183, "npm_cpu": "arm64", "node": "arm64", "ubuntu": "arm64", "termux": "aarch64"},
     "x86_64": {"machine": 62, "npm_cpu": "x64", "node": "x64", "ubuntu": "amd64", "termux": "x86_64"},
 }
-# Engine ELFs that ship with DWARF (x64 ORT has none). The packaged copy is blanked by
+# Engine ELFs that ship with DWARF; the packaged copy is blanked by blank_debug_sections,
 # blank_debug_sections; the original goes to <report dir>/debug/ for symbolication.
-DEBUG_BLANKED = {"opt/node/bin/node", "opt/dsh/node_modules/sherpa-onnx-linux-arm64/libonnxruntime.so"}
+DEBUG_BLANKED = {"opt/node/bin/node"}
 
+# The upstream CLI pulls its optional composer voice kit into the npm tree. Keep
+# the web chat and read-aloud bundle, but do not ship this ASR-only bundle or its models.
+ANDROID_VOICE_INPUT_PACKAGES = {
+    "@deepseek-ai/dsh-experimental-voice-input-bundle",
+    "@deepseek-ai/dsh-experimental-api-speech-to-text",
+    "@deepseek-ai/dsh-experimental-client-ui-voice-input",
+    "@deepseek-ai/dsh-experimental-speech-to-text",
+    "@deepseek-ai/dsh-experimental-speech-to-text-sensevoice",
+    "@deepseek-ai/dsh-speech-to-text-deepseek",
+    "sherpa-onnx-node",
+    "sherpa-onnx-darwin-arm64",
+    "sherpa-onnx-darwin-x64",
+    "sherpa-onnx-linux-arm64",
+    "sherpa-onnx-linux-x64",
+    "sherpa-onnx-win-ia32",
+    "sherpa-onnx-win-x64",
+}
 
 # ---------------------------------------------------------------------------
 # ELF
@@ -397,17 +414,13 @@ def patch_names(patches):
 
 
 def select_dsh_patches(pins, directory, target):
-    """Directories select the target; series orders common, companion, then platform patches."""
+    """Read the Android patch chain in its declared application order."""
+    if target != "android":
+        sys.exit("only the android patch target is supported")
     order = patch_names(directory)
-    phases = {"": 0, "companion": 1, "ohos": 2}
-    directories = [posixpath.dirname(name) for name in order]
-    if any(parent not in phases for parent in directories):
-        sys.exit("patches must be at top level, companion/, or ohos/")
-    ranks = [phases[parent] for parent in directories]
-    if ranks != sorted(ranks):
-        sys.exit("series must order top level, companion/, then ohos/")
-    names = [name for name, parent in zip(order, directories) if target == "ohos" or parent != "ohos"]
-    return names, sorted(order)
+    if any(posixpath.dirname(name) for name in order):
+        sys.exit("series must contain only top-level Android patches")
+    return order, sorted(order)
 
 
 def dsh_patch_inputs(pins, directory, names, target, version):
@@ -416,10 +429,9 @@ def dsh_patch_inputs(pins, directory, names, target, version):
         inputs["patches"].append({"name": name,
             "sha256": hashlib.sha256(open(os.path.join(directory, name), "rb").read()).hexdigest(),
             "pins": pins["patches"][name][version]})
-    if any(name in names for name in ("dsh-session-persistence-jsonl.diff",
-                                      "companion/dsh-session-persistence-jsonl.diff")):
+    if "dsh-session-persistence-jsonl.diff" in names:
         source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "session-deletion", "core.mjs")
-        inputs["companionSha256"] = hashlib.sha256(open(source, "rb").read()).hexdigest()
+        inputs["sessionDeletionSha256"] = hashlib.sha256(open(source, "rb").read()).hexdigest()
     encoded = json.dumps(inputs, sort_keys=True, separators=(",", ":")).encode()
     return inputs, hashlib.sha256(encoded).hexdigest()
 
@@ -468,32 +480,12 @@ def cmd_patch_dsh(args):
             for rel, pin in pins["patches"][name][args.dsh_version].items():
                 seen.setdefault(rel, set()).add(pin["after"])
                 later[name][rel] = set(seen[rel])
-        # Inspect all selected inputs before writing any. An OHOS-final hash is
-        # not an Android state merely because the runtime branch would be inert.
+        # Inspect every selected input before writing any file.
         for rel, states in chain.items():
             actual = hashlib.sha256(read_input(rel)).hexdigest()
             if actual not in states:
                 sys.exit("target %s: %s sha256 %s differs from the vetted DSH %s patch chain" %
                          (args.target, rel, actual, args.dsh_version))
-    # A reused prefix may already contain an excluded OHOS-only patch on a file
-    # untouched by the Android set. Refuse that contamination instead of leaving
-    # it silently installed. Common-chain files were checked above.
-    excluded_original = {}
-    selected_paths = {rel for diff in parsed.values() for rel, _ in diff}
-    # The first excluded pin on a path is its original only in that target's
-    # application order, which need not be lexicographic for OH overlays.
-    excluded_names, _ = select_dsh_patches(pins, args.patches, "ohos" if args.target == "android" else "android")
-    for name in excluded_names:
-        if name in names:
-            continue
-        for rel, pin in pins["patches"].get(name, {}).get(args.dsh_version, {}).items():
-            if rel not in selected_paths:
-                excluded_original.setdefault(rel, pin["before"])
-    for rel, expected in excluded_original.items():
-        actual = hashlib.sha256(open(os.path.join(args.prefix, rel), "rb").read()).hexdigest()
-        if actual != expected:
-            sys.exit("target %s excludes changes to %s, but its sha256 %s is not the vetted original %s; use a fresh prefix" %
-                     (args.target, rel, actual, expected))
     applied = []
     for name in names:
         diff = parsed[name]
@@ -537,15 +529,13 @@ def cmd_patch_dsh(args):
         applied.append(name)
     if args.record:
         pins["schema"] = 2
-        pins["targetSets"] = {target: select_dsh_patches(pins, args.patches, target)[0]
-                              for target in ("android", "ohos")}
+        pins["targetSets"] = {"android": names}
         with open(pins_path + ".tmp", "w") as f:
             json.dump(pins, f, indent=2, sort_keys=True)
             f.write("\n")
         os.replace(pins_path + ".tmp", pins_path)
         print("recorded pins for DSH %s in %s" % (args.dsh_version, pins_path))
-    if any(name in applied for name in ("dsh-session-persistence-jsonl.diff",
-                                        "companion/dsh-session-persistence-jsonl.diff")):
+    if "dsh-session-persistence-jsonl.diff" in applied:
         # Install the source-owned module with the package that imports its deletion seam.
         source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "session-deletion", "core.mjs")
         target = os.path.join(args.prefix, "node_modules", "@deepseek-ai", "dsh-session-persistence-jsonl", "lib", "dsh-go-deletion.mjs")
@@ -899,6 +889,10 @@ ANDROID_DESKTOP_PACKAGES = {
 
 def dsh_drop_reason(rel, abi, prune_dev):
     parts = rel.split("/")
+    if parts[0] == "node_modules" and len(parts) > 1:
+        package = "/".join(parts[1:3]) if parts[1].startswith("@") else parts[1]
+        if package in ANDROID_VOICE_INPUT_PACKAGES:
+            return "voice-input-package"
     if parts[:2] == ["node_modules", "@deepseek-ai"] and len(parts) > 2:
         package, path = "/".join(parts[1:3]), "/".join(parts[3:])
         cpu = ABI[abi]["npm_cpu"]
@@ -1007,16 +1001,6 @@ def install_ca_bundle(entries, report):
                                 "bundleBytes": len(bundle)}
 
 
-def bridge_shared_rows():
-    """The rows of the bridge bundle's cordis.patch.yml that the local overlay also carries."""
-    source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bridge", "dsh-go-bridge", "cordis.patch.yml")
-    with open(source, encoding="utf-8") as patch:
-        rows = patch.read().split("    # --- shared rows ---\n", 1)[1]
-    # Local runtimes load the bridge by path; it is not a profile dependency.
-    return rows.replace("name: dsh-go-bridge/companion/full-context",
-                        "name: %s/lib/companion/full-context.js" % DSH_GO_BRIDGE)
-
-
 def overlay_entries(runtime_info, with_python=False, with_pnpm=False, with_bridge=False):
     """Files dsh-app adds to the rootfs. Kept here so the recipe lives in one place."""
     E = {}
@@ -1116,7 +1100,6 @@ def overlay_entries(runtime_info, with_python=False, with_pnpm=False, with_bridg
                       "      name: %s/lib/index.js\n"
                       "      config:\n"
                       "        appExecHosts: true\n" % DSH_GO_BRIDGE)
-            patch += bridge_shared_rows()
         f(DSH_WEB_PATCH.lstrip("/"), patch)
     d("root/.dsh", 0o700)
     d("root/.l2s", 0o700)          # PROOT_L2S_DIR: hard-link backing files (kept with /root on upgrade)
@@ -1575,11 +1558,14 @@ def cmd_assemble(args):
 
         src = os.path.abspath(src)
         for dirpath, dirnames, filenames in os.walk(src, onerror=walk_error):
+            # A checkout may have local test dependencies. The bridge ships source only.
+            if origin == "bridge" and "node_modules" in dirnames:
+                dirnames.remove("node_modules")
             dirnames.sort()
             rel_dir = os.path.relpath(dirpath, src)
             rel_dir = "" if rel_dir == "." else rel_dir.replace(os.sep, "/")
             dest_dir = dest_root + ("/" + rel_dir if rel_dir else "")
-            if drop_reason(rel_dir + "/", abi, args.prune_dev_metadata) not in ("desktop-package", "foreign-platform-package"):
+            if drop_reason(rel_dir + "/", abi, args.prune_dev_metadata) not in ("desktop-package", "voice-input-package", "foreign-platform-package"):
                 entries[dest_dir] = Entry("dir", 0o755, origin=origin)
             for name in list(dirnames):
                 full = os.path.join(dirpath, name)
@@ -1611,8 +1597,9 @@ def cmd_assemble(args):
                             meta = json.loads(fh.read())
                         if rel == "node_modules/@deepseek-ai/dsh/package.json":
                             # The installation inventory must not advertise bundles removed from its payload.
+                            removed_packages = ANDROID_DESKTOP_PACKAGES | ANDROID_VOICE_INPUT_PACKAGES
                             meta["dependencies"] = {key: value for key, value in meta["dependencies"].items()
-                                                    if key not in ANDROID_DESKTOP_PACKAGES}
+                                                    if key not in removed_packages}
                             data = (json.dumps(meta, indent=2, ensure_ascii=False) + "\n").encode()
                         scripts = meta.get("scripts") or {}
                         hooks = {k: scripts[k] for k in ("preinstall", "install", "postinstall") if k in scripts}
@@ -1945,8 +1932,8 @@ def main():
     p = sub.add_parser("patch-dsh")
     p.add_argument("--prefix", required=True, help="npm --prefix tree holding node_modules/@deepseek-ai/...")
     p.add_argument("--dsh-version", required=True)
-    p.add_argument("--target", choices=["android", "ohos"], required=True,
-                   help="required target patch set; no default (also required with --record)")
+    p.add_argument("--target", choices=["android"], required=True,
+                   help="required Android patch target; no default (also required with --record)")
     p.add_argument("--patches", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "patches"))
     p.add_argument("--record", action="store_true", help="write the observed hashes as this version's pins")
     p.add_argument("--out", help="write the applied patch names (JSON list) here")

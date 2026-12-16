@@ -6,8 +6,7 @@
 // the provider is autoDispose, and a backgrounded App skips its ticks.
 //
 // The checkout is read again each time, so a branch switched in the terminal shows
-// on the next tick; a host that is not connected is read once it connects. The account is the workshop's GitHub sign-in under its own key
-// with the `repo` scope: private repositories need it, public ones do not.
+// on the next tick; a host that is not connected is read once it connects. Only private repositories need GitHub sign-in.
 
 import 'dart:async';
 
@@ -18,19 +17,17 @@ import 'package:http/http.dart' as http;
 
 import '../connection_state.dart';
 import '../sessions_state.dart';
-import '../workshop_account_state.dart';
+import 'github_account.dart';
 import 'github_pulls.dart';
 import 'workspace_git.dart';
 
 export 'github_pulls.dart';
 export 'workspace_git.dart' show GitHubRepo, WorkspaceGit;
 
-const pullRequestAccountKey = 'github.pulls.account.v1';
-
 /// Signed in to read private repositories' pull requests (and 5000 requests an
 /// hour instead of 60). Optional: nothing asks for it until a repository needs it.
-final pullRequestAccountProvider = NotifierProvider<WorkshopAccountController, WorkshopAccountState>(
-  () => WorkshopAccountController(storageKey: pullRequestAccountKey, scope: 'repo'),
+final pullRequestAccountProvider = NotifierProvider<GitHubAccountController, GitHubAccountState>(
+  GitHubAccountController.new,
 );
 
 final gitHubHttpClientProvider = Provider<http.Client>((ref) {
@@ -100,7 +97,7 @@ class PullRequestController extends Notifier<PullRequestLookup> {
     final cwd = ref.watch(sessionsProvider.select((s) => _summary(s.value)?.cwd));
     ref.watch(gitHubPullsProvider);
     // Asked once the stored account is back, not once without it and again with it.
-    final restoring = ref.watch(pullRequestAccountProvider.select((s) => s.phase == WorkshopAccountPhase.restoring));
+    final restoring = ref.watch(pullRequestAccountProvider.select((s) => s.phase == GitHubAccountPhase.restoring));
     ref.listen(sessionsProvider.select((s) => _summary(s.value)?.running ?? false), (was, now) {
       if (was == true && !now) unawaited(refresh());
     });
@@ -153,7 +150,7 @@ class PullRequestController extends Notifier<PullRequestLookup> {
     final generation = _generation;
     final client = _client, cwd = _cwd;
     if (client == null || cwd == null || cwd.isEmpty || client.mux.state != DshConnectionState.connected) return;
-    if (ref.read(pullRequestAccountProvider).phase == WorkshopAccountPhase.restoring) return;
+    if (ref.read(pullRequestAccountProvider).phase == GitHubAccountPhase.restoring) return;
     // A backgrounded App asks again when it comes back (onResume).
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;

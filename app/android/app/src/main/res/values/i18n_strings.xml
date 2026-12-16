@@ -9,6 +9,7 @@
     <string name="self_update_wait_confirm">The previous request may still be running in the system installer. Clearing this local record does not cancel it. First check that no installation is in progress. Nothing is installed or retried by clearing this record.</string>
     <string name="self_update_wait_end">Clear waiting record</string>
     <string name="phone_shell_confirm">Run an Android system command (%1$s, UID %2$s). It may change system settings or app data. Screen-control confirmation exemptions do not apply. Allow only this command:\n\n%3$s</string>
+    <string name="phone_root_shell_confirm">Run a Root shell command as root via su -c. App permission mode and screen-control confirmation exemptions do not replace this approval. Allow only this command:\n\n%1$s</string>
     <!-- background -->
     <string name="background_shizuku_missing">No available Shizuku / Sui interface detected</string>
     <string name="background_sui_stopped">The Sui interface is currently unavailable</string>
@@ -116,69 +117,6 @@
     <string name="pairing_error">Couldn’t pair: %1$s</string>
     <string name="pairing_complete">Paired. Go back to the App and tap “Connect”.</string>
     <string name="pairing_result_failure">%1$s\nGo back to the App and tap “Start pairing” to try again, or use “Enter manually”.</string>
-    <!-- pet -->
-    <string name="pet_open_chat">Open chat</string>
-    <string name="pet_more">More</string>
-    <string name="pet_tap_hint">Tap twice to open the chat</string>
-    <string name="pet_snooze">Hide for today</string>
-    <string name="pet_settings">Pet settings</string>
-    <string name="pet_channel">Floating pet</string>
-    <string name="pet_running">Floating pet is on</string>
-    <string name="pet_window_title">DSH pet</string>
-    <string name="pet_label">Pet</string>
-    <string name="pet_open_channel">Open from pet</string>
-    <string name="pet_tap_open">Tap to open</string>
-    <string name="pet_probe_title">Fix sign-in</string>
-    <string name="pet_probe_done">Done</string>
-    <string name="pet_probe_public">A turn finished</string>
-    <string name="pet_ask">Ask</string>
-    <string name="pet_new_chat">New chat</string>
-    <string name="pet_screenshot">Screenshot &amp; ask DSH-Go</string>
-    <string name="pet_wheel_screenshot">Screenshot</string>
-    <string name="pet_wheel_stop">Stop</string>
-    <string name="pet_wheel_hosts">Hosts</string>
-    <string name="pet_wheel_snooze">Hide today</string>
-    <string name="pet_wheel_settings">Settings</string>
-    <!-- Her menu while she stays out of the app (她一直在) -->
-    <string name="pet_companion_talk">Talk with her</string>
-    <string name="pet_companion_hint">Say something to her</string>
-    <string name="pet_companion_typing">She’s typing</string>
-    <string name="pet_companion_room">Open her room</string>
-    <string name="pet_companion_unwatch">Stop watching the screen</string>
-    <string name="pet_companion_watch">Watch the screen with me</string>
-    <string name="pet_companion_tuck">Tuck her to the edge</string>
-    <string name="pet_companion_hide">Hide her for an hour</string>
-    <string name="pet_wheel_talk">Talk</string>
-    <string name="pet_wheel_room">Her room</string>
-    <string name="pet_wheel_unwatch">Look away</string>
-    <string name="pet_wheel_watch">Watch</string>
-    <string name="pet_wheel_tuck">Tuck</string>
-    <string name="pet_wheel_hide">Hide 1 h</string>
-    <string name="pet_companion_unwatched">She stopped watching the screen. Long-press her and pick “Watch the screen with me” to bring it back.</string>
-    <string name="pet_companion_hidden">She’ll be back in an hour</string>
-    <string name="pet_screenshot_unsupported">Screenshots need Android 11 or later.</string>
-    <string name="pet_screenshot_accessibility">Enable DSH-Go accessibility in the App’s phone control settings first.</string>
-    <string name="pet_screenshot_secure">This screen blocks screenshots. DSH-Go won’t bypass its protection.</string>
-    <string name="pet_screenshot_busy">Another screenshot is in progress. Try again shortly.</string>
-    <string name="pet_screenshot_timeout">The screenshot timed out. Try again.</string>
-    <string name="pet_screenshot_failed">Couldn’t capture this screen. Try again.</string>
-    <string name="pet_stop">Stop current task</string>
-    <string name="pet_switch_host">Switch host</string>
-    <string name="pet_ask_hint">Ask something</string>
-    <string name="pet_ask_send">Send</string>
-    <string name="pet_ask_hold_to_talk">Hold to talk</string>
-    <string name="pet_ask_sending">Sending</string>
-    <string name="pet_ask_failed">Not sent</string>
-    <string name="pet_ask_listening">Listening. Let go to finish</string>
-    <string name="pet_ask_transcribing">Transcribing</string>
-    <string name="pet_ask_not_heard">Didn’t catch that</string>
-    <string name="pet_ask_voice_missing">Download the voice model in the app first</string>
-    <string name="pet_ask_voice_off">Voice needs this phone’s engine running</string>
-    <string name="pet_ask_mic_permission">Allow the microphone in the app first</string>
-    <string name="pet_ask_mic_failed">Couldn’t open the microphone</string>
-    <string name="pet_go_answer">Answer</string>
-    <string name="pet_go_review">Review</string>
-    <string name="pet_answer_failed">Didn’t go through. Open the app</string>
     <!-- phone -->
     <string name="phone_running">DSH is controlling the phone</string>
     <string name="phone_a11y_connecting">Accessibility hasn’t connected. Wait a few seconds, or turn it off and on in Settings.</string>
@@ -314,15 +252,6 @@
     <string name="service_stop">Stop engine</string>
     <string name="service_package_checksum_failed">Runtime verification failed (SHA-256 mismatch). Reinstall the app</string>
     <string name="service_storage_insufficient">Not enough storage: about %1$s MB needed, %2$s MB available</string>
-    <!-- voice call -->
-    <string name="voice_call_channel">Voice call</string>
-    <string name="voice_call_channel_description">Ongoing notification while a voice call runs in the background</string>
-    <string name="voice_call_title">Voice call</string>
-    <string name="voice_call_running">In call · Tap to return</string>
-    <string name="voice_call_muted">Muted · Tap to return</string>
-    <string name="voice_call_mute">Mute</string>
-    <string name="voice_call_unmute">Unmute</string>
-    <string name="voice_call_hang_up">Hang up</string>
     <!-- share -->
     <string name="share_file">File</string>
     <string name="share_image">Image</string>

@@ -136,8 +136,6 @@ A terminal failure **sticks**: the client stops reconnecting, so it never fights
 
 `listSessions()` still returns all sessions. `listSessionsFor` uses the top-level `archivedFilter` only on compatible Hosts, including through transfer. Without session events, Go refreshes visible foreground lists while connected. Plain `/compact` uses `remote.compaction.async.v1` where available. Persist the request before submitting; recover an accepted request without an operation ID for at most 120 seconds using the same ID. Once assigned, only observe or explicitly cancel the operation.
 
-`speech/transcribe` defaults to 180 seconds plus transfer time for long recordings. An explicit deadline bounds the whole audio transfer. `speech/follow` is a stream, not a unary call. In Go, the user selects the connected Host explicitly in voice settings. Automatic phone recognition and switching Hosts do not grant permission to send audio to a new recognizer.
-
 ### Workspace file transfers
 
 For a prompt, `tryStagePromptFile` can obtain a `fileUploads/upload` receipt bound to the receiving session. Only use a nonempty receipt in that session. Select a workspace upload before dispatch for files above 30 MiB or when the envelope needs unavailable transfer support. Only positive evidence of a missing endpoint permits switching paths afterwards; lost replies and missing receipts do not.

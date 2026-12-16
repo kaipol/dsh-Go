@@ -9,6 +9,7 @@ import 'package:dsh_app/remote/relay/relay_backend.dart';
 import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:dsh_remote/dsh_remote.dart' as remote;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_relay.dart';
@@ -27,6 +28,14 @@ class _StatefulRelay extends FakeRelayBackend {
     connects++;
     return super.connectHost(host, onState: onState);
   }
+}
+
+class _FailingStore extends MemorySecretStore {
+  _FailingStore(this.error);
+  final PlatformException error;
+
+  @override
+  Future<String?> read(String key) async => throw error;
 }
 
 void main() {
@@ -106,6 +115,31 @@ void main() {
       expect(DshRemoteRelayBackend.normalizeServer('http://192.168.1.5:8080'), 'http://192.168.1.5:8080');
       expect(() => DshRemoteRelayBackend.normalizeServer('http://example.com'), throwsA(isA<HostLinkError>()));
       expect(() => DshRemoteRelayBackend.normalizeServer('https://x.com/path'), throwsA(isA<HostLinkError>()));
+    });
+
+    test('unreadable device credentials report a permanent failure without exposing native details', () async {
+      final storage = _FailingStore(
+        PlatformException(code: 'Exception encountered', details: 'javax.crypto.AEADBadTagException: native details'),
+      );
+      final backend = DshRemoteRelayBackend(secrets: storage);
+      addTearDown(backend.close);
+      await expectLater(
+        backend.currentUser(),
+        throwsA(
+          isA<HostLinkError>()
+              .having((error) => error.kind, 'kind', HostLinkErrorKind.other)
+              .having((error) => error.retryable, 'retryable', isFalse)
+              .having((error) => error.detail, 'detail', contains('SECRETS_UNREADABLE'))
+              .having((error) => error.toString(), 'safe message', isNot(contains('native details'))),
+        ),
+      );
+    });
+
+    test('transient device storage errors propagate without becoming missing credentials', () async {
+      final error = PlatformException(code: 'Exception encountered', details: 'java.io.IOException');
+      final backend = DshRemoteRelayBackend(secrets: _FailingStore(error));
+      addTearDown(backend.close);
+      await expectLater(backend.currentUser(), throwsA(same(error)));
     });
 
     test('first-use trust pins only the fingerprint the person confirmed', () {

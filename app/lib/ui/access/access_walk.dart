@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/access_state.dart';
-import '../../state/android_features.dart';
 import '../../state/phone_state.dart';
 import '../onboarding/onboarding_scaffold.dart';
 import '../phone/phone_disclosure_sheet.dart';
@@ -191,7 +190,7 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
       return;
     }
     // A system dialog answers when the call returns.
-    if (item.dialogOn(ref.read(operatingSystemProvider))) await _onResume();
+    if (item.dialogOn()) await _onResume();
   }
 
   Future<void> _confirmVendor(AccessItem item) async {
@@ -283,9 +282,7 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
       if (item.vendor && tries > 0)
         (l10n.accessOpenAgain, () => unawaited(_go(item)))
       else if (restricted != null)
-        (l10n.accessRestrictedHelp, () => _push(const RestrictedSettingsGuidePage()))
-      else if (item == AccessItem.overlay && tries > 0 && (readings.sdk ?? 33) >= 33 && !readings.overlayBlocked)
-        (l10n.accessOverlayGreyed, () => _push(const RestrictedSettingsGuidePage(target: RestrictedTarget.overlay))),
+        (l10n.accessRestrictedHelp, () => _push(const RestrictedSettingsGuidePage())),
       skip,
     ];
 
@@ -299,7 +296,7 @@ class _AccessWalkState extends ConsumerState<AccessWalk> {
           child: AccessHeader(
             icon: item.icon,
             title: item.title(l10n, vendor: widget.vendor ?? readings.vendor),
-            message: item.why(l10n, os: ref.read(operatingSystemProvider)),
+            message: item.why(l10n),
             counter: counter,
             done: done,
           ),

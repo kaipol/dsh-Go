@@ -1,0 +1,9 @@
+--- a/node_modules/@deepseek-ai/dsh/package.json
++++ b/node_modules/@deepseek-ai/dsh/package.json
+@@ -102,6 +102,5 @@
+     "@deepseek-ai/dsh-atomic-write": "0.3.0-rc.1",
+     "@deepseek-ai/dsh-agent-preset": "0.3.0-rc.1",
+-    "@deepseek-ai/dsh-experimental-voice-input-bundle": "0.3.0-rc.1",
+     "@deepseek-ai/dsh-read-aloud-bundle": "0.3.0-rc.1",
+     "@deepseek-ai/dsh-experimental-auto-review": "0.3.0-rc.1",
+     "@deepseek-ai/dsh-experimental-cot-translation-bundle": "0.3.0-rc.1",

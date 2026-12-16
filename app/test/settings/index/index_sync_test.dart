@@ -9,16 +9,17 @@ import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/account_state.dart';
+import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/balance_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
+import 'package:dsh_app/state/update_state.dart';
 import 'package:dsh_app/ui/engine/engine_screen.dart';
 import 'package:dsh_app/ui/engine_settings/engine_settings_hub.dart';
 import 'package:dsh_app/ui/engine_settings/runtime_settings_pages.dart';
 import 'package:dsh_app/ui/engine_settings/subagent_settings_page.dart';
 import 'package:dsh_app/ui/engine_settings/web_search_page.dart';
 import 'package:dsh_app/ui/features/permission_page.dart';
-import 'package:dsh_app/ui/pets/pet_settings_page.dart';
 import 'package:dsh_app/ui/common/list_page_row.dart';
 import 'package:dsh_app/ui/phone/phone_control_screen.dart';
 import 'package:dsh_app/ui/phone/phone_widgets.dart';
@@ -33,9 +34,9 @@ import 'package:dsh_app/ui/settings/performance_page.dart';
 import 'package:dsh_app/ui/settings/personalization_page.dart';
 import 'package:dsh_app/ui/settings/privacy_page.dart';
 import 'package:dsh_app/ui/settings/settings_screen.dart';
-import 'package:dsh_app/state/app_info.dart';
 import 'package:dsh_app/ui/settings/index/spots.dart';
 import 'package:dsh_app/ui/settings/settings_widgets.dart';
+import 'package:dsh_app/ui/settings/voice_settings_page.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,17 +49,15 @@ import '../../engine_settings/support.dart' as engine;
 import '../../phone/harness.dart';
 import '../../plugins/support/fake_plugin_host.dart';
 import '../../providers/support.dart' as providers;
+import '../../safe_mode/support.dart' show FakeBridge;
 import '../../shell/golden_harness.dart';
+import '../../update/support.dart' show FakeInstaller;
 
 /// Rows that carry no spot on purpose, by page: a choice in a list (the
 /// list's spot covers it) or a row that only shows for a moment.
 final Map<SettingsPageId, List<String Function(L10n)>> _unlisted = {
-  // 鲸屿 opens a 3D keepsake, not a setting to look up.
-  SettingsPageId.hub: [(l) => l.whaleIslandSettingsEntryTitle],
   // The author's profiles are links, not settings to look up.
   SettingsPageId.about: [
-    (l) => l.whaleIslandSettingsEntryTitle,
-    (_) => AppInfo.author,
     (l) => l.hubAboutWebsite,
     (l) => l.hubAboutBilibili,
     (l) => l.hubAboutX,
@@ -70,7 +69,7 @@ final Map<SettingsPageId, List<String Function(L10n)>> _unlisted = {
     (l) => l.performanceLight,
     (l) => l.performanceFollowMode,
   ],
-  SettingsPageId.pets: [(l) => l.botsPetShowNow, (l) => l.botsPetSwitchDisabled, (l) => l.botsPetHiddenToday],
+  SettingsPageId.background: [(l) => l.backgroundProtectionAudio, (l) => l.backgroundProtectionLocation],
   SettingsPageId.remote: [(l) => l.remoteWebConsole],
 };
 
@@ -89,7 +88,6 @@ const _sections = {
   'wallpaper',
   'permission-current',
   'permission-default',
-  'slim-mode',
   'ui-mode',
   'quick-panel',
   'table-tint',
@@ -196,7 +194,13 @@ Future<void> _app(WidgetTester tester, Widget home, List<Override> overrides) as
   tester.view.padding = const FakeViewPadding(top: 64, bottom: 48);
   tester.view.viewPadding = const FakeViewPadding(top: 64, bottom: 48);
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(goldenApp(home: home, brightness: Brightness.light, overrides: overrides));
+  await tester.pumpWidget(
+    goldenApp(
+      home: home,
+      brightness: Brightness.light,
+      overrides: [operatingSystemProvider.overrideWithValue('android'), ...overrides],
+    ),
+  );
   for (var i = 0; i < 4; i++) {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -229,8 +233,6 @@ void main() {
           ),
         ],
       ),
-      // HarmonyOS's own pages: 系统操作 stands in for 手机操控, Linux 环境 is extra.
-      absent: {'page:systemActions', 'page:linuxEnvironment'},
     );
   });
 
@@ -245,21 +247,20 @@ void main() {
   });
 
   testWidgets('关于 DSH Go', (tester) async {
-    await _check(tester, SettingsPageId.about, () => _app(tester, const AboutPage(), _running()));
+    await _check(
+      tester,
+      SettingsPageId.about,
+      () =>
+          _app(tester, const AboutPage(), [..._running(), updateInstallerProvider.overrideWithValue(FakeInstaller())]),
+    );
   });
 
   testWidgets('主题', (tester) async {
     await _check(tester, SettingsPageId.appearance, () => _app(tester, const AppearancePage(), _running()));
   });
 
-  testWidgets('宠物', (tester) async {
-    await _check(
-      tester,
-      SettingsPageId.pets,
-      () => _app(tester, const PetSettingsPage(), _running()),
-      // Once 「App 外显示」 is on.
-      absent: {'pet-display-when', 'pet-overlay-fade', 'pet-overlay-shows', 'pet-overlay-framing'},
-    );
+  testWidgets('朗读', (tester) async {
+    await _check(tester, SettingsPageId.voice, () => _app(tester, const VoiceSettingsPage(), _running()));
   });
 
   testWidgets('性能', (tester) async {
@@ -300,6 +301,7 @@ void main() {
       tester,
       SettingsPageId.engine,
       () => _app(tester, const EngineScreen(), [
+        runtimeBridgeProvider.overrideWithValue(FakeBridge()),
         localRuntimeProvider.overrideWith(() => FakeRuntime(LocalRuntimeState(loaded: true, status: androidRunning))),
         settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
       ]),
@@ -367,8 +369,8 @@ void main() {
       tester,
       SettingsPageId.remote,
       () => _app(tester, const RemoteScreen(), _running()),
-      // Once there is a host to come back to; 直连优先 once signed in to DSH Remote.
-      absent: {'remote-auto-connect', 'remote-direct'},
+      // Only once there is a host to come back to.
+      absent: {'remote-auto-connect'},
     );
   });
 

@@ -4,7 +4,6 @@
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind, kLongPressTimeout, kPrimaryButton, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -201,12 +200,8 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
   /// the next printable key.
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
     final hardware = HardwareKeyboard.instance;
-    final apple = defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.macOS;
-    final clipboardModifier = apple
-        ? hardware.isMetaPressed && !hardware.isControlPressed
-        : hardware.isControlPressed && !hardware.isMetaPressed;
-    if (clipboardModifier && !hardware.isAltPressed) {
-      final copy = event.logicalKey == LogicalKeyboardKey.keyC && (apple || hardware.isShiftPressed);
+    if (hardware.isControlPressed && !hardware.isMetaPressed && !hardware.isAltPressed) {
+      final copy = event.logicalKey == LogicalKeyboardKey.keyC && hardware.isShiftPressed;
       final paste = event.logicalKey == LogicalKeyboardKey.keyV;
       if (copy || paste) {
         // Pasting is terminal input. Let the IME finish before inserting it,
@@ -329,7 +324,7 @@ class TerminalScreenState extends ConsumerState<TerminalScreen> with FieldPaste<
       // A new composition can start while the system owns the clipboard read.
       if (!mounted || _pasteRequest != request || _imeComposing || !_ownsInput(terminal)) return;
       if (text == null || text.isEmpty) {
-        if (ref.read(operatingSystemProvider) != 'ohos') showBriefNotice(context, appL10n.statePasteEmpty);
+        showBriefNotice(context, appL10n.statePasteEmpty);
         return;
       }
       _selection.clearSelection();

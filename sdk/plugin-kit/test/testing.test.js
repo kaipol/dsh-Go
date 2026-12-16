@@ -133,7 +133,9 @@ test('deferred results: pending at once, done later, only the deferred whitelist
   assert.match(settled.issues[0].message, /not allowed in a deferred result/)
 })
 
-test('deferred results: timeout aborts the work; at most 2 pending', async () => {
+test('deferred results: timeout aborts the work; at most 2 pending', async (t) => {
+  // Deferred timers are unref'ed so an idle host can exit.
+  t.mock.timers.enable({ apis: ['setTimeout'] })
   const host = createTestHost({ pkg: pkg(manifest), dir: '/nonexistent' })
   let aborted = 0
   host.ctx.inject(['dshGo'], (ctx) => ctx.dshGo.on('dyn', () => ({
@@ -143,6 +145,7 @@ test('deferred results: timeout aborts the work; at most 2 pending', async () =>
   const a = await host.invoke('dyn')
   await host.invoke('dyn')
   await assert.rejects(host.invoke('dyn'), { status: 429, code: 'too-many-pending' })
+  t.mock.timers.tick(1000)
   assert.deepEqual(await a.settled, { t: 'void', reason: 'timeout' })
   host.dispose()
   assert.equal(aborted, 2)

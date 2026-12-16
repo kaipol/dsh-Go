@@ -5,11 +5,12 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Build
 import android.os.Handler
-import io.github.ccch1mneyyy.dsh_app.nativemedia.SpeechGate
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 /**
  * One stream of raw PCM16 mono audio played as it arrives (DeepSeek's TTS sends 24 kHz little-endian
@@ -18,16 +19,13 @@ import kotlin.math.min
  *
  * [end] means nothing more is coming: the stream reports [Listener.onDone] once the last sample has
  * actually played (a little silence after it makes even a very short line start). [write] answers
- * how many bytes wait to be played, so the app holds back when it runs far ahead of playback. [stop] silences it at once (from any thread); a stopped stream reports nothing
- * more after [Listener.onStopped]. The writer thread owns the track and releases it.
- *
- * With [levels] on, it reports how loud each 40 ms is, timed to when that audio is heard (for a mouth
- * or a speaking indicator).
+ * how many bytes wait to be played, so the app holds back when it runs far ahead of playback.
+ * [stop] silences it at once (from any thread). The writer thread owns the track and releases it.
+ * With [levels] on, each 40 ms reading is timed to when that audio is heard.
  */
 class PcmStream(
     val id: String,
     private val rate: Int,
-    val call: Boolean,
     private val levels: Boolean,
     private val main: Handler,
     private val listener: Listener,
@@ -61,7 +59,7 @@ class PcmStream(
             AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(if (call) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA)
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build(),
                 )
@@ -218,9 +216,20 @@ class PcmStream(
         for (k in samples.indices) {
             samples[k] = ((bytes[2 * k].toInt() and 0xFF) or (bytes[2 * k + 1].toInt() shl 8)).toShort()
         }
-        val db = SpeechGate.levelOf(samples, samples.size)
+        val db = levelOf(samples, samples.size)
         // −50 dBFS and below is closed; −10 dBFS is wide open.
         return ((db + 50.0) / 40.0).coerceIn(0.0, 1.0)
+    }
+
+    private fun levelOf(samples: ShortArray, count: Int): Double {
+        if (count <= 0) return -100.0
+        var sum = 0.0
+        for (i in 0 until count) {
+            val sample = samples[i].toDouble()
+            sum += sample * sample
+        }
+        val rms = sqrt(sum / count) / 32768.0
+        return if (rms <= 1e-5) -100.0 else 20 * log10(rms)
     }
 
     private companion object {

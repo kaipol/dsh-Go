@@ -19,15 +19,7 @@ Map<String, Object?> diagnosticsAnalysisFacts(DiagnosticsSnapshot s) {
   return {
     'generatedAt': s.at.toUtc().toIso8601String(),
     'app': fields(s.native.app, ['versionName', 'versionCode', 'abi']),
-    'device': fields(s.native.device, [
-      'manufacturer',
-      'model',
-      'android',
-      'sdkInt',
-      'platform',
-      'osVersion',
-      'apiVersion',
-    ]),
+    'device': fields(s.native.device, ['manufacturer', 'model', 'android', 'sdkInt']),
     'runtime': {
       'phase': s.status.phase.name,
       'mode': s.status.mode.name,
@@ -58,7 +50,6 @@ Map<String, String> diagnosticsSections(DiagnosticsSnapshot s) {
       'appErrors': evidence['appErrors'] ?? const [],
     }),
     'voice': section({
-      'recognizer': voiceDiagnosticsFacts(s.native.voice),
       'availability': (evidence['availability'] as Map?)?['voiceStages'] ?? 'unavailable',
       'voiceStages': evidence['voiceStages'] ?? const [],
     }),

@@ -85,7 +85,6 @@ void main() {
         // Deliberately shuffled: the menu keeps its own order.
         actions: const [
           MessageAction.branch,
-          MessageAction.share,
           MessageAction.copy,
           MessageAction.regenerate,
           MessageAction.quote,
@@ -96,7 +95,7 @@ void main() {
     );
     final groups = find.byType(SheetGroup);
     expect(groups, findsNWidgets(2));
-    expect(_labels(tester, groups.at(0)), ['复制', '选择文字', '引用', '分享']);
+    expect(_labels(tester, groups.at(0)), ['复制', '选择文字', '引用']);
     expect(_labels(tester, groups.at(1)), ['重新回答', '从这里分叉']);
     // The preview drops Markdown marks.
     expect(find.textContaining('是超时重试多发了一次请求'), findsOneWidget);
@@ -131,7 +130,7 @@ void main() {
     expect(find.byType(SheetGroup), findsOneWidget);
   });
 
-  testWidgets('a picture\'s menu: its thumbnail and name, save and share', (tester) async {
+  testWidgets('a picture\'s menu: its thumbnail and name, save', (tester) async {
     final result = <Object?>[];
     await _host(
       tester,
@@ -140,7 +139,7 @@ void main() {
     );
     await _decodeImages(tester);
     expect(find.text('chart.png'), findsOneWidget);
-    expect(_labels(tester, find.byType(SheetGroup)), ['保存到相册', '分享']);
+    expect(_labels(tester, find.byType(SheetGroup)), ['保存到相册']);
     await tester.tap(find.widgetWithText(SettingsTile, '保存到相册'));
     await tester.pumpAndSettle();
     expect(result, [ImageAction.save]);
@@ -204,36 +203,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('引用'), findsNothing);
   });
-
-  for (final brightness in Brightness.values) {
-    testWidgets('golden: a reply\'s menu (${brightness.name})', (tester) async {
-      await _host(
-        tester,
-        brightness: brightness,
-        (context) => showMessageMenu(
-          context,
-          text: _reply,
-          actions: const [
-            MessageAction.copy,
-            MessageAction.selectText,
-            MessageAction.quote,
-            MessageAction.share,
-            MessageAction.regenerate,
-            MessageAction.branch,
-          ],
-        ),
-      );
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/message_menu_${brightness.name}.png'));
-    });
-
-    testWidgets('golden: a picture\'s menu (${brightness.name})', (tester) async {
-      await _host(
-        tester,
-        brightness: brightness,
-        (context) => showImageMenu(context, image: _pixel, name: 'chart.png'),
-      );
-      await _decodeImages(tester);
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/image_menu_${brightness.name}.png'));
-    });
-  }
 }

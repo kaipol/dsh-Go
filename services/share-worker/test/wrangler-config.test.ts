@@ -2,9 +2,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseJsonc } from '../scripts/workshop-e2e-support.mjs';
+import { parseJsonc } from '../scripts/jsonc.mjs';
 
 const worker = fileURLToPath(new URL('..', import.meta.url));
 const cli = fileURLToPath(new URL('../scripts/wrangler-config.mjs', import.meta.url));
@@ -12,11 +12,10 @@ const directories: string[] = [];
 const original = {
   name: 'local-config-test', account_id: '1'.repeat(32), main: 'src/index.ts',
   routes: [{ pattern: 'first.example', custom_domain: true }, { pattern: 'second.example', custom_domain: true }],
-  build: { command: 'node scripts/build-site.mjs' }, assets: { directory: './public', binding: 'ASSETS' },
+  build: { command: 'node scripts/build-site.mjs' }, assets: { directory: './public' },
   kv_namespaces: [{ binding: 'OTHER', id: '2'.repeat(32) }, { binding: 'QUOTA', id: '3'.repeat(32), preview_id: '4'.repeat(32) }],
-  durable_objects: { bindings: [{ name: 'BLIND_MAILBOX', class_name: 'BlindMailbox' }] },
-  migrations: [{ tag: 'v5', new_sqlite_classes: ['BlindMailbox', 'FishMailQuota'] }],
-  analytics_engine_datasets: [{ binding: 'USAGE_V4', dataset: 'local_usage_v4' }],
+  durable_objects: { bindings: [{ name: 'BETA_GUARD', class_name: 'BetaGuard' }] },
+  migrations: [{ tag: 'v1', new_sqlite_classes: ['BetaGuard'] }],
   vars: { WINDOWS_PATH: 'C:\\Users\\名字\\folder with spaces\\,}file', URL: 'https://example.test/a/*literal*/,]' },
 };
 
@@ -27,7 +26,7 @@ function fixture() {
   const source = '// Windows line endings\r\n' + JSON.stringify(original, null, 2).replace(/\n/g, '\r\n');
   writeFileSync(config, source);
   // The direct Node entry must work without a shell, jq, python, or mktemp on PATH.
-  const env = { ...process.env, PATH: '', CF_ACCOUNT_ID: '', CF_KV_QUOTA_ID: '', ANALYTICS: '',
+  const env = { ...process.env, PATH: '', CF_ACCOUNT_ID: '', CF_KV_QUOTA_ID: '',
     CF_ACCOUNT_ID_FILE: join(directory, 'missing-account'), CF_KV_QUOTA_ID_FILE: join(directory, 'missing-quota') };
   return { directory, config, source, env };
 }
@@ -42,6 +41,18 @@ function generate(f: ReturnType<typeof fixture>, extra: Record<string, string> =
 }
 
 afterEach(() => { for (const path of directories.splice(0)) rmSync(path, { recursive: true, force: true }); });
+
+it('keeps beta and plugin-market bindings while retiring removed analytics and companion Durable Objects', () => {
+  const config = parseJsonc(readFileSync(join(worker, 'wrangler.jsonc'), 'utf8'));
+  expect(config.durable_objects.bindings.map((binding: { name: string }) => binding.name).sort()).toEqual(['BETA_GUARD', 'MARKET_STATS']);
+  expect(config).not.toHaveProperty('analytics_engine_datasets');
+  expect(config.assets).not.toHaveProperty('binding');
+  expect(config.assets.run_worker_first).toEqual(expect.arrayContaining(['/api/*', '/beta/*', '/download/*', '/market/*', '/p/*']));
+  expect(config.assets.run_worker_first).not.toContain('/c/*');
+  expect(config.assets.run_worker_first).not.toContain('/share/*');
+  expect(config.migrations.at(-1)).toEqual({ tag: 'v6', new_sqlite_classes: ['MarketStats'] });
+  for (const migration of config.migrations) expect(migration).not.toHaveProperty('deleted_classes');
+});
 
 describe('shared JSONC parser', () => {
   it('keeps escaped Windows paths and comma/comment-like strings with CRLF and block comments', () => {
@@ -94,15 +105,6 @@ describe('Node Wrangler configuration', () => {
     expect(result.kv_namespaces[1].id).toBe(' quota ');
   });
 
-  it('removes only analytics datasets for ANALYTICS=0', () => {
-    const { analytics_engine_datasets: _, ...expected } = original;
-    expect(generate(fixture(), { ANALYTICS: '0' }).value).toEqual(expected);
-  });
-
-  it.each(['', '1', 'false', '00'])('keeps analytics for ANALYTICS=%j', analytics => {
-    expect(generate(fixture(), { ANALYTICS: analytics }).value).toEqual(original);
-  });
-
   it.each(['', 'first.example', 'second.example', 'chosen.example'])('preserves the explicit legacy HOST=%j rule', host => {
     const f = fixture(), result = generate(f, {}, ['--config', f.config, '--host', host]).value;
     expect(result).toEqual({ ...original, routes: !host || host === 'first.example' ? original.routes : [{ pattern: host, custom_domain: true }] });
@@ -126,14 +128,13 @@ describe('Node Wrangler configuration', () => {
 
   it.skipIf(process.platform === 'win32')('passes source-time ID overrides from the existing shell caller and cleans up on exit', () => {
     const f = fixture();
-    const output = execFileSync('bash', ['-c', 'set -e\nsource "$1"\nACCOUNT="$2"\nKV_ID="$3"\nANALYTICS=0\nwrangler_config\nprintf "%s\\n" "$WRANGLER_CONFIG"\n"$4" -e \'process.stdout.write(require("node:fs").readFileSync(process.argv[1], "utf8"))\' "$WRANGLER_CONFIG"',
+    const output = execFileSync('bash', ['-c', 'set -e\nsource "$1"\nACCOUNT="$2"\nKV_ID="$3"\nwrangler_config\nprintf "%s\\n" "$WRANGLER_CONFIG"\n"$4" -e \'process.stdout.write(require("node:fs").readFileSync(process.argv[1], "utf8"))\' "$WRANGLER_CONFIG"',
       'config-test', join(worker, 'scripts/cloudflare.sh'), 'b'.repeat(32), 'c'.repeat(32), process.execPath],
     { cwd: worker, env: { ...f.env, PATH: process.env.PATH, CF_ACCOUNT_ID: 'd'.repeat(32), CF_KV_QUOTA_ID: 'e'.repeat(32) }, encoding: 'utf8' });
     const newline = output.indexOf('\n'), path = output.slice(0, newline), result = JSON.parse(output.slice(newline + 1));
     expect(result.account_id).toBe('b'.repeat(32));
     expect(result.kv_namespaces.find((entry: { binding: string }) => entry.binding === 'QUOTA').id).toBe('c'.repeat(32));
     expect(result.routes).toEqual([{ pattern: 'go.chimneys.ai', custom_domain: true }, { pattern: 'go.dshtui.com', custom_domain: true }]);
-    expect(result).not.toHaveProperty('analytics_engine_datasets');
     expect(existsSync(path)).toBe(false);
   });
 });

@@ -74,5 +74,21 @@
   "commonUpdate": "Update",
   "commonViewLogs": "View logs",
   "commonItemCount": "{count, plural, =1{1 item} other{{count} items}}",
-  "commonMonthDay": "{month, select, 1{Jan} 2{Feb} 3{Mar} 4{Apr} 5{May} 6{Jun} 7{Jul} 8{Aug} 9{Sep} 10{Oct} 11{Nov} 12{Dec} other{{month}}} {day}"
+  "commonMonthDay": "{month, select, 1{Jan} 2{Feb} 3{Mar} 4{Apr} 5{May} 6{Jun} 7{Jul} 8{Aug} 9{Sep} 10{Oct} 11{Nov} 12{Dec} other{{month}}} {day}",
+  "commonTimeJustNow": "Just now",
+  "commonTimeMinutesAgo": "{count, plural, =1{1 min ago} other{{count} min ago}}",
+  "commonTimeHoursAgo": "{count, plural, =1{1 h ago} other{{count} h ago}}",
+  "commonTimeDaysAgo": "{count, plural, =1{1 day ago} other{{count} days ago}}",
+  "commonTimeYearDate": "{month, select, 1{Jan} 2{Feb} 3{Mar} 4{Apr} 5{May} 6{Jun} 7{Jul} 8{Aug} 9{Sep} 10{Oct} 11{Nov} 12{Dec} other{{month}}} {day}, {year}",
+  "commonNumberRange": "Enter a number from {min} to {max}",
+  "@commonNumberRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  }
 }

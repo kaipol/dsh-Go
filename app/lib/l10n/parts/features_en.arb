@@ -333,7 +333,6 @@
   "featuresExportSubtitle": "A ZIP for feedback or backup",
   "featuresExportUnavailable": "Can’t export over this connection",
   "featuresExportRemoteHint": "Logs aren’t available over DSH Remote. Export them from DSH Web on your computer.",
-  "featuresExportShareHint": "Attach to feedback or send to yourself",
   "featuresExportSaveDownloads": "Save to Downloads",
   "featuresExportDownloadsHint": "Save in Downloads/DSH-Go",
   "featuresExportContents": "All records and attachments from this chat and its subagents",

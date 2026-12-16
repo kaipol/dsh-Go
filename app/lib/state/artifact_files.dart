@@ -1,5 +1,4 @@
-// Getting a chat artifact onto the phone and handing it to the platform
-// (open, share, save to Downloads).
+// Getting a chat artifact onto the phone (open and save to Downloads).
 
 import 'dart:async';
 import 'dart:convert';
@@ -11,15 +10,13 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../l10n/l10n.dart';
-import 'android_features.dart' show operatingSystemProvider;
 import 'artifacts.dart';
 import 'connection_state.dart';
 import 'image_snapshots.dart';
 
-/// Largest file fetched from a remote Host for open / share / save.
+/// Largest file fetched from a remote Host for open / save.
 const maxRemoteArtifactBytes = 300 * 1024 * 1024;
 
 /// Largest remote image fetched just to draw a thumbnail.
@@ -64,27 +61,20 @@ String artifactErrorText(Object error) {
 /// environment, or in shared storage): Android gets them in place. A remote
 /// Host's file is downloaded once into the app cache (`artifacts/`), keyed by
 /// Host, session and path, and fetched again when the Host reports a new
-/// version. HarmonyOS logical workspace files use the same Session-aware
-/// byte service because their logical paths are not platform file paths.
+/// version.
 class ArtifactFiles {
   ArtifactFiles({
     required this.connection,
     required this.channel,
-    Future<void> Function(ShareParams params)? share,
     Future<Directory> Function()? cacheRoot,
     ImageSnapshots? snapshots,
-    String? operatingSystem,
-  }) : _share = share ?? _systemShare,
-       _cacheRoot = cacheRoot ?? getTemporaryDirectory,
-       snapshots = snapshots ?? ImageSnapshots(root: cacheRoot),
-       _operatingSystem = operatingSystem ?? Platform.operatingSystem;
+  }) : _cacheRoot = cacheRoot ?? getTemporaryDirectory,
+       snapshots = snapshots ?? ImageSnapshots(root: cacheRoot);
 
   final HostConnection? connection;
   final FilesChannel channel;
   final ImageSnapshots snapshots;
-  final Future<void> Function(ShareParams params) _share;
   final Future<Directory> Function() _cacheRoot;
-  final String _operatingSystem;
 
   // Serializes the 2-step async publish (rename target + write .version) per
   // artifact cache directory so concurrent downloads never pair one version's
@@ -103,13 +93,9 @@ class ArtifactFiles {
     return run;
   }
 
-  static Future<void> _systemShare(ShareParams params) async {
-    await SharePlus.instance.share(params);
-  }
-
   bool get isLocal => connection?.isLocal ?? false;
 
-  /// Whether open / share / save can get at the file at all.
+  /// Whether open / save can get at the file at all.
   bool get canFetch {
     final conn = connection;
     return conn != null && (conn.isLocal || conn.client.canReadFileBytes);
@@ -193,8 +179,7 @@ class ArtifactFiles {
           bytes.add(chunk);
         }
 
-        final sessionCopy = conn.isLocal && _operatingSystem == 'ohos' && artifact.path.startsWith('/workspaces/');
-        if (conn.isLocal && !sessionCopy) {
+        if (conn.isLocal) {
           final host = await channel.resolveGuest(artifact.path);
           if (host == null) throw const ArtifactError('missing');
           final file = File(host);
@@ -230,10 +215,7 @@ class ArtifactFiles {
   }) async {
     final conn = connection;
     if (conn == null) throw const ArtifactError('offline');
-    // This prefix selects a transport, not authority. The existing Session
-    // file service still resolves the path and checks its workspace grant.
-    final sessionCopy = conn.isLocal && _operatingSystem == 'ohos' && artifact.path.startsWith('/workspaces/');
-    if (conn.isLocal && !sessionCopy) {
+    if (conn.isLocal) {
       if (asked) {
         // The service's answer is the grant; the bytes are then read directly.
         final stat = prefetchedStat ?? await conn.client.statFile(sessionId, artifact.path);
@@ -286,7 +268,6 @@ class ArtifactFiles {
               ? null
               : (received, total) => onProgress(total == null || total == 0 ? null : received / total),
         );
-        if (sessionCopy) await sink.flush();
       } finally {
         await sink.close();
       }
@@ -302,61 +283,20 @@ class ArtifactFiles {
     }
   }
 
-  Future<T> _fileAction<T>(
+  Future<void> open(
     String sessionId,
-    Artifact artifact,
-    Future<T> Function(File) action, {
+    Artifact artifact, {
+    bool chooser = false,
     void Function(double?)? onProgress,
   }) async {
-    final source = await materialize(sessionId, artifact, onProgress: onProgress);
-    if (_operatingSystem != 'ohos' || !artifact.snapshotImage || artifact.kind != ArtifactKind.image) {
-      return action(source);
-    }
-    // Harmony admits cache/temp inputs, not the durable support-directory store.
-    // Open/share make their own native copies; save reads before replying. Keep
-    // this bridge copy until that Future settles, not for the external reader.
-    final root = await _cacheRoot();
-    await root.create(recursive: true);
-    final directory = await root.createTemp('image-snapshot-export-');
-    try {
-      final file = await source.copy('${directory.path}/${_safeName(artifact.name)}');
-      return await action(file);
-    } finally {
-      await directory.delete(recursive: true);
-    }
+    final file = await materialize(sessionId, artifact, onProgress: onProgress);
+    await channel.open(file.path, name: artifact.name, mime: artifact.mimeType, chooser: chooser);
   }
 
-  /// Opens [artifact] in the app Android picks for its type ([chooser]: the
-  /// person picks).
-  Future<void> open(String sessionId, Artifact artifact, {bool chooser = false, void Function(double?)? onProgress}) =>
-      _fileAction(
-        sessionId,
-        artifact,
-        (file) => channel.open(file.path, name: artifact.name, mime: artifact.mimeType, chooser: chooser),
-        onProgress: onProgress,
-      );
-
-  /// The system share sheet with the file.
-  Future<void> share(String sessionId, Artifact artifact, {void Function(double?)? onProgress}) => _fileAction(
-    sessionId,
-    artifact,
-    (file) => _share(
-      ShareParams(
-        files: [XFile(file.path, mimeType: artifact.mimeType, name: artifact.name)],
-        fileNameOverrides: [artifact.name],
-      ),
-    ),
-    onProgress: onProgress,
-  );
-
-  /// Copies the file into the phone's public Downloads; returns where.
-  Future<String> saveToDownloads(String sessionId, Artifact artifact, {void Function(double?)? onProgress}) =>
-      _fileAction(
-        sessionId,
-        artifact,
-        (file) => channel.saveToDownloads(file.path, name: artifact.name, mime: artifact.mimeType),
-        onProgress: onProgress,
-      );
+  Future<String> saveToDownloads(String sessionId, Artifact artifact, {void Function(double?)? onProgress}) async {
+    final file = await materialize(sessionId, artifact, onProgress: onProgress);
+    return channel.saveToDownloads(file.path, name: artifact.name, mime: artifact.mimeType);
+  }
 
   /// A small image of [artifact] for its card; null when it is not an image
   /// Flutter can draw, or too big to fetch just for this.
@@ -456,7 +396,6 @@ final artifactFilesProvider = Provider<ArtifactFiles>(
     connection: ref.watch(activeConnectionProvider).value,
     channel: ref.watch(filesChannelProvider),
     snapshots: ref.watch(imageSnapshotsProvider),
-    operatingSystem: ref.watch(operatingSystemProvider),
   ),
 );
 

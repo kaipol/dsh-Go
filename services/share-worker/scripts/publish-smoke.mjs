@@ -313,7 +313,7 @@ async function realRun(mode, provider) {
       const page = await (await get(`${origin}/download?via=cn`)).text();
       check(page.includes(`href="/download/get?via=cn&amp;v=${VERSION}"`) && /id="via-0" value="cn" checked/.test(page), 'public: ?via=cn picks the China route');
       const hop = await get(`${origin}/download/get?via=cn&v=${VERSION}`, { redirect: 'manual' });
-      check(hop.status === 302 && hop.headers.get('location') === `${cnBase}${VERSION}/dsh-go-${VERSION}-arm64.apk`, 'public: the China button is counted and redirects to the bucket');
+      check(hop.status === 302 && hop.headers.get('location') === `${cnBase}${VERSION}/dsh-go-${VERSION}-arm64.apk`, 'public: the China button redirects to the bucket');
       const global = await get(`${origin}/download/get?via=global&v=${VERSION}`, { redirect: 'manual' });
       check(global.status === 302 && global.headers.get('location') === `${dlBase}download/${VERSION}/dsh-go-${VERSION}-arm64.apk`, 'public: the Global button redirects to the public bucket');
       const file = `${origin}/download/${VERSION}/dsh-go-${VERSION}-arm64.apk`;

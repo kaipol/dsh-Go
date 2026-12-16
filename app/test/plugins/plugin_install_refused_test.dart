@@ -1,9 +1,7 @@
-// An engine that takes no market installs (HarmonyOS's own) says so: nothing is
-// offered to fail, no relay command is shown, and a refusal that still gets
-// through never shows its raw diagnostic. On Android none of this changes.
+// The connected engine owns plugin installation support. A carrier that can
+// send an install command does not override an explicit refusal.
 
 import 'package:dsh_app/l10n/l10n.dart';
-import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/bots_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/media_generation.dart';
@@ -24,7 +22,6 @@ import 'support/fake_plugin_host.dart';
 
 final _zh = lookupL10n(AppLocale.zhCN);
 
-/// What HarmonyOS's engine answers when asked.
 const _refuses = RuntimeCapabilities(plugins: RuntimePluginCapabilities(marketInstall: RuntimeSupport.unsupported));
 
 void main() {
@@ -47,41 +44,28 @@ void main() {
       expect(host().safeMode, isFalse);
     });
 
-    for (final (os, refused) in [('ohos', true), ('android', false)]) {
-      test('on $os an engine that refuses makes it $refused', () async {
+    for (final kind in [HostKind.local, HostKind.ssh]) {
+      test('$kind honors an explicit engine refusal before dispatching an install', () async {
         final container = ProviderContainer(
           overrides: [
-            ...pluginOverrides(fakeHost(client)),
-            operatingSystemProvider.overrideWithValue(os),
+            ...pluginOverrides(fakeHost(client, kind: kind)),
             runtimeCapabilitiesProvider.overrideWith((ref) async => _refuses),
           ],
         );
         addTearDown(container.dispose);
         final sub = container.listen(pluginHostProvider, (_, _) {});
         await container.read(runtimeCapabilitiesProvider.future);
-        expect(sub.read()?.installRefused, refused);
-        expect(sub.read()?.canInstall, !refused);
+        expect(sub.read()?.installRefused, isTrue);
+        expect(sub.read()?.canInstall, isFalse);
+        final job = await container
+            .read(pluginInstallsProvider.notifier)
+            .install(const PluginInstallRequest(name: 'novel-writer', spec: 'novel-writer@1.0.2'));
+        expect(job.failure?.kind, PluginFailureKind.unsupported);
+        expect(job.failure?.message, _zh.marketInstallRefused);
+        expect(carrier.argsOf('pluginManager/installBundle'), isEmpty);
         sub.close();
       });
     }
-  });
-
-  test('a refusal that still gets through reads as words, not its diagnostic', () {
-    final result = PluginOperationResult.fromJson(
-      installResult(
-        application: 'failed',
-        error: {
-          'code': 'operation-error',
-          'message': 'failed',
-          'diagnostic': '[OHOS_PLUGIN_INSTALL_UNAVAILABLE] 鸿蒙本机不支持安装、更新或卸载插件包',
-        },
-      ),
-    );
-    final failure = describeOperationFailure(result, isLocal: true);
-    expect(failure.title, _zh.marketInstallRefused);
-    expect(failure.message, _zh.harmonyPluginRefusedHint);
-    expect(failure.detail, isNull);
-    expect(failure.retryable, isFalse);
   });
 
   List<Override> overrides(PluginHost pluginHost) => [
@@ -147,7 +131,9 @@ void main() {
         ),
         host(),
       );
-      final button = tester.widget<FilledButton>(find.widgetWithText(FilledButton, _zh.harmonyPluginRemoveRefused));
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, _zh.statePluginManagementUnsupported),
+      );
       expect(button.onPressed, isNull);
       expect(find.text(_zh.hubPluginRemoveCommand), findsNothing);
       expect(find.text(_zh.hubPluginUninstall), findsNothing);
@@ -162,7 +148,7 @@ void main() {
         host(refused: false),
       );
       expect(find.text(_zh.hubPluginUninstall), findsOneWidget);
-      expect(find.text(_zh.harmonyPluginRemoveRefused), findsNothing);
+      expect(find.text(_zh.statePluginManagementUnsupported), findsNothing);
     });
 
     testWidgets('a relay host still shows its command', (tester) async {

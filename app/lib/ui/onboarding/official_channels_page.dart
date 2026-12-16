@@ -5,12 +5,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/app_info.dart';
-import '../../state/star_prompt.dart' show starLinkOpenerProvider;
+import '../common/public_link.dart';
 import '../common/fade_in.dart';
 import '../settings/settings_widgets.dart';
 import '../theme/app_icons.dart';
@@ -131,28 +130,7 @@ class OfficialChannelsPage extends ConsumerWidget {
       title: title,
       subtitle: subtitle,
       trailing: Icon(AppIcons.openExternal, size: 18, color: DshColors.of(context).textTertiary),
-      onTap: () => unawaited(_openChannel(context, ref, Uri.parse(url))),
+      onTap: () => unawaited(openPublicLink(context, ref, url)),
     ),
   );
-
-  Future<void> _openChannel(BuildContext context, WidgetRef ref, Uri url) async {
-    final l10n = context.l10n;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    try {
-      if (await ref.read(starLinkOpenerProvider)(url)) return;
-    } catch (_) {
-      // Fall back to copying the URL when no browser can open it.
-    }
-    var copied = true;
-    try {
-      await Clipboard.setData(ClipboardData(text: url.toString()));
-    } catch (_) {
-      copied = false;
-    }
-    if (messenger?.mounted ?? false) {
-      messenger!.showSnackBar(
-        SnackBar(content: Text(copied ? l10n.shellBrowserUrlCopied : l10n.stateBrowserOpenFailed)),
-      );
-    }
-  }
 }

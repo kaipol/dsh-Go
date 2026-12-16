@@ -1,3 +1,4 @@
+# Android phone skill drafts require a one-shot text request isolated from the active agent (phone-skills-host.test.mjs).
 # Bound notice summaries without splitting a surrogate pair: 0.3 still slices UTF-16 blindly; context-summary-unicode.test.mjs.
 # Preserve, validate and detach required reasoning minimum; upstream model normalization omits this metadata (piai-anthropic-thinking.test.mjs).
 # Carry per-request discovery headers and a separate Remote capability; 0.3 drops the field. Tested by provider-discovery-headers.test.mjs.
@@ -87,6 +88,30 @@
  					...reasoning.defaultEffort === void 0 ? {} : { defaultEffort: reasoning.defaultEffort }
  				}
  			};
+@@ -2321,1 +2357,22 @@
+-		registration(provider) {
++		// Phone skill drafts carry only the supplied text. Never attach session history, tools or agent middleware.
++		async preparePhoneSkillDraft({ provider, model, maxTokens }, signal, { guard }) {
++			const registration = this.registration(provider);
++			const check = () => {
++				signal.throwIfAborted();
++				guard();
++				if (this.adapters.get(provider) !== registration) throw new LlmError("Phone skill provider changed", "INVALID_PREPARED_CALL");
++			};
++			check();
++			const call = await registration.adapter.prepareCall(provider, model, signal);
++			check();
++			const info = this.normalizeModelInfo(registration, model, call.model);
++			const { config } = this.resolveCallWithInfo({ provider, model, maxTokens }, info);
++			let used = false;
++			return { stream: ({ system, input }) => {
++				if (used || typeof system !== "string" || typeof input !== "string") throw new LlmError("Invalid phone skill draft", "INVALID_PREPARED_CALL");
++				check();
++				used = true;
++				return call.stream({ ...config, system, signal, messages: [{ role: "user", content: [{ type: "text", text: input }] }] });
++			} };
++		}
++		registration(provider) {
 --- a/node_modules/@deepseek-ai/dsh-llm/lib/typert.host.js
 +++ b/node_modules/@deepseek-ai/dsh-llm/lib/typert.host.js
 @@ -11,9 +11,34 @@

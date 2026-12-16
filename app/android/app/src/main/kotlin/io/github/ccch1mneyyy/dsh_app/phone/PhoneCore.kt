@@ -34,6 +34,13 @@ interface PhoneEnv {
     fun backgroundUnavailable(): String
     fun system(): SystemApi
     fun androidShell(): PhoneShellExecutor? = null
+    fun rootShellExecutor(): RootShellExecutor? = null
+    fun rootShellEnabled(): Boolean = false
+    fun rootShellMode(): RootShellMode = RootShellMode.ORIGINAL
+    fun rootShellPolicy(): ShellCommandPolicy = ShellCommandPolicy.DEFAULT
+    fun rootShellPackageInfo(packageName: String): ShellPackageInfo? = null
+    fun beginRootShellHistory(owner: PhoneTasks.Owner, commandId: String, current: () -> Boolean): String? = null
+    fun finishRootShellHistory(owner: PhoneTasks.Owner, id: String, result: Map<String, Any?>) {}
     fun uiText(): PhoneUiText = PhoneUiText.DEFAULT
     fun zone(): ZoneId
     /** Tells the person what to fix (accessibility off, …); at most once per task and kind. */
@@ -394,6 +401,11 @@ class PhoneCore(
             // l10n:keep agent tool result
             return ToolOutput("没有这个手机工具：$name。可用：${PhoneToolCatalog.names.joinToString("、")}", isError = true)
         }
+        if (name == PhoneToolCatalog.ROOT_SHELL) {
+            PhoneRootShell.boundaryError(env.rootShellMode(), env.rootShellEnabled())?.let { code ->
+                return ToolOutput(Json.write(PhoneRootShell.failure(code)), isError = true)
+            }
+        }
         if (!env.enabled()) {
             // l10n:keep agent tool result
             return ToolOutput("手机操控已在 DSH 设置里关闭。请用户在 设置 → 手机操控 里打开后重启引擎。", isError = true)
@@ -701,6 +713,7 @@ class PhoneCore(
             if (call.replay != null) return replay(call, scope, owner)
             return when (name) {
                 PhoneToolCatalog.ANDROID_SHELL -> androidShell(a, scope, owner)
+                PhoneToolCatalog.ROOT_SHELL -> rootShell(a, scope, owner)
                 PhoneToolCatalog.APPS -> apps(a, owner)
                 PhoneToolCatalog.OPEN -> if (call.runtimePlan != null)
                     runPlan(call, scope, owner, deadline, deadlineElapsedMs, legacy = true, progress = progress, systemReceipt = systemReceipt)
@@ -1714,6 +1727,30 @@ class PhoneCore(
             decision = (result["errorCode"] as? String) ?: if (failed) "failed" else "ok")
     }
 
+    private fun rootShell(a: Args, scope: SerialWorker.Scope, owner: PhoneTasks.Owner): Out {
+        val request = PhoneRootShell.parse(a) ?: return Out(
+            Json.write(PhoneRootShell.failure("invalidArguments")), error = true)
+        skillTrace.markIncomplete(owner, PhoneTaskTrace.Gap.UNCERTAIN_RESULT)
+        val mode = env.rootShellMode()
+        val policy = env.rootShellPolicy()
+        var historyId: String? = null
+        val result = PhoneRootShell.run(request, owner, tasks, scope, env.rootShellExecutor(), mode,
+            env::rootShellMode, policy, env::rootShellPolicy, env::rootShellPackageInfo,
+            env::gate, ui, env::rootShellEnabled, env::enabled, env::isLocked) {
+            historyId = env.beginRootShellHistory(owner, ShellCommands.historyCommandId(request.command)) { current(owner) }
+        }
+        historyId?.let { env.finishRootShellHistory(owner, it, result) }
+        val successfulExit = when (val code = result["exitCode"]) {
+            is Int -> code == 0
+            is Long -> code == 0L
+            else -> false
+        }
+        val failed = result["started"] != true || result["errorCode"] != null ||
+            !successfulExit || result["timedOut"] == true || result["cancelled"] == true
+        return Out(Json.write(result), error = failed, summary = "Root Shell",
+            decision = (result["errorCode"] as? String) ?: if (failed) "failed" else "ok")
+    }
+
     // ── System actions ──────────────────────────────────────────────────────────────
 
     private fun apps(a: Args, owner: PhoneTasks.Owner): Out {
@@ -2212,6 +2249,7 @@ class PhoneCore(
             PhoneToolCatalog.SCREEN -> Either.Right(listOf(if (a.bool("background") == true) PhoneScreen.BACKGROUND else PhoneScreen.MAIN))
             // Arbitrary system commands take the main/global unknown-app lease, without reading a screen.
             PhoneToolCatalog.INTENT, PhoneToolCatalog.ANDROID_SHELL -> Either.Right(listOf(PhoneScreen.MAIN))
+            PhoneToolCatalog.ROOT_SHELL -> Either.Right(emptyList())
             PhoneToolCatalog.HANDOFF -> Either.Right(if (lastScreen == PhoneScreen.BACKGROUND)
                 listOf(PhoneScreen.MAIN, PhoneScreen.BACKGROUND) else listOf(PhoneScreen.MAIN))
             PhoneToolCatalog.TAP, PhoneToolCatalog.TYPE, PhoneToolCatalog.SCROLL, PhoneToolCatalog.TAP_XY,
@@ -3233,7 +3271,7 @@ class PhoneCore(
 
         /** The call's own time, not counting waits for the person. */
         fun budgetMs(tool: String): Long = when (tool) {
-            PhoneToolCatalog.ANDROID_SHELL -> 120_000L
+            PhoneToolCatalog.ANDROID_SHELL, PhoneToolCatalog.ROOT_SHELL -> 120_000L
             PhoneToolCatalog.APPS -> 15_000L
             PhoneToolCatalog.NOTIFY, PhoneToolCatalog.CLIPBOARD -> 10_000L
             PhoneToolCatalog.OPEN, PhoneToolCatalog.INTENT -> 25_000L

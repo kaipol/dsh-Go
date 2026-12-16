@@ -97,6 +97,8 @@ void main() {
     await tester.pumpWidget(app());
     await tester.pump();
     expect(preparations, 1);
+    expect(find.text('从相册识别'), findsOneWidget);
+    expect(find.text('扫码'), findsNothing);
     expect(find.byType(MobileScanner), findsNothing);
     expect(scanner.starts, 0);
     await tester.pumpWidget(app());

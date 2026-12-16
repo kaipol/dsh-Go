@@ -1,12 +1,11 @@
 // Settings search: what a query finds and in what order, in Chinese and
 // English alike; the page around it (common words, recent searches, a result
 // opening its page at the row, a row that isn't there right now, 问 AI when
-// nothing matched and not in 网页模式, what only Android has on HarmonyOS); and
+// nothing matched outside 网页模式); and
 // the two ways in (the hub's capsule, ⚙ held down in the drawer).
 
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
-import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/ask_ai.dart';
 import 'package:dsh_app/state/compose_inbox.dart';
 import 'package:dsh_app/state/hosts_state.dart';
@@ -88,28 +87,12 @@ void main() {
       expect(index.search('First').single.synonym, 'First');
     });
 
-    test('iOS search keeps the available PiP setting and filters unsupported renderer controls', () {
-      List<String?> ids(String query) => [
-        for (final hit in searchSettings(
-          query,
-          spots: SettingsIndex.spots,
-          features: const [],
-          zh: _zh,
-          en: _en,
-          androidFeatures: false,
-          ios: true,
-        ))
-          hit.spot?.id,
-      ];
-      expect(ids('桌面宠物'), contains(Spots.petOutsideApp.id));
-      expect(ids('悬浮窗里显示'), isNot(contains(Spots.petOverlayShows.id)));
-    });
-
     test('Android system commands find the phone page, not the engine shell', () {
       final androidShell = SettingsIndex.entry(SettingsPageId.phoneAndroidShell);
       for (final query in ['Android Shell', '系统命令', 'system-command']) {
         expect(_search(query).first.spot, androidShell, reason: query);
       }
+      expect(_search('Root shell').first.spot, SettingsIndex.entry(SettingsPageId.phoneRootShell));
       expect(_search('bash').first.spot, SettingsIndex.entry(SettingsPageId.shell));
     });
 
@@ -133,15 +116,15 @@ void main() {
       expect(_ids('Dark mode').first, Spots.darkMode.id);
     });
 
-    test('「统计」「隐私」「数据」 and 「analytics」 find 发送匿名使用统计', () {
-      expect(_ids('统计').first, Spots.usageStats.id);
-      expect(_ids('使用统计').first, Spots.usageStats.id);
-      expect(_ids('analytics').first, Spots.usageStats.id);
-      expect(_ids('usage stats').first, Spots.usageStats.id);
-      for (final q in ['隐私', '数据', 'privacy', 'telemetry']) {
-        expect(_ids(q), contains(Spots.usageStats.id), reason: q);
+    test('privacy and log upload find the host setting in both languages', () {
+      for (final q in ['上传日志', '对话日志', 'privacy', 'upload logs']) {
+        expect(_ids(q), contains(Spots.chatLogUpload.id), reason: q);
       }
-      expect(SettingsIndex.trail(Spots.usageStats, _zh), ['设置', '隐私与分享', '发送匿名使用统计']);
+      expect(SettingsIndex.trail(Spots.chatLogUpload, _zh), [
+        _zh.commonSettings,
+        _zh.hubPrivacy,
+        _zh.engineChatLogUpload,
+      ]);
     });
 
     test('「保活」 and 「后台保活」 find 后台运行 by the old names, and say so', () {
@@ -158,7 +141,6 @@ void main() {
       for (final (old, page) in [
         ('模型渠道', SettingsPageId.models),
         ('引擎设置', SettingsPageId.engineParams),
-        ('语音识别', SettingsPageId.voice),
         ('通用设置', SettingsPageId.interface),
       ]) {
         expect(_ids(old), contains(SettingsIndex.entry(page).id), reason: old);
@@ -180,9 +162,14 @@ void main() {
       expect(ids, contains(Spots.webSearchKey.id));
     });
 
-    test('「宠物」: the pets page first', () {
-      expect(_ids('宠物').first, SettingsIndex.entry(SettingsPageId.pets).id);
-      expect(_ids('pets').first, SettingsIndex.entry(SettingsPageId.pets).id);
+    test('read aloud and its voice picker are searchable in both languages', () {
+      final readAloud = SettingsIndex.entry(SettingsPageId.voice);
+      final voice = SettingsIndex.entry(SettingsPageId.voiceReading);
+      for (final locale in [_zh, _en]) {
+        expect(_search(locale.voiceSettingsTitle).first.spot, readAloud);
+        expect(_search(locale.speechVoiceTitle).first.spot, voice);
+      }
+      expect(_ids('TTS'), containsAll([readAloud.id, voice.id]));
     });
 
     test('a title beats a synonym, a synonym the path; frequent wins a tie', () {
@@ -278,53 +265,21 @@ void main() {
       expect(find.textContaining('问 AI'), findsNothing);
     });
 
-    testWidgets('on HarmonyOS: the launcher icon, launch screen and picture shortcut are all there', (tester) async {
-      await _pumpSearch(tester, overrides: [..._overrides(), operatingSystemProvider.overrideWithValue('ohos')]);
-      for (final q in [_zh.pluginsAppIcon, _zh.launchScreenTitle, _zh.iconShortcutRow]) {
-        await _type(tester, q);
-        expect(find.text(q), findsWidgets, reason: q);
-        expect(find.text(_zh.harmonySearchUnavailable), findsNothing, reason: q);
-      }
-    });
-
-    testWidgets('on HarmonyOS: what only Android has says so, a typo stays a typo', (tester) async {
-      await _pumpSearch(tester, overrides: [..._overrides(), operatingSystemProvider.overrideWithValue('ohos')]);
-      for (final q in ['悬浮窗', '无障碍', '电池优化']) {
-        await _type(tester, q);
-        expect(find.text(_zh.harmonySearchUnavailable), findsOneWidget, reason: q);
-        expect(find.text('没有找到相关设置'), findsNothing, reason: q);
-      }
-      // 手机操控 by its old name finds what stands in for it there.
-      for (final q in ['手机操控', 'phone control']) {
-        await _type(tester, q);
-        expect(find.text(_zh.harmonySearchUnavailable), findsNothing, reason: q);
-        expect(find.textContaining(_zh.systemActionsTitle, findRichText: true), findsWidgets, reason: q);
+    testWidgets('Android system settings can be found by name and synonym', (tester) async {
+      await _pumpSearch(tester);
+      for (final (query, title) in [
+        ('悬浮窗', _zh.accessPageTitle),
+        ('手机操控', _zh.phoneControlTitle),
+        ('无障碍', _zh.phoneControlTitle),
+        ('phone control', _zh.phoneControlTitle),
+        ('电池优化', _zh.phoneEngineKeepAlive),
+      ]) {
+        await _type(tester, query);
+        expect(find.textContaining(title, findRichText: true), findsWidgets, reason: query);
+        expect(find.text(_zh.searchNoResults), findsNothing, reason: query);
       }
       await _type(tester, '怎么把对话导出成 PDF');
-      expect(find.text('没有找到相关设置'), findsOneWidget);
-      expect(find.text(_zh.harmonySearchUnavailable), findsNothing);
-      await _type(tester, '后台运行');
-      expect(find.text('没有找到相关设置'), findsNothing);
-      expect(find.text(_zh.harmonySearchUnavailable), findsNothing);
-    });
-
-    testWidgets('on HarmonyOS: the progress notification is listed by its own name', (tester) async {
-      await _pumpSearch(tester, overrides: [..._overrides(), operatingSystemProvider.overrideWithValue('ohos')]);
-      await _type(tester, '进度通知');
-      expect(find.text(_zh.harmonyLiveSwitch), findsOneWidget);
-      expect(find.text(_zh.liveSettingsSwitch), findsNothing);
-    });
-
-    testWidgets('on Android: those words find their pages, and it never says so', (tester) async {
-      await _pumpSearch(tester, overrides: [..._overrides(), operatingSystemProvider.overrideWithValue('android')]);
-      for (final q in ['悬浮窗', '手机操控', '无障碍', 'phone control', '电池优化']) {
-        await _type(tester, q);
-        expect(find.text('没有找到相关设置'), findsNothing, reason: q);
-        expect(find.text(_zh.harmonySearchUnavailable), findsNothing, reason: q);
-      }
-      await _type(tester, '怎么把对话导出成 PDF');
-      expect(find.text('没有找到相关设置'), findsOneWidget);
-      expect(find.text(_zh.harmonySearchUnavailable), findsNothing);
+      expect(find.text(_zh.searchNoResults), findsOneWidget);
     });
   });
 

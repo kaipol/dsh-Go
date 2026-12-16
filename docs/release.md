@@ -16,7 +16,6 @@ App 以 APK 分发、不上商店，更新靠 App 自己查 GitHub Releases、�
 | 构建号 | Android versionCode，由 `tooling/build-apk.sh` 按构建时间生成，见「构建号」 | `10251234` |
 | tag | `v` + 版本名（不带 `+N`） | `v1.2.0`、`v1.3.0-beta.1` |
 | APK | `dsh-go-<版本名>-<flavor>.apk`，正式版 flavor 固定为 `arm64`；文件名不带 `+N`（GitHub 会改写 `+`） | `dsh-go-1.2.0-arm64.apk` |
-| iOS 安装包 | `dsh-go-<版本名>-ios-unsigned.ipa`：iOS 编译工作流 `ios-unsigned-ipa` 产物里的 `DSH-Go-unsigned.ipa`（必须是发版提交上的那次运行，且「Archive as for TestFlight, and look inside」这一步通过；归档检查失败时 IPA 照样会上传，那份不能用），上传 Release 时改成这个名字；只挂在 GitHub Release，不进 `SHA256SUMS` 和 `update.json` | `dsh-go-1.2.0-ios-unsigned.ipa` |
 | 增量补丁 | `dsh-go-<版本名>-from-<旧版本名>-arm64.dshdelta`，只发不到整包 60 % 的 | `dsh-go-1.2.0-from-1.1.0-arm64.dshdelta` |
 | 校验和 | `SHA256SUMS`，`sha256sum` 的标准输出，APK 和补丁都在里面 | `<hex>  dsh-go-1.2.0-arm64.apk` |
 | 清单 | `update.json`（schema 1），镜像和自托管源都读它 | 见下 |
@@ -107,7 +106,7 @@ versionCode = (年 - 2026) × 10^8 + MMDDhhmm      时钟固定按 UTC+8
 
 ## 内测通道（go.chimneys.ai/beta）
 
-内测包不公开：人凭**密钥**在 `https://go.chimneys.ai/beta` 下载，已装的 App 凭构建时注入的**通道令牌**检查更新、App 内下载。两者分开：群里的密钥可以随时换、随时吊销，已装 App 照常收到更新。服务端是 `services/share-worker`（设计见 `docs/design/sharing.md`），凭据只以文件形式存在发版机器上，放在仓库之外：
+内测包不公开：人凭**密钥**在 `https://go.chimneys.ai/beta` 下载，已装的 App 凭构建时注入的**通道令牌**检查更新、App 内下载。两者分开：密钥可以随时换、随时吊销，已装 App 照常收到更新。服务端是 `services/share-worker`（Worker 入口见 [`services/share-worker/README.md`](../services/share-worker/README.md)），凭据只以文件形式存在发版机器上，放在仓库之外：
 
 | 文件（脚本的默认位置，权限 600） | 内容 | 用在 |
 |---|---|---|
@@ -183,14 +182,14 @@ npx wrangler r2 object put dshgo-share/beta/update.json --file prev-channel.json
 
 ### 公开下载桶 dl（dl.chimneys.ai）
 
-只放发版文件的 R2 桶 `dshgo-dl`，绑自定义域名 `https://dl.chimneys.ai`，公开读。海外线路的下载直接从这里出，不经 Worker（不占 Worker 请求、没有 Worker 的 CPU / 时长限制），R2 出口流量不收费。用户上传的分享链接所在的 `dshgo-share` 保持私有：它要是公开了，拿到对象键的人就能绕过 Worker 的过期和额度。
+只放发版文件的 R2 桶 `dshgo-dl`，绑自定义域名 `https://dl.chimneys.ai`，公开读。海外线路的下载直接从这里出，不经 Worker（不占 Worker 请求、没有 Worker 的 CPU / 时长限制），R2 出口流量不收费。Beta 通道的安装包与清单位于私有桶 `dshgo-share/beta/`；保持该桶私有，由 Worker 校验通道令牌或签名下载链接。
 
 | 路径 | 内容 | `Cache-Control` |
 |---|---|---|
 | `download/<版本>/<文件>` | `SHA256SUMS` 里的每个文件（APK、补丁）、`SHA256SUMS`、这一版的 `update.json` | `public, max-age=31536000, immutable`：同一版本永远不换文件 |
 | `update.json` | 最新正式版的清单（schema 1，`release_assets.py` 的内容 + 更新日志的 `notes` / `notesByLocale`，`assets.*.url` 是上面的绝对地址，`patches` 原样）；预发布版不换它 | `public, max-age=300` |
 
-- 页面上：`wrangler.jsonc` 的 `DL_BASE_URL`（`https://dl.chimneys.ai/`）配了、且这一版的 `routes` 有 `dl`，海外按钮（经 `/download/get` 计数）才 302 到这里；否则还是 `/download/<版本>/<文件>`。Worker 的 `/download/<版本>/<文件>` 一直保留，给已经发出去的链接。
+- 页面上：`wrangler.jsonc` 的 `DL_BASE_URL`（`https://dl.chimneys.ai/`）配了、且这一版的 `routes` 有 `dl`，海外按钮才 302 到这里；否则还是 `/download/<版本>/<文件>`。Worker 的 `/download/<版本>/<文件>` 一直保留，给已经发出去的安装包链接。
 - 脚本：`publish-release.sh` 默认就传（`DL_BUCKET` 默认 `dshgo-dl`，`DL_BASE_URL` 默认读 `wrangler.jsonc`），`--no-dl` 跳过。用的是 R2 那把 token 派生的 S3 凭据，token 要有账号级的 Workers R2 Storage:Edit。
 - **一次性开通**（后台操作，脚本不建）：R2 新建桶 `dshgo-dl`，在桶的设置里给它连接自定义域名 `dl.chimneys.ai`（DNS 记录由 Cloudflare 自动建）；不要开 `r2.dev` 公开地址。之后 `curl -I https://dl.chimneys.ai/update.json` 是 404 就对了，第一次发版后变成 200。
 
@@ -311,39 +310,6 @@ scripts/publish-release.sh ../../dist --github
 | 香港桶 | 不用动：页面跟着清单走，不再指向新版；要删就删 `<版本>/` |
 | 公开下载 | `DOWNLOAD_ACCESS` 改回 `"key"` 再部署 |
 
-## 统计
-
-下载、更新检查和 App 的匿名使用报告都记在 Cloudflare 的 Analytics Engine 里，不存 IP；数据模型和隐私说明见 `docs/design/usage-metrics.md` 与 `docs/design/sharing.md`。
-
-**开通**（一次，我们的账号已经做完）。`wrangler.jsonc` 绑定了三个数据集，`provision.sh` 默认带着部署；没开 Analytics Engine 的账号带着它们部署会失败，所以先开通。没开通期间（`--no-analytics`）下载和更新检查不计数，`/api/usage/v1` 是 404。
-
-1. 在 Cloudflare 后台的 Analytics Engine 页面开通（免费计划可用）。
-2. `USAGE_SECRET` 和带上数据集的部署：
-
-   ```sh
-   cd services/share-worker
-   (umask 077; openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n' > <USAGE_SECRET 文件>)
-   CLOUDFLARE_API_TOKEN="$(cat <token 文件>)" CLOUDFLARE_ACCOUNT_ID="$(cat ~/keys/dshgo-cloudflare-account-id)" \
-     npx wrangler secret put USAGE_SECRET < <USAGE_SECRET 文件>
-   CF_TOKEN_FILE=<token 文件> scripts/provision.sh deploy   # 默认绑定 DOWNLOADS、CHECKS、USAGE（数据集第一次写入时自动建）
-   ```
-
-3. 点一次下载页的按钮，几分钟后 `scripts/stats.sh` 有数。没开通 Analytics Engine 的账号（fork）部署时要带 `--no-analytics`（或 `DSH_ANALYTICS=0`），否则部署失败。
-
-- 读数用的 token 要加一项权限：Account → Account Analytics → Read（部署用的那把可以一起加，也可以另开一把只读的）。
-- `USAGE_SECRET` 不要换：换了以后安装编号的哈希对不上，留存从那天断开。丢了也只是从头算，不影响 App。
-- 没设 `USAGE_SECRET` 时 `/api/usage/v1` 是 404，下载和更新检查照常计数。
-
-**看数**：
-
-```sh
-CF_TOKEN_FILE=<token 文件> scripts/stats.sh              # 最近 14 天（UTC+8）
-CF_TOKEN_FILE=<token 文件> scripts/stats.sh --days 30
-scripts/stats.sh --dry-run                               # 只打印 SQL
-scripts/github-downloads.sh                              # GitHub 每个 release 每个文件的累计下载数
-```
-
-AE 只留约 3 个月，想长期保留就定期把输出存下来。
 
 ## 签名
 
@@ -474,7 +440,6 @@ App 这边（`app/lib/update/delta.dart`、`app/lib/state/update_state.dart`）�
 | `DSH_UPDATE_FEED=https://…/update.json` | 只换要问的清单，下载仍先试自有站；空串 = 不问清单 |
 | `DSH_UPDATE_MIRRORS=a,b` | 换掉公共加速镜像列表（前缀 + 完整 GitHub 地址）；空串 = 不用 |
 | `DSH_BETA_CHANNEL_ORIGIN` | 换内测通道的域名 |
-| `DSH_WORKSHOP_ORIGIN=https://…` | 换创意工坊的部署，默认 `https://go.chimneys.ai`；空串 = 这个包不带工坊入口 |
 
 公共镜像要定期确认还活着，失效的直接从列表删。
 

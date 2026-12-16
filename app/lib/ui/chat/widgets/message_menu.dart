@@ -22,7 +22,6 @@ enum MessageAction {
   copy(AppIcons.copy),
   selectText(AppIcons.selectText),
   quote(AppIcons.quote),
-  share(AppIcons.share),
   readAloud(AppIcons.readAloud),
   regenerate(AppIcons.regenerate),
   branch(AppIcons.fork),
@@ -35,7 +34,6 @@ enum MessageAction {
     MessageAction.copy => appL10n.commonCopy,
     MessageAction.selectText => appL10n.chatSelectText,
     MessageAction.quote => appL10n.chatQuote,
-    MessageAction.share => appL10n.commonShare,
     MessageAction.readAloud => appL10n.speechReadAloud,
     MessageAction.regenerate => appL10n.chatRegenerate,
     MessageAction.branch => appL10n.chatBranchFromHere,
@@ -57,17 +55,12 @@ enum MessageAction {
 }
 
 /// What the menu of a picture in a message offers.
-enum ImageAction {
-  save(AppIcons.save),
-  share(AppIcons.share);
+enum ImageAction { save(AppIcons.save);
 
   const ImageAction(this.icon);
   final IconData icon;
 
-  String get label => switch (this) {
-    ImageAction.save => appL10n.chatSaveToPhotos,
-    ImageAction.share => appL10n.commonShare,
-  };
+  String get label => appL10n.chatSaveToPhotos;
 }
 
 /// The message menu: a short preview of [text], then [actions] in two

@@ -75,14 +75,12 @@ void main() {
     expect(recorded, [true, false]);
     android.dispose();
 
-    final ios = ProviderContainer(
-      overrides: [operatingSystemProvider.overrideWithValue('ios')],
-    );
-    final iosSub = ios.listen(phoneSettingsObservingProvider, (_, _) {});
+    final desktop = ProviderContainer(overrides: [operatingSystemProvider.overrideWithValue('linux')]);
+    final desktopSub = desktop.listen(phoneSettingsObservingProvider, (_, _) {});
     await Future<void>.delayed(Duration.zero);
-    iosSub.close();
+    desktopSub.close();
     await Future<void>.delayed(Duration.zero);
-    ios.dispose();
+    desktop.dispose();
     expect(recorded, [true, false]);
   });
 

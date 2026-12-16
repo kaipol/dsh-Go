@@ -244,9 +244,8 @@ class IslandHandle extends ChangeNotifier {
     await controller.loadRequest(_loadUrl).catchError((Object _) => _fail(IslandFailure.load));
   }
 
-  /// The platform controller's `webViewIdentifier` (webview_flutter_android's
-  /// and webview_flutter_ohos's alike), without depending on either package (the
-  /// app only depends on webview_flutter). Null where a controller has none.
+  /// Android exposes `webViewIdentifier` outside the common controller API.
+  /// A controller without a native WebView has no id to attach.
   static int? _identifierOf(WebViewController c) {
     try {
       final Object? id = (c.platform as dynamic).webViewIdentifier;

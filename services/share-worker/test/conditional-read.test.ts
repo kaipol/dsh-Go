@@ -89,7 +89,8 @@ it('a nonmatching ETag takes precedence over a future modified-since date', asyn
 
 it('keeps invalid dates and invalid tag lists as ordinary full downloads', async () => {
   const c = await setup();
-  for (const headers of [{ 'If-Modified-Since': 'not-a-date' }, { 'If-None-Match': 'junk ' + c.etag }]) {
+  const cases: HeadersInit[] = [{ 'If-Modified-Since': 'not-a-date' }, { 'If-None-Match': 'junk ' + c.etag }];
+  for (const headers of cases) {
     const response = await c.request(headers);
     expect(response.status).toBe(200);
     expect((await response.arrayBuffer()).byteLength).toBe(c.size);

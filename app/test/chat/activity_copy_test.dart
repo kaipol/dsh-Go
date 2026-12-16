@@ -37,8 +37,7 @@ RunActivity model(
   );
 }
 
-ActivityFlavor? flavorAt(RunActivity a, Duration into, {String? operatingSystem}) =>
-    activityFlavor(a, a.since!.add(into), operatingSystem: operatingSystem);
+ActivityFlavor? flavorAt(RunActivity a, Duration into) => activityFlavor(a, a.since!.add(into));
 
 /// A turn start whose seed does (or does not) draw the rare egg.
 DateTime rareStart({required bool rare}) {
@@ -439,44 +438,17 @@ void main() {
       expect(flavorAt(model(ActivityKind.retry, turnStart: start), phraseWindow)!.source, FlavorSource.phrase);
     });
 
-    test('platform filtering includes only the active OS tips and never leaks other OS tips', () {
+    test('the rotation includes the Android phone control tip and the rest of the catalog', () {
       final start = rareStart(rare: false);
-      final androidOnly = androidTipPhrases.toSet();
-      final iosOnly = iosTipPhrases.toSet();
-      final ohosOnly = ohosTipPhrases.toSet();
-
-      Set<String> sample(String? os) {
-        final seen = <String>{};
-        for (var i = 0; i < 6; i++) {
-          final a = model(ActivityKind.thinking, turnStart: start.add(Duration(seconds: i * 17)));
-          for (var tipIndex = 0; tipIndex < 40; tipIndex++) {
-            final slot = 1 + tipIndex * 3;
-            seen.add(flavorAt(a, phraseWindow * slot, operatingSystem: os)!.text);
-          }
+      final seen = <String>{};
+      for (var i = 0; i < 6; i++) {
+        final a = model(ActivityKind.thinking, turnStart: start.subtract(Duration(seconds: i * 7)));
+        for (var slot = 1; slot < 120; slot += 3) {
+          seen.add(flavorAt(a, phraseWindow * slot)!.text);
         }
-        return seen;
       }
-
-      final defaultSeen = sample(null);
-      expect(defaultSeen, containsAll(universalTipPhrases));
-      expect(defaultSeen.intersection(androidOnly), isEmpty);
-      expect(defaultSeen.intersection(iosOnly), isEmpty);
-      expect(defaultSeen.intersection(ohosOnly), isEmpty);
-
-      final androidSeen = sample('android');
-      expect(androidSeen.intersection(androidOnly), androidOnly);
-      expect(androidSeen.intersection(iosOnly), isEmpty);
-      expect(androidSeen.intersection(ohosOnly), isEmpty);
-
-      final iosSeen = sample('ios');
-      expect(iosSeen.intersection(iosOnly), iosOnly);
-      expect(iosSeen.intersection(androidOnly), isEmpty);
-      expect(iosSeen.intersection(ohosOnly), isEmpty);
-
-      final ohosSeen = sample('ohos');
-      expect(ohosSeen.intersection(ohosOnly), ohosOnly);
-      expect(ohosSeen.intersection(androidOnly), isEmpty);
-      expect(ohosSeen.intersection(iosOnly), isEmpty);
+      expect(seen, tipPhrases.toSet());
+      expect(seen, contains(appL10n.activityTipAndroidPhoneControl));
     });
 
     test('all zh and en tips are distinct, disjoint from fun copy and fit a single pill line', () {
@@ -484,7 +456,10 @@ void main() {
         var cols = 0;
         for (final r in text.runes) {
           final wide =
-              (r >= 0x2E80 && r <= 0xA4CF) || (r >= 0xAC00 && r <= 0xD7A3) || (r >= 0xF900 && r <= 0xFAFF) || (r >= 0xFF00 && r <= 0xFF60);
+              (r >= 0x2E80 && r <= 0xA4CF) ||
+              (r >= 0xAC00 && r <= 0xD7A3) ||
+              (r >= 0xF900 && r <= 0xFAFF) ||
+              (r >= 0xFF00 && r <= 0xFF60);
           cols += wide ? 2 : 1;
         }
         return cols;
@@ -495,12 +470,7 @@ void main() {
 
       for (final (locale, maxCols) in [(AppLocale.zhCN, 32), (AppLocale.en, 36)]) {
         AppLocale.use(locale);
-        final allTips = [
-          ...universalTipPhrases,
-          ...androidTipPhrases,
-          ...iosTipPhrases,
-          ...ohosTipPhrases,
-        ];
+        final allTips = tipPhrases;
         expect(allTips.toSet().length, allTips.length, reason: '${locale.languageCode} duplicate tip');
         final funPools = {...thinkingPhrases, ...waitingPhrases, ...writingPhrases, ...nightPhrases};
         expect(allTips.toSet().intersection(funPools), isEmpty);

@@ -1,36 +1,25 @@
-// The live "what is happening now" pill above the composer while a turn runs
-// (layer 1 of the run information): live status, the model's `⏵` narration,
-// rotating copy and easter eggs (see activity_copy.dart), and the turn clock.
+// The live activity pill above the composer: current work, narration, rotating
+// tips, turn time and optional todo progress.
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
-import '../../../state/android_features.dart';
 import '../../../state/chat_state.dart';
 import '../../../state/run_pulse.dart';
 import '../../common/fluid_bits.dart';
 import '../../common/text_shimmer.dart';
-import '../../pets/pet_perch.dart';
+import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../activity_copy.dart';
 import '../dock/dock_pill.dart';
 import '../run_info.dart';
 import 'live_clock.dart';
-import 'whale_tail.dart';
 
-/// 生成中,输入条正上方的一颗玻璃胶囊:鲸尾(游速 = 出字速度)+ 此刻在做
-/// 什么 + 一句自述或趣味文案 + 本轮用时,有待办时右端是进度。点一下看本轮
-/// 轨迹;长按几秒内换成这一步的用时和估算速度。
-///
-/// ```
-/// ( 🐋 跑  flutter test test/auth           0:19 │ 进度 3/5 ▰▰▰▱▱ )
-/// ( 🐋 思考中  脑子在冒烟                    0:07 )
-/// ```
+/// 长按几秒内换成这一步的用时和估算速度。
 ///
 /// 只订阅 [runActivityOf] 的结果(值相等不重建)和 [RunPulse](换档、压缩
 /// 开始结束时才通知);走秒和文案轮换只重建文字那一段。
@@ -64,7 +53,6 @@ class _ActivityStripSlotState extends ConsumerState<ActivityStripSlot> with Sing
 
   /// The last activity shown, kept on screen while the strip sinks away.
   RunActivity? _last;
-  int _lastLevel = 1;
 
   @override
   void didChangeDependencies() {
@@ -104,45 +92,27 @@ class _ActivityStripSlotState extends ConsumerState<ActivityStripSlot> with Sing
     final sessionId = widget.sessionId;
     final activity = ref.watch(runActivityProvider(sessionId));
     final pulse = ref.watch(runPulseProvider(sessionId));
-    final operatingSystem = ref.watch(operatingSystemProvider);
     return ListenableBuilder(
       listenable: pulse,
       builder: (context, _) {
         final compacting = pulse.compactingSince;
         final shown = compacting != null ? compactionActivity(ref.read(chatProvider(sessionId)), compacting) : activity;
-        if (shown != null) {
-          _last = shown;
-          // 等你时最慢的一档(0),不停下。
-          _lastLevel = shown.waiting || shown.kind == ActivityKind.stopping ? 0 : pulse.level;
-        }
+        if (shown != null) _last = shown;
         _drive(shown != null);
         final strip = _last;
         if (strip == null) return const SizedBox(width: double.infinity);
-        // The chat page's pet stands on the strip: one mascot a screen, so
-        // the whale tail steps aside while it does.
-        final perches = PetPerchScope.maybeOf(context);
         return AnimatedBuilder(
           animation: _height,
           builder: (context, child) => Align(alignment: Alignment.topCenter, heightFactor: _height.value, child: child),
           child: Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: PetPerch(
-              kind: PerchKind.strip,
-              active: shown != null,
-              child: DockCardFace(
-                stadium: true,
-                child: ValueListenableBuilder<PerchKind?>(
-                  valueListenable: perches?.occupied ?? _noPet,
-                  builder: (context, occupied, _) => ActivityStrip(
-                    activity: strip,
-                    speedLevel: _lastLevel,
-                    tokensPerSecond: () => pulse.tokensPerSecond,
-                    onTap: shown == null ? null : widget.onTap,
-                    todoProgress: widget.todoProgress,
-                    whale: occupied != PerchKind.strip,
-                    operatingSystem: operatingSystem,
-                  ),
-                ),
+            child: DockCardFace(
+              stadium: true,
+              child: ActivityStrip(
+                activity: strip,
+                tokensPerSecond: () => pulse.tokensPerSecond,
+                onTap: shown == null ? null : widget.onTap,
+                todoProgress: widget.todoProgress,
               ),
             ),
           ),
@@ -152,42 +122,17 @@ class _ActivityStripSlotState extends ConsumerState<ActivityStripSlot> with Sing
   }
 }
 
-/// Outside a pet stage nothing ever stands on the strip.
-final _noPet = ValueNotifier<PerchKind?>(null);
-
 class ActivityStrip extends StatefulWidget {
-  const ActivityStrip({
-    super.key,
-    required this.activity,
-    this.speedLevel = 1,
-    this.tokensPerSecond,
-    this.onTap,
-    this.whaleColor,
-    this.todoProgress = true,
-    this.whale = true,
-    this.operatingSystem,
-  });
+  const ActivityStrip({super.key, required this.activity, this.tokensPerSecond, this.onTap, this.todoProgress = true});
 
   final RunActivity activity;
 
-  /// 鲸尾档位:0 等你,1–4 见 [SpeedGauge](见 [WhaleTail])。
-  final int speedLevel;
-
-  /// 长按时读一次当前估算速度。
+  /// Long-press reads a snapshot of the current estimated stream rate.
   final double Function()? tokensPerSecond;
   final VoidCallback? onTap;
 
-  /// 鲸尾颜色;缺省是 DeepSeek 蓝(深色模式提亮),等你时是警示色。
-  final Color? whaleColor;
-
   /// 右端的待办进度;聊天页上方有待办条时关掉,免得说两遍。
   final bool todoProgress;
-
-  /// 左端的鲸尾。宠物站在胶囊上时收起(位置一起收掉,左右内边距相等)。
-  final bool whale;
-
-  /// 当前运行平台(`operatingSystemProvider`),用于混入对应平台的专属技巧。
-  final String? operatingSystem;
 
   /// 长按后统计显示多久。
   static const statsFor = Duration(seconds: 4);
@@ -220,8 +165,6 @@ class _ActivityStripState extends State<ActivityStrip> {
     final theme = Theme.of(context);
     final dsh = DshColors.of(context);
     final a = widget.activity;
-    final whale = widget.whaleColor ?? (a.waiting ? dsh.warning : whaleColorFor(theme.brightness));
-
     return Semantics(
       button: widget.onTap != null,
       label: '${a.title} ${a.detail}',
@@ -238,59 +181,33 @@ class _ActivityStripState extends State<ActivityStrip> {
         onLongPress: _showStats,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 36),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: widget.whale ? 1 : 0),
-            duration: AppMotion.of(context, AppMotion.standard),
-            curve: AppMotion.std,
-            builder: (context, t, _) => Padding(
-              // 9 + whale: the tail's own air makes up the difference; without
-              // it both ends are 14.
-              padding: EdgeInsets.fromLTRB(14 - 5 * t, 6, 14, 6),
-              child: Row(
-                children: [
-                  if (t > 0)
-                    ClipRect(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: t,
-                        child: Opacity(
-                          opacity: t,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // 自己一层:鲸尾每帧在动,不连累玻璃里的其余内容重绘。
-                              RepaintBoundary(
-                                child: WhaleTail(level: widget.speedLevel, color: whale, height: 20),
-                              ),
-                              const SizedBox(width: 6),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  Expanded(
-                    child: LiveElapsed(
-                      since: a.turnStart ?? a.since,
-                      skew: a.skew,
-                      builder: (context, elapsed) => _Line(
-                        activity: a,
-                        elapsed: elapsed,
-                        stats: _statsTimer == null ? null : _stats(a, widget.tokensPerSecond?.call() ?? 0),
-                        operatingSystem: widget.operatingSystem,
-                      ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Row(
+              children: [
+                Icon(AppIcons.running, size: 18, color: a.waiting ? dsh.warning : theme.colorScheme.primary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: LiveElapsed(
+                    since: a.turnStart ?? a.since,
+                    skew: a.skew,
+                    builder: (context, elapsed) => _Line(
+                      activity: a,
+                      elapsed: elapsed,
+                      stats: _statsTimer == null ? null : _stats(a, widget.tokensPerSecond?.call() ?? 0),
                     ),
                   ),
-                  if (widget.todoProgress && a.todoTotal > 0) ...[
-                    Container(
-                      width: 0.5,
-                      height: 14,
-                      margin: const EdgeInsets.symmetric(horizontal: 10),
-                      color: theme.colorScheme.outlineVariant,
-                    ),
-                    TodoProgress(done: a.todoDone, total: a.todoTotal),
-                  ],
+                ),
+                if (widget.todoProgress && a.todoTotal > 0) ...[
+                  Container(
+                    width: 0.5,
+                    height: 14,
+                    margin: const EdgeInsets.symmetric(horizontal: 10),
+                    color: theme.colorScheme.outlineVariant,
+                  ),
+                  TodoProgress(done: a.todoDone, total: a.todoTotal),
                 ],
-              ),
+              ],
             ),
           ),
         ),
@@ -309,16 +226,11 @@ class _ActivityStripState extends State<ActivityStrip> {
 
 /// 标题 + 第二段(工具目标 / 自述 / 文案 / 统计)+ 本轮用时。
 class _Line extends StatelessWidget {
-  const _Line({required this.activity, required this.elapsed, this.stats, this.operatingSystem});
+  const _Line({required this.activity, required this.elapsed, this.stats});
 
   final RunActivity activity;
   final Duration? elapsed;
   final String? stats;
-  final String? operatingSystem;
-
-  // Leave the transition unkeyed so AnimatedSwitcher assigns each fade its own key.
-  // The same activity can return while an older copy is still fading out.
-  static Widget _fade(Widget child, Animation<double> animation) => FadeTransition(opacity: animation, child: child);
 
   @override
   Widget build(BuildContext context) {
@@ -329,7 +241,7 @@ class _Line extends StatelessWidget {
 
     // Three tiers: what (title, onSurface 600) › on what (detail, secondary)
     // › colour (narration secondary, fun copy and the clock tertiary).
-    final flavor = stats != null ? null : activityFlavor(a, runClock(), operatingSystem: operatingSystem);
+    final flavor = stats != null ? null : activityFlavor(a, runClock());
     final secondary = colors.onSurfaceVariant;
     final body = theme.textTheme.bodySmall?.copyWith(height: 1.3);
     final spans = <TextSpan>[
@@ -370,9 +282,9 @@ class _Line extends StatelessWidget {
         Expanded(
           child: AnimatedSwitcher(
             duration: AppMotion.of(context, AppMotion.quick),
-            transitionBuilder: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS
-                ? _fade
-                : AnimatedSwitcher.defaultTransitionBuilder,
+            // A title can recur before its old fade finishes. Let the switcher
+            // key each transition separately instead of copying the title key.
+            transitionBuilder: _fadeActivity,
             layoutBuilder: (current, previous) =>
                 Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
             child: Row(
@@ -399,6 +311,8 @@ class _Line extends StatelessWidget {
     );
   }
 }
+
+Widget _fadeActivity(Widget child, Animation<double> animation) => FadeTransition(opacity: animation, child: child);
 
 /// `进度 3/5` + 一根 3dp 细条。
 class TodoProgress extends StatelessWidget {

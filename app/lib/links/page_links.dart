@@ -8,17 +8,13 @@
 // Pages only, from a fixed list: the settings index's pages and rows (a row
 // opens its page) and a few 全部功能 pages; nothing that switches the
 // conversation or the host, opens a sheet, runs an action, or needs an open
-// conversation. An unknown page gets the router's 「无法打开这个链接」; one this
-// OS doesn't have yet says that instead.
+// conversation. Unknown pages get the router's 「无法打开这个链接」 toast.
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../l10n/l10n.dart';
-import '../state/android_features.dart';
-import '../ui/companion/companion_page.dart';
 import '../ui/features/feature_catalog.dart';
 import '../ui/settings/index/settings_pages.dart';
 import 'link_router.dart';
@@ -30,13 +26,7 @@ const pageLinkHost = 'open';
 /// [FeatureItem.id]: each is a native page that needs no open conversation.
 /// Settings pages and rows answer through the settings index
 /// ([SettingsIndex.linkIds]).
-const catalogPageLinks = <String>{'schedules', 'cordis', 'agent-team', 'forum', 'community', 'ds-bot', 'workspaces'};
-
-/// 伙伴小屋: the home-screen widget opens it (android companion/CompanionWidget.kt).
-const companionPageLink = 'companion';
-
-/// 酒馆 (role play): main.dart registers its page ([registerPageLink]).
-const tavernPageLink = 'tavern';
+const catalogPageLinks = <String>{'schedules', 'cordis', 'agent-team', 'ds-bot', 'workspaces'};
 
 /// Pages the entry point adds, by id: pages under ui/ that this file may not
 /// import itself (docs/architecture.md, 目录).
@@ -50,7 +40,6 @@ void registerPageLink(String id, Widget Function() page) => _registeredPages[id]
 Set<String> get pageLinkIds => {
   ...SettingsIndex.linkIds,
   ...catalogPageLinks,
-  companionPageLink,
   ..._registeredPages.keys,
 };
 
@@ -69,7 +58,6 @@ String? pageLinkId(Uri uri) {
 /// the chat, as 全部功能 passes it.
 Widget? pageForId(String id, String? sessionId) {
   if (settingsPageForLink(id, sessionId: sessionId) case final page?) return page;
-  if (id == companionPageLink) return const CompanionPage(sections: true);
   if (_registeredPages[id] case final page?) return page();
   if (!catalogPageLinks.contains(id)) return null;
   for (final section in featureSections) {
@@ -83,24 +71,8 @@ Widget? pageForId(String id, String? sessionId) {
 
 typedef PageResolver = Widget? Function(String id, String? sessionId);
 
-/// [pageForId] (tests swap in light pages); on HarmonyOS, Android's own pages
-/// lead to its form of them ([SettingsIndex.ohosLink]) or have none
-/// ([registerPageLinks] says so). Android and iOS have nothing of HarmonyOS's own;
-/// iOS has none of Android's own but what it has too ([SettingSpot.iosToo]).
-final pageLinkResolverProvider = Provider<PageResolver>((ref) {
-  final os = ref.watch(operatingSystemProvider);
-  if (os == 'ohos') {
-    return (id, sessionId) {
-      final target = SettingsIndex.ohosLink(id);
-      return SettingsIndex.androidOnlyLink(target) ? null : pageForId(target, sessionId);
-    };
-  }
-  final android = ref.watch(androidSystemFeaturesProvider);
-  return (id, sessionId) =>
-      SettingsIndex.ohosOnlyLink(id) || (!android && SettingsIndex.androidOnlyLink(id, ios: os == 'ios'))
-      ? null
-      : pageForId(id, sessionId);
-});
+/// `pageForId` (tests swap in light pages).
+final pageLinkResolverProvider = Provider<PageResolver>((ref) => pageForId);
 
 /// Routes `dshgo://open/…` to its page, pushed over the home route. [session]
 /// reads the conversation open in the chat. Returns the unregister function.
@@ -110,11 +82,7 @@ VoidCallback registerPageLinks(LinkRouter router, {String? Function()? session, 
       final context = router.context;
       if (id == null || context == null || !context.mounted) return false;
       final widget = page(id, session?.call());
-      if (widget == null) {
-        if (!SettingsIndex.androidOnlyLink(id)) return false;
-        router.toast(appL10n.harmonyPageUnavailable);
-        return true;
-      }
+      if (widget == null) return false;
       unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => widget)));
       return true;
     });

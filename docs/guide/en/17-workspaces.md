@@ -29,13 +29,13 @@ Open **Files** from All features or the Files tab in **Chat details** to browse 
 
 Tap any file for built-in preview:
 
-- Text, code, Markdown and tables;
-- Images (zoom, share and save);
-- Rendered HTML web pages and SVG graphics;
-- Inline audio and video playback;
-- ZIP archive directory browsing.
+- Text, code, Markdown and tables
+- Images with zoom and save controls
+- Rendered HTML web pages and SVG graphics
+- Inline audio and video playback
+- ZIP archive directory browsing
 
-Files can also be shared, saved or opened in another app from the preview page.
+From the preview, you can also save the file or open it in another app.
 
 ## Notes
 

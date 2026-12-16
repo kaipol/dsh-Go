@@ -1,8 +1,7 @@
 // The public download page, for when anyone may download (DOWNLOAD_ACCESS=public):
 //
 //   GET /download                     the page: the latest build on every route, no key
-//   GET /download/get?via=&v=         a download button: counted (src/stats.ts), then 302
-//                                     to the route's real URL; HEAD isn't counted
+//   GET /download/get?via=&v=         a download button: 302 to the selected route
 //   GET /download/<version>/<file>    the APK or SHA256SUMS from R2: edge copy, Range,
 //                                     cacheable by browsers. The Global route's file until
 //                                     a release is on the public bucket (DL_BASE_URL);
@@ -20,7 +19,6 @@ import type { Env } from './env';
 import { COMMON, type Ctx, plain, serveObject } from './files';
 import { burstAllowed, clientKey } from './limits';
 import { type Route, type RouteId, countryOf, dlUrl, pickRoute, routesFor } from './routes';
-import { countDownload } from './stats';
 
 /** DOWNLOAD_ACCESS: "public" opens /download; anything else keeps the key. */
 export function accessMode(env: Env): Mode {
@@ -48,10 +46,9 @@ function found(location: string): Response {
   return new Response(null, { status: 302, headers: { ...COMMON, Location: location, 'Cache-Control': 'no-store' } });
 }
 
-/** A download button: count the click, then send it where the file is. Only
- *  the latest build's offered routes; anything else goes back to the page,
- *  uncounted (a page left open across a release, a made-up link). */
-async function get(request: Request, env: Env, ctx: Ctx, url: URL): Promise<Response> {
+/** A download button: only the latest build's offered routes redirect to
+ *  their real URL; stale or malformed links return to the download page. */
+async function get(env: Env, ctx: Ctx, url: URL): Promise<Response> {
   const via = url.searchParams.get('via');
   const build = await latestBuild(env, ctx);
   const route = build && url.searchParams.get('v') === build.version ? routesFor(env, build, globalUrl(env, build)).find((r) => r.id === via) : undefined;
@@ -61,11 +58,6 @@ async function get(request: Request, env: Env, ctx: Ctx, url: URL): Promise<Resp
     const lang = asLang(url.searchParams.get('lang'));
     if (lang) back.set('lang', lang);
     return found(`/download${back.size ? `?${back}` : ''}`);
-  }
-  // HEAD (publish-release.sh checking the links) and floods aren't counted;
-  // the redirect happens either way.
-  if (request.method === 'GET' && (await burstAllowed(env.READ_LIMIT, `dlc:${clientKey(request)}`))) {
-    ctx.waitUntil(countDownload(env, request, route.id, build.version));
   }
   return found(route.url);
 }
@@ -81,7 +73,7 @@ export async function download(request: Request, env: Env, ctx: Ctx): Promise<Re
     let card = null;
     let explicitRoute: RouteId | undefined;
     if (build) {
-      // The buttons go through /download/get, which counts and redirects.
+      // The buttons go through /download/get, which validates and redirects.
       const lang = asLang(url.searchParams.get('lang'));
       const routes = routesFor(env, build, globalUrl(env, build)).map((r) => ({ id: r.id, url: getUrl(r, build.version, lang) }));
       card = { build, routes, selected: pickRoute(routes, countryOf(request), url.searchParams.get('via')) };
@@ -89,7 +81,7 @@ export async function download(request: Request, env: Env, ctx: Ctx): Promise<Re
     }
     return pageResponse(request, publicPage(pickLang(request), inApp, card, explicitRoute));
   }
-  if (path === '/download/get') return get(request, env, ctx, url);
+  if (path === '/download/get') return get(env, ctx, url);
   if (path === '/download/') {
     return new Response(null, { status: 301, headers: { ...COMMON, Location: `/download${url.search}`, 'Cache-Control': 'no-store' } });
   }

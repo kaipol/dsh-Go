@@ -1,5 +1,4 @@
-// `dsh/islands` over a real channel: every call reaches the platform side on
-// Android, HarmonyOS and iOS, and nothing does anywhere else.
+// `dsh/islands` is the Android channel for WebView lifecycle and memory events.
 
 import 'package:dsh_app/ui/plugins/islands/island_budget.dart';
 import 'package:dsh_app/ui/plugins/islands/island_platform.dart';
@@ -80,18 +79,16 @@ void main() {
     messenger.setMockMethodCallHandler(_channel, null);
   });
 
-  // oh-flutter's own TargetPlatform isn't Android; stock Flutter has no value
-  // for it, so any other one stands in.
-  group('HarmonyOS', () {
-    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.linux);
+  group('Android', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.android);
 
-    test('every call reaches the channel, named and shaped as on Android', () async {
-      await everyCall(MethodChannelIslandPlatform(_channel, 'ohos'));
+    test('every call reaches the channel with the platform arguments', () async {
+      await everyCall(MethodChannelIslandPlatform(_channel));
       expect(seen(), expected);
     });
 
     test('an attach the platform side accepts is true, one it refuses is false', () async {
-      final platform = MethodChannelIslandPlatform(_channel, 'ohos');
+      final platform = MethodChannelIslandPlatform(_channel);
       answer((_) => true);
       expect(await platform.attach(7, dark: false, textZoom: 100), isTrue);
       answer((_) => false);
@@ -100,7 +97,7 @@ void main() {
 
     test('a plugin that does not answer is no answer, not an exception', () async {
       messenger.setMockMethodCallHandler(_channel, null);
-      final platform = MethodChannelIslandPlatform(_channel, 'ohos');
+      final platform = MethodChannelIslandPlatform(_channel);
       expect(await platform.device(), isA<IslandDevice>().having((d) => d.totalMem, 'totalMem', 0));
       expect(await platform.attach(7, dark: false, textZoom: 100), isFalse);
       expect(await platform.appPss(), isNull);
@@ -108,12 +105,12 @@ void main() {
     });
 
     test('an error from the platform side is no answer either', () async {
-      answer((_) => throw PlatformException(code: 'ohos_islands_memory'));
-      expect(await MethodChannelIslandPlatform(_channel, 'ohos').appPss(), isNull);
+      answer((_) => throw PlatformException(code: 'islands_memory'));
+      expect(await MethodChannelIslandPlatform(_channel).appPss(), isNull);
     });
 
     test('rendererGone and trimMemory arrive as events', () async {
-      final platform = MethodChannelIslandPlatform(_channel, 'ohos');
+      final platform = MethodChannelIslandPlatform(_channel);
       final events = <IslandPlatformEvent>[];
       final subscription = platform.events.listen(events.add);
       addTearDown(subscription.cancel);
@@ -131,7 +128,7 @@ void main() {
     test('the device it reports picks the tier the phone is', () async {
       Future<int> tier(int totalMem, {bool lowRam = false}) async {
         answer((_) => {'totalMem': totalMem, 'availMem': totalMem ~/ 2, 'lowRam': lowRam});
-        return maxLiveIslands(await MethodChannelIslandPlatform(_channel, 'ohos').device());
+        return maxLiveIslands(await MethodChannelIslandPlatform(_channel).device());
       }
 
       expect(await tier(4 << 30), 1);
@@ -141,32 +138,9 @@ void main() {
     });
   });
 
-  test('Android goes through as before', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    await everyCall(MethodChannelIslandPlatform(_channel, 'android'));
-    expect(seen(), expected);
-  });
-
-  test('iOS goes through the same way, and its events arrive', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    final platform = MethodChannelIslandPlatform(_channel, 'ios');
-    await everyCall(platform);
-    expect(seen(), expected);
-    answer((_) => {'totalMem': 6 << 30, 'lowRam': false, 'webView': 'WebKit (iOS 18.0)'});
-    expect(maxLiveIslands(await platform.device()), 2);
-    final events = <IslandPlatformEvent>[];
-    final subscription = platform.events.listen(events.add);
-    addTearDown(subscription.cancel);
-    fromNative('rendererGone', {'id': 7, 'crashed': false});
-    fromNative('trimMemory', {'level': 15});
-    await pumpEventQueue();
-    expect(events[0], isA<IslandRendererGone>().having((e) => e.crashed, 'crashed', false));
-    expect(events[1], isA<IslandTrimMemory>().having((e) => e.low, 'low', true));
-  });
-
-  test('anywhere else nothing reaches the channel', () async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    final platform = MethodChannelIslandPlatform(_channel, 'macos');
+  test('other platforms do not send calls to the Android channel', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final platform = MethodChannelIslandPlatform(_channel);
     await everyCall(platform);
     expect(await platform.attach(7, dark: false, textZoom: 100), isFalse);
     final events = <IslandPlatformEvent>[];

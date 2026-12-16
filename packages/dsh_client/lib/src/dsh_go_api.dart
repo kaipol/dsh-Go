@@ -80,7 +80,7 @@ abstract final class DshGoSurfaces {
 // -----------------------------------------------------------------------------
 
 /// Implemented route families, not permission to act on a resource. Session
-/// deletion, recall and signals still require their own fresh capability checks.
+/// deletion still requires a fresh capability check.
 class DshGoBridgeCapabilities {
   const DshGoBridgeCapabilities({required this.v, required this.bridge, required this.capabilities});
 

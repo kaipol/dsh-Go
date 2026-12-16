@@ -1,12 +1,10 @@
-// Pictures in a conversation. Long-press one for 「保存到相册」 / 「分享」; the
-// full-screen viewer has the same save key.
+// Pictures in a conversation. Long-press one to save it to Photos; the full-screen viewer has the same save key.
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
@@ -18,13 +16,12 @@ import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import 'message_menu.dart';
 
-/// Reads the bytes of the picture to save or share (as stored where it can:
-/// a re-encode only when nothing else is at hand).
+/// Reads the bytes of the picture to save.
 typedef ImageBytes = Future<Uint8List> Function();
 
 /// The toast for a picture that did not reach the gallery.
 String gallerySaveErrorText(String code) => switch (code) {
-  'permission' => wordsForIos ? appL10n.iosPhotosDenied : appL10n.chatImageStorageDenied,
+  'permission' => appL10n.chatImageStorageDenied,
   'unsupported' => appL10n.chatImageCannotSave,
   'download' => appL10n.chatImageDownloadFailed,
   _ => appL10n.chatImageSaveFailed,
@@ -50,7 +47,6 @@ Future<bool> saveImageToGallery(BuildContext context, ImageBytes load, {String? 
     messenger?.showBriefNotice(l10n.chatImageSavedToPhotos);
     return true;
   }
-  if (failure == 'cancelled') return false;
   messenger
     ?..hideCurrentSnackBar()
     ..showSnackBar(
@@ -65,26 +61,7 @@ Future<bool> saveImageToGallery(BuildContext context, ImageBytes load, {String? 
   return false;
 }
 
-/// 「分享」 a picture: the Android share sheet with it as a file named
-/// [name].
-Future<void> shareImageFile(BuildContext context, ImageBytes load, {String? name}) async {
-  final l10n = context.l10n;
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  try {
-    final image = await galleryImage(await load());
-    final file = galleryFileName(name, image.mime);
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile.fromData(image.bytes, mimeType: image.mime, name: file)],
-        fileNameOverrides: [file],
-      ),
-    );
-  } catch (_) {
-    messenger?.showSnackBar(SnackBar(content: Text(l10n.chatShareFailed)));
-  }
-}
-
-/// Long-press on a picture in a message: its menu, then the chosen action.
+/// Long-press on a picture in a message: its menu, then save it if chosen.
 /// [image] is the thumbnail to show; [load] gives the bytes to keep.
 Future<void> showImageActions(
   BuildContext context, {
@@ -94,12 +71,7 @@ Future<void> showImageActions(
 }) async {
   final action = await showImageMenu(context, image: image, name: name);
   if (action == null || !context.mounted) return;
-  switch (action) {
-    case ImageAction.save:
-      await saveImageToGallery(context, load, name: name);
-    case ImageAction.share:
-      await shareImageFile(context, load, name: name);
-  }
+  if (action == ImageAction.save) await saveImageToGallery(context, load, name: name);
 }
 
 /// The image viewer's 「保存到相册」 key: a glass round key, the same size as

@@ -12,7 +12,6 @@ import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
 import '../common/overview_card.dart';
 import '../onboarding/api_key_page.dart';
-import '../settings/credential_recovery_dialog.dart';
 import '../settings/settings_widgets.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
@@ -518,8 +517,9 @@ Future<void> manageApiKey(BuildContext context, WidgetRef ref) async {
       Feel.thud();
       try {
         await ref.read(settingsProvider.notifier).setApiKey('');
-      } catch (e) {
-        if (!context.mounted || !await offerCredentialRecovery(context, ref, e)) rethrow;
+      } catch (_) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l10n.commonSaveFailed)));
       }
   }
 }

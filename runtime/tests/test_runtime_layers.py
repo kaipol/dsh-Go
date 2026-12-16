@@ -117,6 +117,16 @@ class LayerPackaging(unittest.TestCase):
             return json.loads((out / 'manifest.json').read_text())
         return result
 
+    def test_bridge_packages_source_without_local_node_modules(self):
+        local = self.root / 'bridge/node_modules/fixture/index.js'
+        local.parent.mkdir(parents=True)
+        local.write_text('local development dependency')
+        out, _ = self.build('bridge-source')
+        engine = members(out / 'engine-arm64-v8a.tar.gz')
+        prefix = rt.DSH_GO_BRIDGE.lstrip('/')
+        self.assertEqual(engine[prefix + '/lib/index.js'][3], self.bridge.read_bytes())
+        self.assertFalse(any(path.startswith(prefix + '/node_modules') for path in engine))
+
     def test_typescript_source_pruning_keeps_runtime_files_and_licenses(self):
         dropped = {'openai/src/client.ts', '@anthropic-ai/sdk/src/client.ts', '@js-temporal/polyfill/lib/instant.ts',
                    'minisearch/src/MiniSearch.ts', 'openai/index.d.mts.map',
@@ -199,6 +209,40 @@ class LayerPackaging(unittest.TestCase):
                                  kept_dependencies)
                 self.assertEqual(json.loads(manifest.read_text())['dependencies'],
                                  {**dependencies, **kept_dependencies})
+
+    def test_android_runtime_does_not_ship_composer_voice_input_or_sherpa(self):
+        packages = self.root / 'dsh/node_modules'
+        for package in sorted(rt.ANDROID_VOICE_INPUT_PACKAGES):
+            directory = packages / package
+            directory.mkdir(parents=True)
+            (directory / 'package.json').write_text(json.dumps({'name': package, 'version': '1.13.8'}))
+            (directory / 'input-only.js').write_text('voice input only')
+        dsh = packages / '@deepseek-ai/dsh'
+        dsh.mkdir(parents=True)
+        dependencies = {
+            '@deepseek-ai/dsh-experimental-voice-input-bundle': '0.3.0-rc.1',
+            '@deepseek-ai/dsh-read-aloud-bundle': '0.3.0-rc.1',
+            '@deepseek-ai/dsh-web-app': '0.3.0-rc.1',
+        }
+        (dsh / 'package.json').write_text(json.dumps({'dependencies': dependencies}))
+        for package in ('@deepseek-ai/dsh-read-aloud-bundle', '@deepseek-ai/dsh-web-app'):
+            directory = packages / package
+            directory.mkdir(parents=True)
+            (directory / 'index.js').write_text('retained')
+
+        out, report = self.build('without-composer-voice-input')
+        contents = members(out / 'engine-arm64-v8a.tar.gz')
+        prefix = 'opt/dsh/node_modules/'
+        self.assertFalse(any(path.startswith(prefix + package + '/')
+                             for package in rt.ANDROID_VOICE_INPUT_PACKAGES for path in contents))
+        self.assertIn(prefix + '@deepseek-ai/dsh-web-app/index.js', contents)
+        self.assertIn(prefix + '@deepseek-ai/dsh-read-aloud-bundle/index.js', contents)
+        installed = json.loads(contents[prefix + '@deepseek-ai/dsh/package.json'][3])
+        self.assertEqual(installed['dependencies'], {
+            '@deepseek-ai/dsh-read-aloud-bundle': '0.3.0-rc.1',
+            '@deepseek-ai/dsh-web-app': '0.3.0-rc.1',
+        })
+        self.assertGreater(report['dropped'].get('voice-input-package', 0), 0)
 
     def test_assembly_without_file_digest_keeps_archives_and_report(self):
         # Simulate the missing Python 3.11 API, not a different interpreter.

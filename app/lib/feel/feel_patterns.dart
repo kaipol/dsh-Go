@@ -22,9 +22,8 @@
 // and what you feel land together. The faint, quick ones ([Haptic.isFine]) play
 // only on a linear motor: on a rotor they blur into a buzz, so there the hand
 // gets the touches and outcomes alone. Android plays the beats as composition
-// primitives or a waveform (feel/FeelPlugin.kt), iOS as a Core Haptics pattern
-// (Runner/FeelChannel.swift); without either, each beat is the nearest of
-// Flutter's own HapticFeedback.
+// primitives or a waveform (feel/FeelPlugin.kt). Without native haptics,
+// Flutter's HapticFeedback plays the strongest tap.
 
 import 'package:flutter/foundation.dart';
 
@@ -139,19 +138,7 @@ enum Haptic {
   ]),
 
   /// Back to 工作: crisp, like the tools it holds.
-  modeWork([Beat.swell(0, 420, .25, .60), Beat(480, .78, .85)]),
-
-  /// Into 伙伴小屋: a heartbeat, lub — dub.
-  modeCompanion([Beat.swell(0, 420, .22, .15), Beat(480, .65, .20), Beat(630, .42, .15)]),
-
-  /// Into the tavern: a mug set down on wood, and its small rattle.
-  modeTavern([Beat.swell(0, 420, .28, .30), Beat(480, .92, .10), Beat(570, .32, .45), Beat(650, .18, .45)]),
-
-  // ── The microphone ──
-
-  /// Opens: two quick taps up. Closes: down.
-  micOn([Beat(0, .40, .70), Beat(65, .55, .90)]),
-  micOff([Beat(0, .55, .90), Beat(65, .40, .70)]);
+  modeWork([Beat.swell(0, 420, .25, .60), Beat(480, .78, .85)]);
 
   const Haptic(this.beats);
   final List<Beat> beats;

@@ -10,11 +10,9 @@ import 'dart:io';
 import 'package:dsh_app/links/app_links.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/chat_state.dart';
-import 'package:dsh_app/state/draft_store.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/state/ui_mode_state.dart';
-import 'package:dsh_app/state/voice_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/composer.dart';
 import 'package:dsh_app/ui/chat/widgets/attachments.dart';
@@ -23,13 +21,11 @@ import 'package:dsh_app/ui/phone/phone_skills_page.dart';
 import 'package:dsh_app/ui/shell/system_entry_host.dart';
 import 'package:dsh_app/ui/web/web_home.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../chat/support/composer_fakes.dart';
 import '../chat/support/harness.dart';
 import '../phone/support.dart' show FakePhoneNative;
 
@@ -90,20 +86,12 @@ class _Shell extends StatelessWidget {
 
 late _Native _shares;
 late _Native _entries;
-late FakeVoiceBridge _voice;
 
-Future<ProviderContainer> _pump(WidgetTester tester, ChatHarness harness, {String os = 'android'}) async {
+Future<ProviderContainer> _pump(WidgetTester tester, ChatHarness harness) async {
   usePhoneView(tester);
   mockClipboard(tester);
   await tester.pumpWidget(
-    testApp(
-      const _Shell(),
-      overrides: [
-        ...harness.overrides,
-        voiceBridgeProvider.overrideWithValue(_voice),
-        operatingSystemProvider.overrideWithValue(os),
-      ],
-    ),
+    testApp(const _Shell(), overrides: [...harness.overrides, operatingSystemProvider.overrideWithValue('android')]),
   );
   await pumpFrames(tester);
   return ProviderScope.containerOf(tester.element(find.byType(ChatScreen)));
@@ -154,7 +142,6 @@ void main() {
   void natives(WidgetTester tester) {
     _shares = _Native(tester, 'dsh/share', 'share');
     _entries = _Native(tester, 'dsh/shortcuts', 'entry');
-    _voice = FakeVoiceBridge();
   }
 
   File cached(String name, List<int> bytes) {
@@ -169,16 +156,24 @@ void main() {
     final native = FakePhoneNative();
     for (final (id, name, task) in [(older, 'phone-reading-list', 41), (newer, 'phone-save-book', 42)]) {
       native.drafts[id] = {
-        'id': id, 'name': name, 'display': name, 'kind': 'new', 'description': 'Open a book',
-        'whenToUse': 'When reading', 'apps': ['example.books'], 'body': 'Read a book',
-        'sections': {for (final key in ['entry', 'steps', 'pitfalls', 'success', 'handoff']) key: 'Read a book'},
-        'createdAt': task, 'from': {'sessionId': session, 'taskId': task},
+        'id': id,
+        'name': name,
+        'display': name,
+        'kind': 'new',
+        'description': 'Open a book',
+        'whenToUse': 'When reading',
+        'apps': ['example.books'],
+        'body': 'Read a book',
+        'sections': {
+          for (final key in ['entry', 'steps', 'pitfalls', 'success', 'handoff']) key: 'Read a book',
+        },
+        'createdAt': task,
+        'from': {'sessionId': session, 'taskId': task},
       };
     }
     native.install();
     natives(tester);
-    Future<void> open([String? id]) =>
-        _entries.push({'kind': 'chat', 'sessionId': session, 'draftId': ?id});
+    Future<void> open([String? id]) => _entries.push({'kind': 'chat', 'sessionId': session, 'draftId': ?id});
     await open(older); // Held by the native entry until the chat is ready.
     final scope = await _pump(tester, ChatHarness(states: {session: const ChatState(loading: false)}));
     final card = find.byType(PhoneSkillDraftCard);
@@ -188,89 +183,13 @@ void main() {
     expect(tester.widget<PhoneSkillDraftCard>(card).draft.id, older);
 
     await open(newer);
-    await _settle(tester, () => card.evaluate().length == 1 && tester.widget<PhoneSkillDraftCard>(card).draft.id == newer);
+    await _settle(
+      tester,
+      () => card.evaluate().length == 1 && tester.widget<PhoneSkillDraftCard>(card).draft.id == newer,
+    );
     expect(native.callsOf('skills.accept'), isEmpty);
     expect(native.callsOf('skills.discard'), isEmpty);
     await _unmount(tester);
-  });
-
-  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
-    for (final mode in ['created-paused', 'existing-paused', 'created-resumed']) {
-      testWidgets('voice initial state $platform $mode', (tester) async {
-        debugDefaultTargetPlatformOverride = platform;
-        try {
-          natives(tester);
-          for (final phase
-              in tester.binding.lifecycleState == AppLifecycleState.paused
-                  ? [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]
-                  : [AppLifecycleState.resumed]) {
-            tester.binding.handleAppLifecycleStateChanged(phase);
-          }
-          if (mode == 'created-paused') {
-            for (final phase in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
-              tester.binding.handleAppLifecycleStateChanged(phase);
-            }
-          }
-          await _pump(tester, ChatHarness(session: 's1', states: {'s1': const ChatState(loading: false)}));
-          if (mode == 'existing-paused') {
-            for (final phase in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
-              tester.binding.handleAppLifecycleStateChanged(phase);
-            }
-          }
-          final expectedState = mode == 'created-resumed' ? AppLifecycleState.resumed : AppLifecycleState.paused;
-          expect(tester.binding.lifecycleState, expectedState);
-          await _entries.push({'kind': 'voice'});
-          await tester.pump();
-          if (mode != 'created-resumed') {
-            expect(_voice.calls, isEmpty);
-            await tester.pump(const Duration(milliseconds: 2999));
-            expect(_voice.calls, isEmpty);
-            await tester.pump(const Duration(milliseconds: 2));
-          }
-          await pumpFrames(tester, 6);
-          expect(tester.binding.lifecycleState, expectedState);
-          final observed = List<String>.of(_voice.calls);
-          await _unmount(tester);
-          for (final phase
-              in tester.binding.lifecycleState == AppLifecycleState.paused
-                  ? [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]
-                  : [AppLifecycleState.resumed]) {
-            tester.binding.handleAppLifecycleStateChanged(phase);
-          }
-          if (mode == 'existing-paused' || (platform == TargetPlatform.iOS && mode == 'created-paused')) {
-            expect(observed, isEmpty);
-          } else {
-            expect(observed, containsAllInOrder(['permission', 'recognizer']));
-          }
-        } finally {
-          debugDefaultTargetPlatformOverride = null;
-        }
-      });
-    }
-  }
-
-  testWidgets('iOS voice resumes during the launch wait', (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    try {
-      natives(tester);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      for (final phase in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
-        tester.binding.handleAppLifecycleStateChanged(phase);
-      }
-      await _pump(tester, ChatHarness(session: 's1', states: {'s1': const ChatState(loading: false)}));
-      await _entries.push({'kind': 'voice'});
-      await tester.pump(const Duration(seconds: 1));
-      expect(_voice.calls, isEmpty);
-      for (final phase in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
-        tester.binding.handleAppLifecycleStateChanged(phase);
-      }
-      await pumpFrames(tester, 6);
-      final observed = List<String>.of(_voice.calls);
-      await _unmount(tester);
-      expect(observed, containsAllInOrder(['permission', 'recognizer']));
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
   });
 
   testWidgets('a share opens 新对话 with its text and files in the composer, not sent', (tester) async {
@@ -331,12 +250,12 @@ void main() {
     'skipped': [],
   };
 
-  Future<ProviderContainer> pumpWeb(WidgetTester tester, {required String os}) async {
+  Future<ProviderContainer> pumpWeb(WidgetTester tester) async {
     natives(tester);
     await tester.pumpWidget(
       testApp(
         const Stack(fit: StackFit.expand, children: [LinkHost(), WebEntryHost(), Scaffold()]),
-        overrides: [...ChatHarness().overrides, operatingSystemProvider.overrideWithValue(os)],
+        overrides: ChatHarness().overrides,
       ),
     );
     await pumpFrames(tester);
@@ -344,71 +263,6 @@ void main() {
     await openDirtyPage(tester, find.byType(WebEntryHost));
     return container;
   }
-
-  group('on HarmonyOS, behind an unanswered 放弃修改: its inbox holds the batch', () {
-    testWidgets('a share stays in the cache until the person leaves the page', (tester) async {
-      natives(tester);
-      final file = cached('a.pdf', utf8.encode('%PDF-1.7'));
-      await _pump(tester, ChatHarness(), os: 'ohos');
-      await openDirtyPage(tester, find.byType(ChatScreen));
-
-      await _shares.push(sharing(file));
-      await untilAsked(tester);
-      expect(file.existsSync(), isTrue);
-
-      await tester.tap(dialogButton<FilledButton>());
-      await _settle(tester, () => _tray(tester).isNotEmpty);
-      expect(_tray(tester), ['a.pdf']);
-      expect(file.existsSync(), isFalse);
-      await _unmount(tester);
-    });
-
-    testWidgets('a share still lands for later when the person keeps editing', (tester) async {
-      natives(tester);
-      final file = cached('a.pdf', utf8.encode('%PDF-1.7'));
-      await _pump(tester, ChatHarness(), os: 'ohos');
-      await openDirtyPage(tester, find.byType(ChatScreen));
-
-      await _shares.push(sharing(file));
-      await untilAsked(tester);
-      expect(file.existsSync(), isTrue);
-
-      await tester.tap(dialogButton<TextButton>());
-      await _settle(tester, () => !file.existsSync());
-      expect(find.byType(DiscardGuard), findsOneWidget);
-      // The composer under the page has taken it, ready for when they're back.
-      final tray = tester.widget<ComposerTray>(find.byType(ComposerTray, skipOffstage: false));
-      expect([for (final a in tray.items) a.name], ['a.pdf']);
-      await _unmount(tester);
-    });
-
-    testWidgets('the web home reads a share once the person leaves the page', (tester) async {
-      final file = cached('a.pdf', utf8.encode('%PDF-1.7'));
-      final container = await pumpWeb(tester, os: 'ohos');
-      await _shares.push(sharing(file));
-      await untilAsked(tester);
-      expect(file.existsSync(), isTrue);
-
-      await tester.tap(dialogButton<FilledButton>());
-      await _settle(tester, () => container.read(webOpenProvider) != null);
-      expect([for (final a in container.read(webOpenProvider)!.compose!.attachments) a.name], ['a.pdf']);
-      expect(file.existsSync(), isFalse);
-      await _unmount(tester);
-    });
-
-    testWidgets('the web home drops a share unread when the person keeps editing', (tester) async {
-      final file = cached('a.pdf', utf8.encode('%PDF-1.7'));
-      final container = await pumpWeb(tester, os: 'ohos');
-      await _shares.push(sharing(file));
-      await untilAsked(tester);
-      expect(file.existsSync(), isTrue);
-
-      await tester.tap(dialogButton<TextButton>());
-      await _settle(tester, () => !file.existsSync());
-      expect(container.read(webOpenProvider), isNull);
-      await _unmount(tester);
-    });
-  });
 
   group('on Android, behind an unanswered 放弃修改: its native cache can drop what waits', () {
     testWidgets('a share is read before the question, and lands when the person leaves', (tester) async {
@@ -447,7 +301,7 @@ void main() {
 
     testWidgets('the web home reads first too; keeping on editing drops what it read', (tester) async {
       final file = cached('a.pdf', utf8.encode('%PDF-1.7'));
-      final container = await pumpWeb(tester, os: 'android');
+      final container = await pumpWeb(tester);
       await _shares.push(sharing(file));
       await untilAsked(tester);
       expect(file.existsSync(), isFalse);
@@ -460,7 +314,7 @@ void main() {
 
     testWidgets('the web home opens with it once the person leaves', (tester) async {
       final file = cached('a.pdf', utf8.encode('%PDF-1.7'));
-      final container = await pumpWeb(tester, os: 'android');
+      final container = await pumpWeb(tester);
       await _shares.push(sharing(file));
       await untilAsked(tester);
       expect(file.existsSync(), isFalse);
@@ -531,27 +385,6 @@ void main() {
     await _unmount(tester);
   });
 
-  testWidgets('a lone share-code file goes to the importer, not to a chat', (tester) async {
-    natives(tester);
-    final code = cached('读书笔记.dshgo', utf8.encode('{"dshgo":1}'));
-    final container = await _pump(tester, ChatHarness(session: 's1'));
-    final opened = <Uri>[];
-    container.read(linkRouterProvider).registerFileHandler('dshgo', (uri) async {
-      opened.add(uri);
-      return true;
-    });
-    await _shares.push({
-      'files': [
-        {'path': code.path, 'name': '读书笔记.dshgo', 'mime': 'application/octet-stream'},
-      ],
-    });
-    await _settle(tester, () => opened.isNotEmpty);
-    expect(opened.single.toFilePath(), code.path);
-    expect(container.read(currentSessionProvider), 's1');
-    expect(code.existsSync(), isTrue);
-    await _unmount(tester);
-  });
-
   testWidgets('新对话 from the launcher or the tile: an empty, focused composer', (tester) async {
     natives(tester);
     final container = await _pump(tester, ChatHarness(session: 's1', states: {'s1': const ChatState(loading: false)}));
@@ -560,150 +393,6 @@ void main() {
     expect(container.read(currentSessionProvider), isNull);
     expect(_composerText(tester), isEmpty);
     expect(_composerFocused(tester), isTrue);
-    expect(_voice.calls, isEmpty);
-    await _unmount(tester);
-  });
-
-  group('Siri navigation permission', () {
-    Future<Map<String, Object?>> afterAnswer(
-      WidgetTester tester, {
-      required bool discard,
-      String os = 'ios',
-      bool voice = true,
-    }) async {
-      debugDefaultTargetPlatformOverride = os == 'ios' ? TargetPlatform.iOS : TargetPlatform.android;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      natives(tester);
-      await _pump(tester, ChatHarness(), os: os);
-      await openDirtyPage(tester, find.byType(ChatScreen));
-      await _entries.push(voice ? {'kind': 'voice'} : {'kind': 'new', 'text': '留到返回聊天时'});
-      await untilAsked(tester);
-      expect(_voice.calls, isEmpty);
-      await tester.tap(discard ? dialogButton<FilledButton>() : dialogButton<TextButton>());
-      await pumpFrames(tester);
-      final composer = tester.widget<Composer>(find.byType(Composer, skipOffstage: false));
-      final field = tester.widget<TextField>(
-        find.descendant(
-          of: find.byType(Composer, skipOffstage: false),
-          matching: find.byType(TextField, skipOffstage: false),
-        ),
-      );
-      final observed = <String, Object?>{
-        'calls': List.of(_voice.calls),
-        'voiceActive': composer.voice!.active,
-        'editing': find.byType(DiscardGuard).evaluate().isNotEmpty,
-        'text': field.controller!.text,
-      };
-      await _unmount(tester);
-      debugDefaultTargetPlatformOverride = null;
-      return observed;
-    }
-
-    testWidgets('iOS keeps editing without starting hidden dictation', (tester) async {
-      expect(await afterAnswer(tester, discard: false), {
-        'calls': <String>[],
-        'voiceActive': false,
-        'editing': true,
-        'text': '',
-      });
-    });
-
-    testWidgets('iOS discard opens the chat and starts dictation', (tester) async {
-      expect(await afterAnswer(tester, discard: true), {
-        'calls': ['permission', 'recognizer'],
-        'voiceActive': true,
-        'editing': false,
-        'text': '',
-      });
-    });
-
-    testWidgets('iOS text still fills the draft behind a kept page', (tester) async {
-      expect(await afterAnswer(tester, discard: false, voice: false), {
-        'calls': <String>[],
-        'voiceActive': false,
-        'editing': true,
-        'text': '留到返回聊天时',
-      });
-    });
-
-    testWidgets('Android shortcut retains its existing behavior', (tester) async {
-      expect(await afterAnswer(tester, discard: false, os: 'android'), {
-        'calls': ['permission', 'recognizer'],
-        'voiceActive': true,
-        'editing': true,
-        'text': '',
-      });
-    });
-  });
-
-  testWidgets('语音输入 opens 新对话 listening', (tester) async {
-    natives(tester);
-    final container = await _pump(tester, ChatHarness(session: 's1', states: {'s1': const ChatState(loading: false)}));
-    await _entries.push({'kind': 'voice'});
-    await pumpFrames(tester);
-    expect(container.read(currentSessionProvider), isNull);
-    expect(_voice.calls, containsAllInOrder(['permission', 'recognizer']));
-    expect(tester.widget<Composer>(find.byType(Composer)).voice!.active, isTrue);
-    await _unmount(tester);
-  });
-
-  testWidgets('a pet screenshot opens an editable image draft without sending or losing text', (tester) async {
-    natives(tester);
-    final image = cached('screenshot.png', tinyPng);
-    final harness = ChatHarness(session: 's1', states: {'s1': const ChatState(loading: false, running: true)});
-    final container = await _pump(tester, harness);
-    final field = find.descendant(of: find.byType(Composer), matching: find.byType(TextField));
-    await tester.enterText(field, 'old chat draft');
-    container.read(draftStoreProvider.notifier).save('new', 'existing question', const []);
-
-    await _entries.push({'kind': 'screenshot', 'path': image.path});
-    await _settle(tester, () => _tray(tester).isNotEmpty);
-
-    expect(container.read(currentSessionProvider), isNull);
-    expect(_composerText(tester), 'existing question');
-    expect(_tray(tester), ['screenshot.png']);
-    expect(_composerFocused(tester), isTrue);
-    final drafts = container.read(draftStoreProvider).drafts;
-    expect(drafts['s1']!.text, 'old chat draft');
-    expect(drafts['new']!.attachments.single.bytes, tinyPng);
-    expect(harness.controllers.values.every((c) => c.sent.isEmpty), isTrue);
-    expect(image.existsSync(), isFalse);
-
-    await tester.enterText(field, 'what does this mean?');
-    await tester.pump();
-    expect(_tray(tester), ['screenshot.png']);
-    expect(harness.controllers.values.every((c) => c.sent.isEmpty), isTrue);
-    await _unmount(tester);
-  });
-
-  testWidgets('a screenshot waiting at startup is attached once when the composer is ready', (tester) async {
-    natives(tester);
-    final image = cached('startup-screen.png', tinyPng);
-    await _entries.push({'kind': 'screenshot', 'path': image.path});
-    final harness = ChatHarness(session: 's1');
-    final container = await _pump(tester, harness);
-    await _settle(tester, () => _tray(tester).isNotEmpty);
-
-    expect(container.read(currentSessionProvider), isNull);
-    expect(_tray(tester), ['startup-screen.png']);
-    expect(_composerText(tester), isEmpty);
-    expect(_composerFocused(tester), isTrue);
-    expect(image.existsSync(), isFalse);
-    expect(harness.controllers.values.every((c) => c.sent.isEmpty), isTrue);
-    await _unmount(tester);
-  });
-
-  testWidgets('an unreadable screenshot reports the problem rather than submitting a message', (tester) async {
-    natives(tester);
-    final harness = ChatHarness(session: 's1');
-    final container = await _pump(tester, harness);
-    await _entries.push({'kind': 'screenshot', 'path': '${dir.path}/missing.png'});
-    await _settle(tester, () => container.read(currentSessionProvider) == null);
-
-    expect(_tray(tester), isEmpty);
-    expect(find.text('没能读取「missing.png」'), findsOneWidget);
-    expect(harness.controllers.values.every((c) => c.sent.isEmpty), isTrue);
     await _unmount(tester);
   });
 

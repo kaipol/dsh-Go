@@ -4,7 +4,6 @@
 import 'dart:convert';
 import 'dart:ui' show Tristate;
 
-import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -273,32 +272,18 @@ void main() {
     expect(relay.passwordLogins, isEmpty);
   });
 
-  group('where the password is kept', () {
+  testWidgets('the SSH form explains Android Keystore storage for each authentication method', (tester) async {
     final zh = lookupL10n(AppLocale.zhCN);
-    Future<void> form(WidgetTester tester, String os) async {
-      usePhoneSurface(tester);
-      tester.view.physicalSize = const Size(390 * 2, 2400 * 2);
-      await tester.pumpWidget(
-        goldenApp(
-          home: const SshHostFormPage(),
-          brightness: Brightness.light,
-          overrides: [...overrides(), operatingSystemProvider.overrideWithValue(os)],
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-
-    testWidgets('on HarmonyOS names no Android', (tester) async {
-      await form(tester, 'ohos');
-      expect(find.text(zh.harmonyPasswordStorageHelp), findsOneWidget);
-      expect(find.textContaining('Android'), findsNothing);
-    });
-
-    testWidgets('on Android as ever', (tester) async {
-      await form(tester, 'android');
-      expect(find.text(zh.remotePasswordStorageHelp), findsOneWidget);
-    });
+    usePhoneSurface(tester);
+    tester.view.physicalSize = const Size(390 * 2, 2400 * 2);
+    await tester.pumpWidget(
+      goldenApp(home: const SshHostFormPage(), brightness: Brightness.light, overrides: overrides()),
+    );
+    await frames(tester);
+    expect(find.text(zh.remotePasswordStorageHelp), findsOneWidget);
+    await tester.tap(find.text(zh.remotePrivateKey));
+    await frames(tester);
+    expect(find.text(zh.remoteKeyStorageHelp), findsOneWidget);
   });
 
   testWidgets('saving a new SSH host keeps the password out of preferences', (tester) async {

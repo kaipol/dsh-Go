@@ -6,25 +6,12 @@
   "accessSkip": "Skip",
   "accessFeatureFiles": "Read and write phone files",
   "accessFeatureFilesNeeds": "Needs file access",
-  "accessFeaturePet": "Pet over other apps",
-  "accessFeaturePetNeeds": "Needs display over other apps",
   "accessFeaturePhone": "Phone control",
   "accessFeaturePhoneNeeds": "Needs accessibility and notifications",
   "accessFeatureBackground": "Keep running in background",
   "accessFeatureBackgroundNeeds": "Tells you when tasks finish; needs notifications and background access",
-  "accessFeatureVoice": "Voice input",
-  "accessFeatureVoiceNeeds": "Needs the microphone",
   "accessFeatureAlerts": "Reply alerts",
   "accessFeatureAlertsNeeds": "Needs notifications",
-  "accessVoiceModel": "Works offline; downloads a voice model of about {size} MB",
-  "@accessVoiceModel": {
-    "placeholders": {
-      "size": {
-        "type": "int"
-      }
-    }
-  },
-  "accessVoiceMetered": "You're on mobile data; the download will use it",
   "accessFilesRiskBody": "AI can read and change your photos, downloads and documents.",
   "accessStepCount": "{index} / {total}",
   "@accessStepCount": {
@@ -53,8 +40,6 @@
     }
   },
   "accessOpenFailed": "Couldn't open system settings",
-  "accessMicTitle": "Allow the microphone",
-  "accessMicWhy": "For voice input",
   "accessStorageTitle": "Allow file access",
   "accessStorageWhy": "Lets AI read and write photos, downloads and documents",
   "accessNotifyTitle": "Allow notifications",
@@ -100,9 +85,6 @@
       }
     }
   },
-  "accessOverlayTitle": "Allow display over other apps",
-  "accessOverlayWhy": "Lets your pet appear over other apps",
-  "accessOverlayGreyed": "Switch greyed out?",
   "accessRestrictedTitle": "Allow restricted settings first",
   "accessRestrictedTap": "In Accessibility, tap “DSH Phone Control”; when “Restricted setting” appears, tap OK",
   "accessRestrictedMenu": "In App info, tap the three dots at the top right and choose “Allow restricted settings”",
@@ -126,14 +108,6 @@
   },
   "accessSummaryMessage": "Turn on the rest anytime in Settings › General › System permissions",
   "accessFinishFailed": "Couldn’t finish setup",
-  "accessVoiceDownload": "The voice model (about {size} MB) starts downloading once the engine is ready. Follow it in Settings › General › Voice input.",
-  "@accessVoiceDownload": {
-    "placeholders": {
-      "size": {
-        "type": "int"
-      }
-    }
-  },
   "accessPageTitle": "System permissions",
   "accessPageSubtitle": "What each feature needs from Android"
 }

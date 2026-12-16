@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
@@ -72,9 +73,8 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     private val ticker = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "dsh-phone-status").apply { isDaemon = true } }
 
     private val taskIds = java.util.concurrent.atomic.AtomicLong()
-    private val companionRunLock = Any()
-    @Volatile private var companionRunEpoch = 0L
-    private val companionSessions = CompanionEngineSessions()
+    private val probeRunLock = Any()
+    @Volatile private var probeRunEpoch = 0L
     private val handoffIo by lazy { Executors.newCachedThreadPool { r -> Thread(r, "dsh-phone-handoff").apply { isDaemon = true } } }
     private val checkingDeadPeer = java.util.concurrent.atomic.AtomicBoolean()
     private val cleanupIo by lazy { Executors.newSingleThreadExecutor { r -> Thread(r, "dsh-phone-cleanup").apply { isDaemon = true } } }
@@ -107,6 +107,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         }
         val id = when (key) {
             "phone_shell_confirm" -> R.string.phone_shell_confirm
+            "phone_root_shell_confirm" -> R.string.phone_root_shell_confirm
             "phone_waived_status" -> R.string.phone_waived_status
             "phone_move_background" -> R.string.phone_move_background
             "phone_opening_background" -> R.string.phone_opening_background
@@ -262,6 +263,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
             // Registry admission stays sealed until these lock-free side effects finish.
             existingBackground()?.sealTask(state.id)
             if (shellLazy.isInitialized()) shell.cancel(state.id)
+            if (rootCommandExecutorLazy.isInitialized()) rootCommandExecutor.cancel(state.id, state.lifecycle)
             if (state.stopped) record.activeWorker?.interruptCurrent(record.tasks)
             prompts.stopTask(record.tasks)
         })
@@ -287,10 +289,9 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         }
     }, ::prepareSkillRpc)
 
-    /** Independent of companion admission: the normal master switch, owner and user gate apply. */
     internal fun newDebugProbeRun(): PhoneProbeRun {
-        val epoch = companionPhoneEpoch()
-        return PhoneProbeRun(sessions, server, companionRunLock, { epoch == companionPhoneEpoch() }, bridge::executeTool) { task ->
+        val epoch = probeRunEpoch
+        return PhoneProbeRun(sessions, server, probeRunLock, { epoch == probeRunEpoch }, bridge::executeTool) { task ->
             cleanupIo.execute {
                 background.sealTask(task.tasks.snapshot().id)
                 sessions.settleEnd(task)
@@ -373,17 +374,10 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     }
 
     private fun createSessionCore(task: PhoneTasks, sessionId: String?): PhoneCore {
-        // The master switch is the person's choice for the engine's agent. Her runs start
-        // from the person asking her directly, which is its own go-ahead. Only her own
-        // bridge marks that admission; a session name the engine picks proves nothing.
-        val bridged = companionAdmission.get() == true
-        // Her full-mode session asks the same way. It is the exact engine session id the
-        // app registered, read live so forgetting her or leaving this host takes it back.
-        fun companion() = bridged || sessionId in companionSessions
-        val gate = PhoneTraceGate(trace, task, prompts.scoped(task, sessionId) { companion() || isEnabled() })
+        val gate = PhoneTraceGate(trace, task, prompts.scoped(task, sessionId) { isEnabled() })
         val observations = PhoneTaskObservations(task)
         val env = object : PhoneEnv by this@PhoneControl {
-            override fun enabled(): Boolean = companion() || isEnabled()
+            override fun enabled(): Boolean = isEnabled()
             override fun gate(): UserGate = gate
             override fun onTaskStarted(owner: PhoneTasks.Owner) {} // Registry owns managed trace start.
             override fun driver(screen: PhoneScreen, owner: PhoneTasks.Owner): PhoneDriver? =
@@ -391,8 +385,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
             override fun existingReplayDriver(owner: PhoneTasks.Owner, app: PhoneAppIdentity): PhoneDriver? =
                 background.existingReplayDriver(owner, app) { task.isCurrent(owner) }
                     ?.let { observations.bind(it, owner) }
-            // She is talking with the person right now: put the system page in front of them.
-            override fun notifyFix(kind: String) = notifyFixFor(task, kind, open = companion() && kind == "a11y")
+            override fun notifyFix(kind: String) = notifyFixFor(task, kind)
         }
         task.addListener { state -> onSessionTask(task, state) }
         return PhoneCore(env, task, log, core.worker, skillTrace = skillTrace,
@@ -403,6 +396,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         trace.state(task, state)
         if (!state.active || state.paused || state.stopped) {
             if (shellLazy.isInitialized()) shell.cancel(state.id)
+            if (rootCommandExecutorLazy.isInitialized()) rootCommandExecutor.cancel(state.id, state.lifecycle)
         }
         if (previewLazy.isInitialized()) preview.refresh()
         prompts.check()
@@ -456,6 +450,19 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         }
     }
     val shell: io.github.ccch1mneyyy.dsh_app.phone.shell.AndroidShellController by shellLazy
+    private val rootShellSettingsLock = Any()
+    @Volatile private var rootShellEnabledState = prefs.getBoolean(K_ROOT_SHELL_ENABLED, false)
+    @Volatile private var rootShellModeState = RootShellMode.parse(prefs.getString(K_ROOT_SHELL_MODE, null))
+        ?: RootShellMode.ORIGINAL
+    @Volatile private var rootShellPolicyState = readRootShellPolicy()
+    private val rootShellHistory by lazy {
+        RootShellHistoryStore(
+            read = { prefs.getString(K_ROOT_SHELL_HISTORY, "[]") },
+            commit = { value -> prefs.edit().putString(K_ROOT_SHELL_HISTORY, value).commit() },
+        )
+    }
+    private val rootCommandExecutorLazy: Lazy<RootShellProcessExecutor> = lazy { RootShellProcessExecutor() }
+    private val rootCommandExecutor: RootShellProcessExecutor by rootCommandExecutorLazy
     private val previewLazy: Lazy<BackgroundPreview> = lazy {
         BackgroundPreview(app, { taskId -> existingBackground()?.previewTarget(taskId) }, { taskId ->
             val task = sessions.task(taskId)?.tasks?.snapshot()
@@ -567,6 +574,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
             prefs.edit().putBoolean(K_ENABLED, enabled).apply()
         }
         if (!enabled) {
+            if (rootCommandExecutorLazy.isInitialized()) rootCommandExecutor.cancelAll()
             // l10n:keep agent stop reason
             sessions.stopAll("手机操控已关闭")
             retireSkills()
@@ -726,8 +734,9 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     private fun stopBridge(stopTransport: Boolean = true) {
         // The local Flutter channel survives a native launch reset, unlike the
         // old socket. Retire its captured approvals before resetting admission.
-        synchronized(companionRunLock) { companionRunEpoch++ }
+        synchronized(probeRunLock) { probeRunEpoch++ }
         if (shellLazy.isInitialized()) shell.cancelAll()
+        if (rootCommandExecutorLazy.isInitialized()) rootCommandExecutor.cancelAll()
         skillReplaySelections.retire()
         stopSelfChecks()
         existingBackground()?.sealTask()
@@ -745,76 +754,6 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     }
 
     val bridgeListening: Boolean get() = bridge.listening
-
-    internal fun companionPhoneEpoch(): Long = companionRunEpoch
-
-    /** Dart: her full-mode sessions on this engine, replaced whole; empty while she is on another host. */
-    fun setCompanionSessions(raw: Any?): Boolean =
-        companionSessions.replace(raw).also { if (it) refreshScreenOff() }
-
-    /** Set only on this thread while [companionPhoneCall] admits: the Task it creates is hers. */
-    private val companionAdmission = ThreadLocal<Boolean>()
-
-    /** Local Agent transport; the original managed admission/Core/Gate stay authoritative. */
-    internal fun companionPhoneCall(caller: PhoneCaller, name: String, args: Map<String, Any?>,
-                                    expectedEpoch: Long, domain: PhoneTaskSessions.CompanionDomain, isCurrent: () -> Boolean,
-                                    onStepReady: (String, () -> Unit) -> Unit): PhoneCallWork {
-        val admission = synchronized(companionRunLock) {
-            if (companionRunEpoch != expectedEpoch) return PhoneCallWork({
-                McpServer.result(caller.callId, McpServer.toolResult(trace.call(null, caller, name, SystemClock.elapsedRealtime()) {
-                    ToolOutput("手机操控已重新启动，原授权已结束；请重新发起。", isError = true) // l10n:keep agent error
-                }))
-            })
-            companionAdmission.set(true)
-            try { sessions.admitFrom(caller, companionDomain = domain) } finally { companionAdmission.remove() }
-        }
-        val commit = PhoneReplyCommit()
-        return PhoneCallWork(
-            invoke = {
-                var publish: (() -> Unit)? = null
-                val reply = server.runCall(caller.callId, name, args, caller, { tool, input, _ ->
-                    val output = sessions.run(admission, tool, input)
-                    val task = admission.task
-                    val ticket = displaySelection.ticket()?.takeIf { it.task === task?.tasks }
-                    val words = output.text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.take(160)
-                    if (task != null && ticket != null && words != null &&
-                        task.sessionId == caller.sessionId && task.runId == caller.runId) {
-                        val original = displaySelection.guard(ticket)
-                        // Capture this task, owner and selection now. The UI's
-                        // delayed runnable may never adopt a later selection.
-                        publish = {
-                            prompts.scoped(task.tasks, task.sessionId).status(words) { update ->
-                                synchronized(companionRunLock) {
-                                    if (companionRunEpoch != expectedEpoch || !isCurrent() || admission.expired ||
-                                        task.tasks.admissionEpoch() != admission.scopeEpoch) false
-                                    else original(update)
-                                }
-                            }
-                        }
-                    }
-                    output
-                }, commit)
-                publish?.let { onStepReady(reply, it) }
-                reply
-            },
-            remainingMs = { sessions.remainingMs(admission) },
-            expiredReply = { server.runCall(caller.callId, name, args, caller,
-                { _, _, _ -> sessions.expire(admission) }) },
-            nativeReplyCommit = commit,
-        )
-    }
-
-    /** Seal this exact run now; return its physical cleanup for the control lane. */
-    internal fun endCompanionPhoneRun(sessionId: String, runId: String, stopped: Boolean, domain: PhoneTaskSessions.CompanionDomain): () -> Unit {
-        val task = sessions.admitEndFrom(sessionId, runId, if (stopped) "other" else "unknown", domain)
-        if (task != null && stopped) sessions.stop(task, "companion_stopped")
-        return {
-            if (task != null) {
-                background.sealTask(task.tasks.snapshot().id)
-                sessions.settleEnd(task)
-            }
-        }
-    }
 
     // ── Task ────────────────────────────────────────────────────────────────────────
 
@@ -841,7 +780,6 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     internal fun parkedDisplay(taskId: Long): Map<String, Any?>? = sessions.parkedDisplay(taskId)
     internal fun localTurnStarted(launch: Long, session: String): Boolean = sessions.localTurnStarted(launch, session)
     internal fun localSessionRemoved(launch: Long, session: String): Boolean = sessions.sessionRemoved(launch, session)
-    internal fun closeCompanionDisplays(domain: PhoneTaskSessions.CompanionDomain) = sessions.closeCompanionDisplays(domain)
     fun retryTaskCleanup(taskId: Long): Boolean = sessions.retryCleanup(taskId)
     fun resumeTask(taskId: Long): Boolean {
         val record = sessions.task(taskId) ?: return false
@@ -932,9 +870,8 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     }
 
     /**
-     * Brings the app forward on [sessionId] (just the app when null) after a finished task; Dart
-     * takes a companion task's `companion:` id to her room or leaves the app as it was, never a chat. Started
-     * from the accessibility service when bound. This is a best-effort start under Android's
+     * Brings the app forward on [sessionId] (just the app when null) after a finished phone task.
+     * Started from the accessibility service when bound. This is a best-effort start under Android's
      * background-start restrictions, not a guarantee. False when start threw; the caller must
      * separately observe its ActivityAware host resumed (some vendors block silently).
      */
@@ -1019,8 +956,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     /** Receiver ownership stays on main; a pending selfcheck outlives an engine bridge. */
     private fun refreshScreenOff() {
         if (Looper.myLooper() != main.looper) { main.post { refreshScreenOff() }; return }
-        // Her runs stop with the screen too, switch or not.
-        if ((bridge.listening && (isEnabled() || !companionSessions.isEmpty())) || sessions.backgroundHeldSlots() > 0 ||
+        if ((bridge.listening && isEnabled()) || sessions.backgroundHeldSlots() > 0 ||
             (selfCheckLazy.isInitialized() && selfCheck.needsReceiver) ||
             (traceSelfCheckLazy.isInitialized() && traceSelfCheck.needsReceiver)) registerScreenOffNow()
         else {
@@ -1513,6 +1449,97 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         shell.execute(ownerId, command, timeoutMs, live, confirm)
     }
 
+    override fun rootShellExecutor(): RootShellExecutor = rootCommandExecutor
+    override fun rootShellEnabled(): Boolean = rootShellEnabledState
+    override fun rootShellMode(): RootShellMode = rootShellModeState
+    override fun rootShellPolicy(): ShellCommandPolicy = rootShellPolicyState
+    override fun rootShellPackageInfo(packageName: String): ShellPackageInfo? = runCatching {
+        val info = app.packageManager.getApplicationInfo(packageName, 0)
+        ShellPackageInfo(true, info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0,
+            ShellGuard.isSensitivePackage(packageName))
+    }.getOrNull()
+    override fun beginRootShellHistory(owner: PhoneTasks.Owner, commandId: String, current: () -> Boolean): String? =
+        rootShellHistory.begin(owner, commandId, current)
+    override fun finishRootShellHistory(owner: PhoneTasks.Owner, id: String, result: Map<String, Any?>) {
+        rootShellHistory.complete(owner, id, result)
+    }
+
+    fun rootShellStatus(): Map<String, Any?> {
+        val available = rootCommandExecutor.available()
+        val policy = rootShellPolicyState
+        return linkedMapOf(
+            "v" to 1, "supported" to true, "enabled" to rootShellEnabledState,
+            "effective" to (rootShellEnabledState && rootShellModeState != RootShellMode.ORIGINAL && isEnabled() && available),
+            "mode" to rootShellModeState.wire, "phoneControlEnabled" to isEnabled(),
+            "rootAvailable" to available, "reasonCode" to if (available) null else "rootUnavailable",
+            "limits" to mapOf("defaultTimeoutMs" to PhoneRootShell.DEFAULT_TIMEOUT_MS,
+                "maxTimeoutMs" to PhoneRootShell.MAX_TIMEOUT_MS,
+                "maxCommandBytes" to PhoneRootShell.MAX_COMMAND_BYTES,
+                "maxOutputBytes" to RootShellProcessExecutor.MAX_OUTPUT_BYTES),
+            "groups" to ShellCommands.groupCatalog,
+            "catalog" to ShellCommands.catalog(policy.safeAllowed, policy.fullAllowed),
+            "history" to rootShellHistory.all().map(RootShellHistoryStore.Entry::toMap),
+        ) + policy.toMap()
+    }
+
+    fun configureRootShellPolicy(map: Map<*, *>?): Map<String, Any?> = synchronized(rootShellSettingsLock) {
+        val safeRaw = map?.get("safeCommands") as? List<*>
+        val fullRaw = map?.get("fullCommands") as? List<*>
+        if (map == null || map.keys != setOf("safeCommands", "fullCommands", "sdcardAccessEnabled") ||
+            safeRaw == null || fullRaw == null || safeRaw.any { it !is String } || fullRaw.any { it !is String } ||
+            map["sdcardAccessEnabled"] !is Boolean) return@synchronized mapOf("ok" to false, "errorCode" to "invalidArguments")
+        val safe = safeRaw.filterIsInstance<String>().toSet()
+        val full = fullRaw.filterIsInstance<String>().toSet()
+        val sdcard = map["sdcardAccessEnabled"] as Boolean
+        if (!ShellCommandPolicy.valid(safe, full)) return@synchronized mapOf("ok" to false, "errorCode" to "invalidArguments")
+        val next = ShellCommandPolicy(safe, full, sdcard)
+        if (!prefs.edit().putString(K_ROOT_SHELL_POLICY, Json.write(next.toMap())).commit())
+            return@synchronized mapOf("ok" to false, "errorCode" to "storageFailed")
+        rootShellPolicyState = next
+        if (rootCommandExecutorLazy.isInitialized()) rootCommandExecutor.cancelAll()
+        emitStatus()
+        mapOf("ok" to true)
+    }
+
+    fun clearRootShellHistory(): Boolean = rootShellHistory.clear()
+
+    private fun readRootShellPolicy(): ShellCommandPolicy {
+        val stored = prefs.getString(K_ROOT_SHELL_POLICY, null)
+        val raw = runCatching { Json.parse(stored.orEmpty()) as? Map<*, *> }.getOrNull()
+        val revision = (raw?.get("catalogRevision") as? Number)?.toInt() ?: 1
+        val safe = (raw?.get("safeCommands") as? List<*>)?.filterIsInstance<String>()?.toSet()
+        val full = (raw?.get("fullCommands") as? List<*>)?.filterIsInstance<String>()?.toSet()
+        val sdcard = raw?.get("sdcardAccessEnabled") == true
+        val policy = ShellCommands.migrate(revision, safe, full, sdcard)
+        if (stored == null || revision != ShellCommands.REVISION || safe == null || full == null) {
+            prefs.edit().putString(K_ROOT_SHELL_POLICY, Json.write(policy.toMap())).apply()
+        }
+        return policy
+    }
+
+    fun configureRootShell(enabled: Boolean, mode: RootShellMode): Map<String, Any?> = synchronized(rootShellSettingsLock) {
+        val nextEnabled = enabled && mode != RootShellMode.ORIGINAL
+        if (nextEnabled && !isEnabled()) return@synchronized mapOf("ok" to false, "errorCode" to "disabled")
+        if (!nextEnabled || mode != rootShellModeState) {
+            rootShellEnabledState = false
+            if (mode == RootShellMode.ORIGINAL) rootShellModeState = RootShellMode.ORIGINAL
+            if (rootCommandExecutorLazy.isInitialized()) rootCommandExecutor.cancelAll()
+        }
+        val saved = runCatching {
+            prefs.edit().putBoolean(K_ROOT_SHELL_ENABLED, nextEnabled).putString(K_ROOT_SHELL_MODE, mode.wire).commit()
+        }.getOrDefault(false)
+        if (!saved) return@synchronized mapOf("ok" to false, "errorCode" to "storageFailed")
+        rootShellEnabledState = nextEnabled
+        rootShellModeState = mode
+        emitStatus()
+        mapOf("ok" to true)
+    }
+
+    fun stopRootShell(): Boolean {
+        if (rootCommandExecutorLazy.isInitialized()) rootCommandExecutor.cancelAll()
+        return true
+    }
+
     override fun zone(): ZoneId = ZoneId.systemDefault()
 
     override fun notifyFix(kind: String) = notifyFixFor(tasks, kind)
@@ -1539,6 +1566,10 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         const val SERVER_VERSION = "1"
         private const val PREFS = "dsh_phone"
         private const val K_ENABLED = "enabled"
+        private const val K_ROOT_SHELL_ENABLED = "rootShellEnabled"
+        private const val K_ROOT_SHELL_MODE = "rootShellMode"
+        private const val K_ROOT_SHELL_POLICY = "rootShellPolicy"
+        private const val K_ROOT_SHELL_HISTORY = "rootShellHistory"
         private const val K_LEARN_SKILLS = "learnPhoneSkills"
         private const val K_SKILL_PROMPT = "skillSavePrompt"
 
@@ -1552,7 +1583,6 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         /** How long a call needing the main screen waits for 自动恢复无障碍 to bring it back. */
         private const val KEEPER_WAIT_MS = 3_000L
 
-        /** Installer packages of app stores; anything else (or none) counts as sideloaded. */
         private val STORES = setOf(
             "com.android.vending", "com.xiaomi.market", "com.heytap.market", "com.oppo.market", "com.bbk.appstore",
             "com.huawei.appmarket", "com.hihonor.appmarket", "com.tencent.android.qqdownloader", "com.baidu.appsearch",

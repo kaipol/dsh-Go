@@ -1,36 +1,34 @@
-// Nobody can pay for DeepSeek speech: signed in, the account cannot here (an
-// older DSH, or DSH Remote), and that is what is said, not "sign in".
-
-import 'dart:typed_data';
+// Account-backed reading may be unavailable on the current connection even
+// when the user is signed in. The reader should surface that distinction.
 
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/speech/deepseek_speech.dart';
-import 'package:dsh_app/speech/voice_cloud.dart';
+import 'package:dsh_app/speech/speech_out.dart';
 import 'package:dsh_app/ui/speech/speech_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-void main() {
-  test('the recognizer says why nobody can pay', () async {
-    final signedIn = DeepSeekVoiceCloud(() async => null, gap: () => DeepSeekSpeechFailure.accountUnusable);
-    await expectLater(
-      signedIn.transcribe(Uint8List(44)),
-      throwsA(isA<DeepSeekSpeechError>().having((e) => e.failure, 'failure', DeepSeekSpeechFailure.accountUnusable)),
-    );
-    final nobody = DeepSeekVoiceCloud(() async => null);
-    await expectLater(
-      nobody.transcribe(Uint8List(44)),
-      throwsA(isA<DeepSeekSpeechError>().having((e) => e.failure, 'failure', DeepSeekSpeechFailure.noCredential)),
-    );
-  });
+import 'speech_fakes.dart';
 
-  test('signed in, the message is about this connection, not about signing in', () {
-    final l10n = appL10n;
-    final text = speechErrorText(
-      l10n,
-      const DeepSeekSpeechError(DeepSeekSpeechFailure.accountUnusable),
-      listening: true,
-    );
-    expect(text, l10n.speechAccountUnusable);
-    expect(text, isNot(l10n.speechNoCredential));
-  });
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final failure in [DeepSeekSpeechFailure.accountUnusable, DeepSeekSpeechFailure.noCredential]) {
+    test('read-aloud reports ${failure.name} before playback', () async {
+      final audio = FakeAudio();
+      addTearDown(audio.dispose);
+      final out = DeepSeekOut(() async => null, audio, gap: () => failure);
+      final result = out.events.first;
+      out
+        ..add('你好。')
+        ..finish();
+      final error = (await result as SpeechOutFailed).error;
+      expect(error, isA<DeepSeekSpeechError>().having((e) => e.failure, 'failure', failure));
+      expect(audio.calls, isEmpty);
+      final l10n = appL10n;
+      expect(
+        speechErrorText(l10n, error),
+        failure == DeepSeekSpeechFailure.accountUnusable ? l10n.speechAccountUnusable : l10n.speechNoCredential,
+      );
+    });
+  }
 }

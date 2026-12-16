@@ -10,7 +10,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
@@ -27,23 +26,16 @@ import io.github.ccch1mneyyy.dsh_app.R
 import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
 
 /**
- * What a plugin's capabilities show over the app (never over other apps): the listening indicator
- * and the one-line caption, stacked at the top centre just under the chat header. Both are the
- * app's own views in the activity, so they are only there while the app is on screen and need no
- * window permission. The indicator is drawn by the app, not the plugin: its text names the plugin,
- * its 停止 ends the plugin's listening and playback, and it cannot be hidden while listening runs.
- * The caption's text comes from the plugin; its × is the app's.
+ * What a plugin's capabilities show over the app (never over other apps): a one-line caption under
+ * the chat header. The caption's text comes from the plugin; its × is the app's.
  */
-internal class MediaOverlays(private val onStop: () -> Unit, private val onCaptionClosed: () -> Unit) {
+internal class MediaOverlays(private val onCaptionClosed: () -> Unit) {
     private var activity: Activity? = null
     private var column: LinearLayout? = null
-    private var indicator: View? = null
     private var caption: CaptionView? = null
     private var topDp = DEFAULT_TOP_DP
-    private var listeningTitle: String? = null
     private var captionText: String? = null
 
-    val listening get() = listeningTitle != null
     val captionShown get() = captionText != null
 
     /** The activity to draw in (or none); what was showing comes back in the new one. */
@@ -51,7 +43,6 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
         if (host === activity) return
         detachViews()
         activity = host
-        listeningTitle?.let { showIndicator(it) }
         captionText?.let { placeCaption(it) }
     }
 
@@ -63,27 +54,6 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
             lp.topMargin = column!!.context.px(topDp)
             column!!.layoutParams = lp
         }
-    }
-
-    /** Shows the indicator for [pluginTitle]; false when there is no activity to show it in. */
-    fun showIndicator(pluginTitle: String): Boolean {
-        listeningTitle = pluginTitle
-        val col = ensureColumn() ?: return false
-        indicator?.let { col.removeView(it) }
-        val v = indicatorView(col.context, pluginTitle)
-        indicator = v
-        col.addView(v, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        reveal(v)
-        spaceRows()
-        return true
-    }
-
-    fun hideIndicator() {
-        listeningTitle = null
-        indicator?.let { column?.removeView(it) }
-        indicator = null
-        spaceRows()
-        removeColumnIfEmpty()
     }
 
     /**
@@ -127,10 +97,7 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
         removeColumnIfEmpty()
     }
 
-    fun hideAll() {
-        hideIndicator()
-        hideCaption()
-    }
+    fun hideAll() = hideCaption()
 
     private fun ensureColumn(): LinearLayout? {
         column?.let { return it }
@@ -169,7 +136,6 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
     private fun detachViews() {
         column?.let { (it.parent as? ViewGroup)?.removeView(it) }
         column = null
-        indicator = null
         caption = null
     }
 
@@ -178,62 +144,6 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
         v.alpha = 0f
         v.translationY = -v.context.px(4f).toFloat()
         v.animate().alpha(1f).translationY(0f).setDuration(160).start()
-    }
-
-    // ---- views ---------------------------------------------------------------------------------
-
-    private fun indicatorView(context: Context, pluginTitle: String): View {
-        val c = Palette.of(context)
-        val label = AppStrings.get(context, R.string.native_media_listening, pluginTitle)
-        return LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            pill(this, c)
-            // The 停止 key sits KEY_INSET from the pill on its top, right and bottom.
-            setPadding(context.px(16f), context.px(KEY_INSET_DP), context.px(KEY_INSET_DP), context.px(KEY_INSET_DP))
-            addView(
-                View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c.danger) } },
-                LinearLayout.LayoutParams(context.px(8f), context.px(8f)),
-            )
-            addView(
-                TextView(context).apply {
-                    text = label
-                    textSize = 14f
-                    setTextColor(c.ink)
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    maxWidth = context.px(MAX_LABEL_DP)
-                    includeFontPadding = false
-                },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    marginStart = context.px(8f)
-                    marginEnd = context.px(10f)
-                },
-            )
-            addView(
-                TextView(context).apply {
-                    text = AppStrings.get(context, R.string.native_media_stop)
-                    textSize = 14f
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(c.ink)
-                    gravity = Gravity.CENTER
-                    includeFontPadding = false
-                    setPadding(context.px(14f), 0, context.px(14f), 0)
-                    minHeight = context.px(KEY_DP)
-                    background = RippleDrawable(
-                        ColorStateList.valueOf(c.ripple),
-                        GradientDrawable().apply { cornerRadius = context.px(KEY_DP / 2).toFloat(); setColor(c.field) },
-                        null,
-                    )
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener { onStop() }
-                },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, context.px(KEY_DP)),
-            )
-            contentDescription = label
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
     }
 
     @SuppressLint("ViewConstructor")
@@ -300,16 +210,16 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
     /** The app's 雾蓝 surfaces (as phone/a11y/ControlOverlay.kt draws them). */
     internal class Palette(
         val top: Int, val bottom: Int, val stroke: Int, val ink: Int, val muted: Int,
-        val field: Int, val ripple: Int, val danger: Int,
+        val field: Int, val ripple: Int,
     ) {
         companion object {
             private val light = Palette(
                 top = 0xFFFBFCFF.toInt(), bottom = 0xFFEEF1F9.toInt(), stroke = 0xCCDCE0E8.toInt(), ink = 0xFF1E232E.toInt(),
-                muted = 0xFF646974.toInt(), field = 0xFFE7EBF4.toInt(), ripple = 0x224B67B4, danger = 0xFFD93025.toInt(),
+                muted = 0xFF646974.toInt(), field = 0xFFE7EBF4.toInt(), ripple = 0x224B67B4,
             )
             private val dark = Palette(
                 top = 0xFF232730.toInt(), bottom = 0xFF1C1F28.toInt(), stroke = 0xCC343841.toInt(), ink = 0xFFE6E9F0.toInt(),
-                muted = 0xFF9A9EA9.toInt(), field = 0xFF2D323C.toInt(), ripple = 0x3397B1F0, danger = 0xFFFF8A80.toInt(),
+                muted = 0xFF9A9EA9.toInt(), field = 0xFF2D323C.toInt(), ripple = 0x3397B1F0,
             )
 
             fun of(context: Context): Palette =
@@ -324,7 +234,6 @@ internal class MediaOverlays(private val onStop: () -> Unit, private val onCapti
         const val GAP_DP = 8f
         const val SIDE_DP = 16f
         const val SHADOW_DP = 8f
-        const val MAX_LABEL_DP = 200f
 
         private fun pill(v: View, c: Palette) {
             val radius = v.context.pxf((KEY_DP + 2 * KEY_INSET_DP) / 2)

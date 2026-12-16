@@ -1,7 +1,7 @@
 // 自定义壁纸的导入：就是启动画面那条链路（lib/launch/launch_import.dart：系统选择器 → 按字节
 // 上限流式拷进私有目录 → 看文件头认类型 → 解码一遍确认能读、取边缘色），换成壁纸的预算：
 // 图片 15 MB、视频 30 MB 以内，放 `<support>/wallpaper/`。动图（GIF、动画 WebP / PNG）记成动图：
-// 烘焙只取首帧，播放由 wallpaper_frames.dart 逐帧解码。视频（能播视频的平台才收：鸿蒙没有）
+// 烘焙只取首帧，播放由 wallpaper_frames.dart 逐帧解码。视频
 // 由原生读出长宽、有没有声音，存下第一帧当 poster；播放见 wallpaper_video.dart。
 
 import 'dart:async';
@@ -23,21 +23,18 @@ class WallpaperImport {
     ClipProber? probeClip,
     Future<Directory> Function()? directory,
     DateTime Function()? now,
-    bool? videos,
+    bool videos = true,
   }) : directory = directory ?? wallpaperDirectory,
        _launch = LaunchImport(
          platform: platform,
          probeClip: probeClip,
          directory: directory ?? wallpaperDirectory,
          now: now,
-         maxBytes: (videos ?? videosHere) ? CustomWallpaper.maxVideoBytes : CustomWallpaper.maxBytes,
+         maxBytes: videos ? CustomWallpaper.maxVideoBytes : CustomWallpaper.maxBytes,
          pictureLimit: CustomWallpaper.maxBytes,
-         videos: videos ?? videosHere,
+         videos: videos,
          action: 'wallpaper',
        );
-
-  /// Clips are taken where the platform plays them (`dsh/launch_clip`): not on HarmonyOS.
-  static bool get videosHere => Platform.operatingSystem != 'ohos';
 
   final Future<Directory> Function() directory;
   final LaunchImport _launch;

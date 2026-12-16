@@ -2,11 +2,11 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, URL } from 'node:url';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 const source = new URL('../scripts/e2e.mjs', import.meta.url);
-const usage = 'usage: node scripts/e2e.mjs <base-url> [--admin-key-file <file>]\n';
+const usage = 'usage: node scripts/e2e.mjs <base-url>\n';
 let root: string;
 
 // Keep platform temp-directory symlinks separate from URL-encoding coverage.

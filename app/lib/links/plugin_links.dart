@@ -1,8 +1,5 @@
 // A plugin's page in the official market: `https://go.chimneys.ai/p/<name>`
-// (docs/design/plugin-seams.md). The page itself is the share host's;
-// its 「用 DSH Go 打开」 hands over `dshgo://go.dshtui.com/p/<name>`, the
-// same scheme as hosted conversation links, and both open the plugin's
-// detail sheet here.
+// (docs/design/plugin-seams.md). Its `dshgo://` form opens the detail sheet here.
 
 import 'dart:async';
 
@@ -11,8 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
-import '../share_hosted/hosted_config.dart' show shareHostOrigin;
-import '../share_hosted/hosted_link.dart' show hostedOrigins;
 import '../state/plugins_state.dart';
 import '../ui/plugins/plugin_detail_sheet.dart' show showMarketPluginSheet;
 import 'link_router.dart';
@@ -21,14 +16,15 @@ final _packageName = RegExp(r'^(?:@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*
 
 /// The page of [name] in the official market, the package name encoded as
 /// one path segment (`/p/%40dsh-go%2Fmedia`).
-String marketPluginLink(String name) => '$shareHostOrigin/p/${Uri.encodeComponent(name)}';
+String marketPluginLink(String name) => 'https://go.chimneys.ai/p/${Uri.encodeComponent(name)}';
 
 /// The package a plugin link names — https or `dshgo://`, on the share host,
 /// the name encoded or not (`/p/@dsh-go/media`); null for anything else.
 String? marketPluginLinkName(Uri uri) {
   final scheme = uri.scheme.toLowerCase();
   if (scheme != 'https' && scheme != appLinkScheme) return null;
-  if (!hostedOrigins.contains('https://${uri.host.toLowerCase()}') || uri.userInfo.isNotEmpty || uri.hasPort) {
+  final host = uri.host.toLowerCase();
+  if ((host != 'go.chimneys.ai' && host != 'go.dshtui.com') || uri.userInfo.isNotEmpty || uri.hasPort) {
     return null;
   }
   final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
@@ -75,8 +71,7 @@ Future<bool> openMarketPluginLink(BuildContext context, Uri uri) async {
   return true;
 }
 
-/// Registers `<share host>/p` with [router] (https and `dshgo://` alike).
-/// [LinkHost] calls it. Returns the unregister function.
+/// Registers the official market's `/p` path on current and legacy market hosts.
 VoidCallback registerPluginLinks(LinkRouter router) {
   Future<bool> open(Uri uri) async {
     final context = router.context;
@@ -84,9 +79,8 @@ VoidCallback registerPluginLinks(LinkRouter router) {
     return openMarketPluginLink(context, uri);
   }
 
-  final unregister = [
-    for (final origin in hostedOrigins) router.registerLinkHandler('${Uri.parse(origin).host}/p', open),
-  ];
+  const hosts = ['go.chimneys.ai', 'go.dshtui.com'];
+  final unregister = [for (final host in hosts) router.registerLinkHandler('$host/p', open)];
   return () {
     for (final remove in unregister) {
       remove();

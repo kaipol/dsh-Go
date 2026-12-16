@@ -2,12 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 
 import { BetaGuard } from '../src/beta-guard';
 import type { Env } from '../src/env';
 import worker from '../src/index';
-import { StatsSalt } from '../src/stats';
 
 interface Stored {
   bytes: Uint8Array;
@@ -56,13 +55,11 @@ export class FakeBucket {
     };
   }
 
-  async put(key: string, value: Uint8Array | string, options: { onlyIf?: Headers; customMetadata?: Record<string, string>; httpMetadata?: { contentType?: string; cacheControl?: string } }) {
-    // The create-once condition used by uploads; other R2 conditions are not modeled.
-    if (options.onlyIf?.get('If-None-Match') === '*' && this.objects.has(key)) return null;
+  async put(key: string, value: Uint8Array | string, options: { httpMetadata?: { contentType?: string; cacheControl?: string } } = {}) {
     const stored: Stored = {
       bytes: typeof value === 'string' ? new TextEncoder().encode(value) : new Uint8Array(value),
       uploaded: this.now(),
-      customMetadata: options.customMetadata ?? {},
+      customMetadata: {},
       contentType: options.httpMetadata?.contentType,
       cacheControl: options.httpMetadata?.cacheControl,
     };
@@ -118,7 +115,7 @@ const TYPES: Record<string, string> = {
 };
 
 /** Workers Static Assets with html_handling "none": exact paths only. */
-export const fakeAssets = {
+const fakeAssets = {
   root: fileURLToPath(new URL('../public', import.meta.url)),
   async fetch(request: Request): Promise<Response> {
     const path = decodeURIComponent(new URL(request.url).pathname);
@@ -224,75 +221,21 @@ export class FakeGuardNamespace {
   }
 }
 
-/** STATS_SALT: one real StatsSalt per name, over fake storage, on a settable clock. */
-export class FakeSaltNamespace {
-  objects = new Map<string, { salt: StatsSalt; storage: FakeDoStorage }>();
-  now = () => Date.now();
-  fail = false;
-  calls = 0;
-
-  idFromName(name: string) {
-    return name;
-  }
-
-  get(id: string) {
-    return {
-      fetch: async () => {
-        this.calls++;
-        if (this.fail) throw new Error('durable object unavailable');
-        let o = this.objects.get(id);
-        if (!o) {
-          const storage = new FakeDoStorage();
-          const salt = new StatsSalt({ storage } as unknown as DurableObjectState);
-          salt.now = () => this.now();
-          o = { salt, storage };
-          this.objects.set(id, o);
-        }
-        return o.salt.fetch();
-      },
-    };
-  }
-}
-
-/** An Analytics Engine dataset: keeps every data point. */
-export class FakeDataset {
-  points: { indexes: string[]; blobs: string[]; doubles: number[] }[] = [];
-  writeDataPoint(p: AnalyticsEngineDataPoint = {}) {
-    this.points.push(structuredClone({ indexes: (p.indexes ?? []) as string[], blobs: (p.blobs ?? []) as string[], doubles: p.doubles ?? [] }));
-  }
-}
-
 export function makeEnv(overrides: Partial<Env> = {}) {
   const bucket = new FakeBucket();
   const dl = new FakeBucket();
   const kv = new FakeKv();
-  const uploadBurst = new FakeLimiter();
   const readLimit = new FakeLimiter();
   const guards = new FakeGuardNamespace();
-  const salts = new FakeSaltNamespace();
-  const downloads = new FakeDataset();
-  const checks = new FakeDataset();
-  const usage = new FakeDataset();
-  const usageLimit = new FakeLimiter();
   const env = {
-    ASSETS: fakeAssets,
     BUCKET: bucket as unknown as R2Bucket,
     DL: dl as unknown as R2Bucket,
     QUOTA: kv as unknown as KVNamespace,
-    UPLOAD_BURST: uploadBurst,
     READ_LIMIT: readLimit,
     BETA_GUARD: guards as unknown as DurableObjectNamespace,
-    STATS_SALT: salts as unknown as DurableObjectNamespace,
-    DOWNLOADS: downloads,
-    CHECKS: checks,
-    USAGE: usage,
-    USAGE_LIMIT: usageLimit,
-    ADMIN_KEY: 'a'.repeat(20) + 'admin-key-for-tests-0123456789',
-    UPLOADS_PER_HOUR: '20',
-    MAX_BYTES: String(1024 * 1024),
     ...overrides,
   } satisfies Env;
-  return { env, bucket, dl, kv, uploadBurst, readLimit, guards, salts, downloads, checks, usage, usageLimit };
+  return { env, bucket, dl, kv, readLimit, guards };
 }
 
 /** caches.default: full responses keyed by URL; a Range lookup slices them. */

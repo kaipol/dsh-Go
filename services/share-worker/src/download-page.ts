@@ -1,5 +1,5 @@
-// The download page: DSH Go, the latest build and the routes it can be
-// fetched from (docs/design/sharing.md).
+// The download page: DSH Go, the latest build and its available routes
+// (docs/release.md).
 //
 //  - key mode, /beta: an access key in; /beta/api/unlock answers with the
 //    release card rendered here, and beta.js puts it on the page.
@@ -45,7 +45,7 @@ interface Text {
   notes: string;
   openInBrowser: string;
   footer: string;
-  /** What is counted and what isn't (docs/design/sharing.md). */
+  /** Privacy note shown on the download page. */
   privacy: string;
   other: { lang: Lang; label: string };
 }
@@ -79,9 +79,7 @@ const TEXT: Record<Lang, Text> = {
     openInBrowser: '点右上角 ···，选「在浏览器打开」',
     footer: '社区作品，非 DeepSeek 官方应用',
     privacy:
-      '隐私：我们只统计下载和更新检查的次数（含线路、版本、国家/地区），设备数用每天更换、无法还原的哈希估算。' +
-      'App 的匿名使用统计只含版本、系统及厂商系统版本、厂商和机型、语言、运行方式、各功能使用次数和模型回复报告的 token 数，以随机安装编号区分设备，可在 App 里关闭。' +
-      '这些统计记录里没有 IP，也不收集账号、对话和文件。',
+      '隐私：下载页面可能根据连接地区选择线路；我们不记录下载或更新检查的统计，也不收集账号、对话和文件。',
     other: { lang: 'en', label: 'English' },
   },
   en: {
@@ -112,10 +110,8 @@ const TEXT: Record<Lang, Text> = {
     openInBrowser: 'Tap ··· at the top right and open this page in your browser',
     footer: 'A community project. Not an official DeepSeek app.',
     privacy:
-      'Privacy: we count downloads and update checks (with route, version and country) and estimate device numbers ' +
-      'with a one-way hash that changes daily. The app\'s anonymous usage stats hold only its version, Android version, ' +
-      'maker, model, the maker\'s system version, language, engine mode, feature counts and the token counts model replies report, tell devices apart by a random install ID, and can be turned ' +
-      'off in the app. These records hold no IP addresses, and we never collect accounts, chats or files.',
+      'Privacy: download routes may be selected using the connection region. We do not record download or update-check analytics, ' +
+      'and we do not collect accounts, chats or files.',
     other: { lang: 'zh', label: '中文' },
   },
 };
@@ -141,7 +137,7 @@ export function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ESCAPES[c]!);
 }
 
-const ICON = '<img class="icon" src="/share/apple-touch-icon.png" alt="" width="80" height="80">';
+const ICON = '<img class="icon" src="/assets/dsh-go.svg" alt="" width="80" height="80">';
 
 const DOWN =
   '<svg class="down" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v10.5m0 0-4.25-4.25M12 15l4.25-4.25M5.5 19.5h13" ' +
@@ -277,8 +273,8 @@ function page(lang: Lang, mode: Mode, body: string, options: { script?: boolean;
 <meta name="color-scheme" content="light dark">
 <meta name="format-detection" content="telephone=no">
 <title>${t.title[mode]}</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/share/apple-touch-icon.png">
+<link rel="icon" href="/assets/dsh-go.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/dsh-go.svg">
 <style>${STYLE}</style>
 </head>
 <body>

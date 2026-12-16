@@ -36,13 +36,8 @@ class _TempRepoMixin:
         self.write(root, "docs/architecture.md", (
             "# Architecture\n\n"
             "- [Bridge](design/bridge-contract.md)\n"
-            "- [OHOS](design/harmonyos/README.md)\n"
         ))
         self.write(root, "docs/design/bridge-contract.md", "# Bridge\n")
-        self.write(root, "docs/design/harmonyos/README.md", (
-            "# OHOS\n\n- [Runtime](runtime-architecture.md)\n"
-        ))
-        self.write(root, "docs/design/harmonyos/runtime-architecture.md", "# Runtime\n")
         self.write(root, "docs/maintenance/dsh022-saved-preset-migration.md", "# Migration\n")
         self.write(root, "docs/maintenance/provider-quirks.md", "# Quirks\n")
         self.write(root, "docs/maintenance/runtime-invariants.md", "# Invariants\n")
@@ -124,10 +119,10 @@ class DocsHygieneTest(_TempRepoMixin, unittest.TestCase):
             "<tag attr=\"docs/not-comment.md\"/>\n"
         ))
         # Subpackage-relative docs/ reference should resolve.
-        self.write(root, "packages/dsh_tavern/pubspec.yaml", (
-            "# Canvas contract (docs/SPRESET-HOST.md).\nname: dsh_tavern\n"
+        self.write(root, "packages/fixture_package/pubspec.yaml", (
+            "# Package contract (docs/HOST.md).\nname: fixture_package\n"
         ))
-        self.write(root, "packages/dsh_tavern/docs/SPRESET-HOST.md", "# Host\n")
+        self.write(root, "packages/fixture_package/docs/HOST.md", "# Host\n")
         # Generated/vendored paths skipped.
         self.write(root, "packages/dartssh2/lib/foo.dart", "// docs/design/vendored.md\n")
 
@@ -154,24 +149,19 @@ class DocsHygieneTest(_TempRepoMixin, unittest.TestCase):
 
     def test_design_registry_enforces_exact_registration(self):
         root = self.make_repo()
-        # Prefix trap: architecture.md mentions companion-social.md, NOT companion.md.
+        # Prefix trap: architecture.md mentions runtime-storage.md, NOT runtime.md.
         self.write(root, "docs/architecture.md", (
             "# Architecture\n\n"
             "- docs/design/bridge-contract.md\n"
-            "- docs/design/companion-social.md\n"
+            "- docs/design/runtime-storage.md\n"
         ))
-        self.write(root, "docs/design/companion-social.md", "# Social\n")
-        self.write(root, "docs/design/companion.md", "# Companion\n")
-        self.write(root, "docs/design/harmonyos/unindexed.md", "# Unindexed\n")
+        self.write(root, "docs/design/runtime-storage.md", "# Storage\n")
+        self.write(root, "docs/design/runtime.md", "# Runtime\n")
 
         vs = hygiene.check_design_registry(root)
-        paths = {v.path for v in vs}
-        self.assertEqual(paths, {
-            "docs/design/companion.md",
-            "docs/design/harmonyos/unindexed.md",
-        })
+        self.assertEqual({v.path for v in vs}, {"docs/design/runtime.md"})
 
-    def test_private_residue_catches_leaks_and_skips_hash_locked_docs(self):
+    def test_private_residue_catches_leaks(self):
         root = self.make_repo()
         self.write(root, ".gitignore", "AGENTS.local.md\n")
         self.write(root, "docs/architecture.md", (
@@ -179,12 +169,9 @@ class DocsHygieneTest(_TempRepoMixin, unittest.TestCase):
             "这台开发机是手机，见 `AGENTS.local.md`。\n"
             "See DEVICE_TEST_PROGRESS.md.\n"
         ))
-        # Hash-locked file must be exempted.
-        self.write(root, "docs/design/harmonyos/speech-pcm.md", "这台开发机是手机\n")
 
         vs = hygiene.check_private_residue(root)
-        self.assertTrue(all(v.path == "docs/architecture.md" for v in vs))
-        self.assertEqual(len(vs), 3)
+        self.assertEqual([v.path for v in vs], ["docs/architecture.md"] * 3)
 
     def test_skill_registry_validates_frontmatter_and_agents_registration(self):
         root = self.make_repo()

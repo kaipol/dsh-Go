@@ -7,7 +7,6 @@ import '../../l10n/l10n.dart';
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/android_features.dart';
-import '../../state/engine_control.dart';
 import '../../state/safe_mode_state.dart';
 import '../common/status_chip.dart';
 import '../engine/diagnostics_export_card.dart';
@@ -44,12 +43,10 @@ class FailureCardModel {
   final List<FailureAction> secondary;
   final StatusTone tone;
 
-  /// [held]: the engine won't start by itself until someone says so ([EngineControl.shouldAutoStart]).
   static FailureCardModel of(
     RuntimeFailure f, {
     required bool lkgUseful,
     bool hasThirdPartyPlugins = false,
-    bool held = false,
     bool tawcRecoveryAvailable = false,
     bool rootMaintenanceAvailable = false,
   }) {
@@ -71,21 +68,16 @@ class FailureCardModel {
         return FailureCardModel(
           title: appL10n.phoneFailureLaunch,
           body: tawcRecoveryAvailable ? appL10n.phoneFailureTawcHint : appL10n.phoneFailureLaunchHint,
-          detail: f.causeUnknown ? null : f.summary,
+          detail: f.summary,
           primary: tawcRecoveryAvailable ? FailureAction.retryWithTawcroot : FailureAction.retry,
           secondary: [
             if (tawcRecoveryAvailable) FailureAction.retry,
-            // HarmonyOS: a safe run that couldn't launch can still go back to the person's own configuration.
-            if (f.safeMode && f.causeUnknown) FailureAction.startNormal,
             if (rootMaintenanceAvailable) FailureAction.enterRootMaintenance,
             FailureAction.remote,
             FailureAction.showLog,
           ],
         );
       case FailureKind.killed:
-        if (f.causeUnknown) {
-          return _unclean(f, lkgUseful: lkgUseful, hasThirdPartyPlugins: hasThirdPartyPlugins, held: held);
-        }
         return FailureCardModel(
           title: appL10n.phoneFailureKilled,
           body: appL10n.phoneFailureKilledHint,
@@ -137,35 +129,6 @@ class FailureCardModel {
         );
     }
   }
-
-  /// HarmonyOS's engine runs in the app's process, so a configuration that breaks it
-  /// reads the same as the system reclaiming the app, and its failures are only
-  /// ever this or [FailureKind.launchFailed]. The ways out are on offer either way;
-  /// they come first once it has happened enough that the engine waits.
-  static FailureCardModel _unclean(
-    RuntimeFailure f, {
-    required bool lkgUseful,
-    required bool hasThirdPartyPlugins,
-    required bool held,
-  }) {
-    final rescue = [
-      if (lkgUseful) FailureAction.restoreLkg,
-      if (hasThirdPartyPlugins) FailureAction.disableThirdParty,
-      FailureAction.enterSafe,
-    ];
-    final (primary, rest) = f.safeMode
-        ? (FailureAction.retry, const [FailureAction.startNormal])
-        : held
-        ? (rescue.first, [...rescue.skip(1), FailureAction.retry])
-        : (FailureAction.retry, rescue);
-    return FailureCardModel(
-      title: appL10n.harmonyFailureUnclean,
-      body: appL10n.harmonyFailureUncleanHint,
-      primary: primary,
-      secondary: [...rest, FailureAction.background, FailureAction.showLog],
-      tone: StatusTone.warn,
-    );
-  }
 }
 
 enum FailureAction {
@@ -213,20 +176,15 @@ class EngineFailureCard extends ConsumerWidget {
     final status = ref.watch(localRuntimeProvider.select((s) => s.status));
     final failure = status.failure;
     if (failure == null || !visibleFor(status)) return const SizedBox.shrink();
-    final held = !EngineControl.shouldAutoStart(status);
-    final lkg = (failure.kind.isFatal || failure.causeUnknown) && !failure.safeMode
-        ? ref.watch(lastKnownGoodProvider).value
-        : null;
-    final thirdParty = (failure.kind.isFatal || failure.causeUnknown) && !failure.safeMode
-        ? ref.watch(thirdPartyPluginsProvider).value ?? const <String>[]
-        : const <String>[];
+    final canRecover = failure.kind.isFatal && !failure.safeMode;
+    final lkg = canRecover ? ref.watch(lastKnownGoodProvider).value : null;
+    final thirdParty = canRecover ? ref.watch(thirdPartyPluginsProvider).value ?? const <String>[] : const <String>[];
     final rootMaintenanceAvailable =
         ref.watch(androidSystemFeaturesProvider) && status.safShareAvailable && !status.rootMaintenanceEnabled;
     final model = FailureCardModel.of(
       failure,
       lkgUseful: lkg?.useful ?? false,
       hasThirdPartyPlugins: thirdParty.isNotEmpty,
-      held: held,
       tawcRecoveryAvailable: status.tawcRecoveryAvailable,
       rootMaintenanceAvailable: rootMaintenanceAvailable,
     );
@@ -283,14 +241,6 @@ class EngineFailureCard extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Text(model.body, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-            // Where there is no safe mode to fall back on, this is what two in a row do.
-            if (failure.causeUnknown && held) ...[
-              const SizedBox(height: 8),
-              Text(
-                l10n.harmonyFailureHeld,
-                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ],
             for (final h in hazards) ...[
               const SizedBox(height: 10),
               Text(h.path, style: AppType.monoLabel(color: colors.textTertiary)),

@@ -3,7 +3,6 @@
 // embedding contract probe in the G53 evidence bundle.
 import 'dart:convert';
 
-import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/providers_state.dart';
 import 'package:dsh_app/ui/providers/provider_form_page.dart';
 import 'package:dsh_app/ui/providers/provider_widgets.dart';
@@ -38,7 +37,7 @@ class _EditLauncher extends StatelessWidget {
   );
 }
 
-Future<void> _open(WidgetTester tester, FakeProviderBackend backend, {bool edit = false, String? os}) async {
+Future<void> _open(WidgetTester tester, FakeProviderBackend backend, {bool edit = false}) async {
   await tester.runAsync(loadGoldenFonts);
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(780, 2800);
@@ -47,7 +46,7 @@ Future<void> _open(WidgetTester tester, FakeProviderBackend backend, {bool edit 
     goldenApp(
       home: edit ? const _EditLauncher() : const ProvidersPage(),
       brightness: Brightness.light,
-      overrides: [if (os != null) operatingSystemProvider.overrideWithValue(os), ...providerOverrides(backend)],
+      overrides: providerOverrides(backend),
     ),
   );
   await settle(tester);
@@ -95,18 +94,6 @@ void _secretKey(Map<String, dynamic> wire, {required bool hidden}) {
   expect(wire['autofill']['hints'], isEmpty);
 }
 
-void _clipboard(WidgetTester tester, String text, VoidCallback read) {
-  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-    if (call.method == 'Clipboard.getData') {
-      read();
-      return {'text': text};
-    }
-    if (call.method == 'Clipboard.hasStrings') return {'value': true};
-    return null;
-  });
-  addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-}
-
 void main() {
   for (final edit in [false, true]) {
     for (final protocol in ['OpenAI', 'Anthropic', 'Responses']) {
@@ -141,8 +128,7 @@ void main() {
 
   testWidgets('URL clipboard shortcut preserves a port and path without filling or writing a key', (tester) async {
     const url = 'https://paste.example.invalid:8443/custom/path/v1';
-    var reads = 0;
-    _clipboard(tester, url, () => reads++);
+    final paste = FakePaste(tester, text: url);
     final backend = FakeProviderBackend();
     await _open(tester, backend);
     _ordinaryUrl(await _capture(tester, 'Base URL', 'provider-clipboard-url'));
@@ -152,45 +138,31 @@ void main() {
     await settle(tester);
     expect(tester.widget<TextField>(_field('Base URL')).controller!.text, url);
     expect(tester.widget<TextField>(_field('API Key')).controller!.text, isEmpty);
-    expect(reads, greaterThan(0));
+    expect(paste.reads, greaterThan(0));
     expect(backend.callNames.where((name) => name != 'read'), isEmpty);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('HarmonyOS: the system paste button fills the key, normalized, marked edited', (tester) async {
-    final paste = FakePaste(tester, reply: FakePaste.text('  sk-g53-pasted\n'), flutterText: 'wrong');
+  testWidgets('an empty clipboard leaves the current provider key alone', (tester) async {
+    final paste = FakePaste(tester);
     final backend = sampleBackend(isLocal: false);
-    await _open(tester, backend, edit: true, os: 'ohos');
-    await tester.tap(find.text('粘贴'));
-    await settle(tester);
-    expect(paste.reads, hasLength(1));
-    expect(paste.flutterReads, 0);
-    expect(tester.widget<TextField>(_field('API Key')).controller!.text, 'sk-g53-pasted');
-    await tester.tap(find.text('保存'));
-    await settle(tester);
-    expect(backend.stored[gateway.apiKeyEnv], 'sk-g53-pasted');
-  });
-
-  testWidgets('HarmonyOS: backed out of leaves the key alone, and saving stores nothing new', (tester) async {
-    FakePaste(tester, reply: {'status': 'cancelled'});
-    final backend = sampleBackend(isLocal: false);
-    await _open(tester, backend, edit: true, os: 'ohos');
+    await _open(tester, backend, edit: true);
     final before = tester.widget<TextField>(_field('API Key')).controller!.text;
     await tester.tap(find.text('粘贴'));
     await settle(tester);
+    expect(paste.reads, 1);
     expect(tester.widget<TextField>(_field('API Key')).controller!.text, before);
     expect(find.byType(SnackBar), findsNothing);
     expect(backend.callNames.where((name) => name == 'storeKey'), isEmpty);
   });
 
   testWidgets('explicit key paste keeps password policy and saves the key separately from the URL', (tester) async {
-    var reads = 0;
-    _clipboard(tester, '  sk-g53-pasted\n', () => reads++);
+    final paste = FakePaste(tester, text: '  sk-g53-pasted\n');
     final backend = sampleBackend(isLocal: false);
     await _open(tester, backend, edit: true);
     await tester.tap(find.text('粘贴'));
     await settle(tester);
-    expect(reads, 1);
+    expect(paste.reads, 1);
     expect(tester.widget<TextField>(_field('API Key')).controller!.text, 'sk-g53-pasted');
     expect(tester.widget<TextField>(_field('Base URL')).controller!.text, gateway.baseUrl);
     _secretKey(await _capture(tester, 'API Key', 'provider-pasted-key-hidden'), hidden: true);

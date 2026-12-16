@@ -6,9 +6,7 @@ const ROOT = "/dsh-go/v1/speech";
 const OFFICIAL_ORIGIN = "https://api.deepseek.com";
 const STATUS_URL = `${OFFICIAL_ORIGIN}/v1/tools/tts`;
 const TTS_LIMIT = 64 * 1024;
-const ASR_LIMIT = 8 * 1024 * 1024;
 const ERROR_LIMIT = 64 * 1024;
-const RESULT_LIMIT = 1024 * 1024;
 const PCM_TYPES = new Set(["application/octet-stream", "audio/pcm", "audio/x-pcm"]);
 const AUDIO_HEADERS = {
   "content-type": "application/octet-stream",
@@ -133,11 +131,11 @@ function authorizedSignal(signal, revoked) {
   } };
 }
 
-function endpointFor(account, operation) {
+function endpointFor(account) {
   const origin = new URL(account?.inferenceOrigin ?? OFFICIAL_ORIGIN);
   if (!["http:", "https:"].includes(origin.protocol) || origin.username || origin.password ||
       origin.pathname !== "/" || origin.search || origin.hash) throw protocolError();
-  return new URL(`/v1/tools/${operation}`, origin).href;
+  return new URL("/v1/tools/tts", origin).href;
 }
 
 function readBody(req, limit, signal) {
@@ -299,17 +297,17 @@ export function createSpeechRoutes(ctx, { send, fetch: fetchImpl = globalThis.fe
   let publicAuthSeen = false;
   // Fail closed on malformed host configuration; never guess another secret.
   const keyRef = typeof apiKeyEnv === "string" && apiKeyEnv.trim() ? apiKeyEnv.trim() : undefined;
-  const credentialFor = async (operation, signal) => {
+  const credentialFor = async (statusOnly, signal) => {
     const auth = ctx.get("deepseekAuth"), account = ctx.get("deepseekAccount");
     publicAuthSeen ||= !!auth || typeof account?.resolveRequestCredential === "function";
     if (publicAuthSeen) {
       // A modern account without its auth service is not a legacy host. In
       // particular, public refusal must never unlock a private-token fallback.
       if (!auth) return undefined;
-      return publicCredentialFor(ctx, auth, operation ? { path: `/v1/tools/${operation}` }
-        : { url: STATUS_URL }, keyRef, signal);
+      return publicCredentialFor(ctx, auth, statusOnly ? { url: STATUS_URL }
+        : { path: "/v1/tools/tts" }, keyRef, signal);
     }
-    const endpoint = operation ? endpointFor(account, operation) : STATUS_URL;
+    const endpoint = statusOnly ? STATUS_URL : endpointFor(account);
     const credential = await legacyCredentialFor(ctx, account, endpoint, keyRef, signal);
     return credential ? { ...credential, endpoint } : undefined;
   };
@@ -320,7 +318,7 @@ export function createSpeechRoutes(ctx, { send, fetch: fetchImpl = globalThis.fe
       active.clear();
     },
     async handle(req, res, path) {
-      if (path !== ROOT && path !== `${ROOT}/tts` && path !== `${ROOT}/asr`) return false;
+      if (path !== ROOT && path !== `${ROOT}/tts`) return false;
       const controller = new AbortController();
       const { signal } = controller;
       let credential, authorization;
@@ -349,27 +347,18 @@ export function createSpeechRoutes(ctx, { send, fetch: fetchImpl = globalThis.fe
         }
         if (statusOnly) {
           req.resume();
-          // Contract #1 deliberately specifies this canonical URL, even when a
-          // host's inferenceOrigin is different (see speech1-notes.md).
-          credential = await credentialFor(undefined, signal);
+          // The status request always uses the canonical URL, even for a custom inference origin.
+          credential = await credentialFor(true, signal);
           if (!signal.aborted) send(res, 200, { v: 1,
             credential: credential?.revoked?.aborted ? null : credential?.kind ?? null });
           return true;
         }
-        const tts = path === `${ROOT}/tts`;
         const type = String(req.headers["content-type"]).split(";", 1)[0].trim().toLowerCase();
-        if (tts ? type !== "application/json" : type !== "audio/wav" && type !== "audio/ogg") {
-          throw new SpeechError(415, "unsupported-media-type", tts
-            ? "Content-Type must be application/json" : "Content-Type must be audio/wav or audio/ogg");
+        if (type !== "application/json") {
+          throw new SpeechError(415, "unsupported-media-type", "Content-Type must be application/json");
         }
-        const bytes = await readBody(req, tts ? TTS_LIMIT : ASR_LIMIT, signal);
-        let body;
-        if (tts) body = JSON.stringify(ttsPayload(bytes));
-        else {
-          body = new FormData();
-          body.append("file", new Blob([bytes], { type }), type === "audio/wav" ? "speech.wav" : "speech.ogg");
-        }
-        credential = await credentialFor(tts ? "tts" : "asr", signal);
+        const body = JSON.stringify(ttsPayload(await readBody(req, TTS_LIMIT, signal)));
+        credential = await credentialFor(false, signal);
         if (signal.aborted) return true;
         if (!credential) throw noCredential();
         authorization = authorizedSignal(signal, credential.revoked);
@@ -377,31 +366,13 @@ export function createSpeechRoutes(ctx, { send, fetch: fetchImpl = globalThis.fe
         if (credential.revoked?.aborted) throw withdrawn(credential);
         const response = await abortable(fetchImpl(credential.endpoint, {
           method: "POST", body, signal: ioSignal, redirect: "manual",
-          headers: { ...credential.headers, ...(tts ? { "content-type": "application/json" } : {}) },
+          headers: { ...credential.headers, "content-type": "application/json" },
         }), ioSignal);
         if (!response.ok) throw await upstreamError(response, credential, ioSignal, signal);
-        if (tts) {
-          const type = (response.headers.get("content-type") ?? "").split(";", 1)[0].trim().toLowerCase();
-          // Do not relay a JSON/text error (including an echoed credential) as
-          // audio just because a gateway mistakenly returned a success status.
-          if (type && !PCM_TYPES.has(type)) throw await upstreamError(response, credential, ioSignal, signal);
-          await relayPcm(response, res, ioSignal);
-        }
-        else {
-          const result = await boundedBody(response.body, RESULT_LIMIT, ioSignal);
-          if (ioSignal.aborted) throw interrupted();
-          let value;
-          try { value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(result)); }
-          catch { throw protocolError(); }
-          if (typeof value?.text !== "string" || typeof value?.duration_ms !== "number" ||
-              !Number.isFinite(value.duration_ms) || value.duration_ms < 0) throw protocolError();
-          // A malformed upstream must not smuggle our request credential back
-          // through an otherwise valid transcript. Preserve real text verbatim.
-          if (credential.secrets.some(secret => [...secretForms(secret)].some(valuePart => value.text.includes(valuePart)))) {
-            throw protocolError();
-          }
-          if (!signal.aborted) send(res, 200, { text: value.text, duration_ms: value.duration_ms });
-        }
+        const contentType = (response.headers.get("content-type") ?? "").split(";", 1)[0].trim().toLowerCase();
+        // A gateway can return a JSON error with a success status. Never play it as PCM.
+        if (contentType && !PCM_TYPES.has(contentType)) throw await upstreamError(response, credential, ioSignal, signal);
+        await relayPcm(response, res, ioSignal);
       } catch (error) {
         if (!res.destroyed && !signal.aborted) {
           if (res.headersSent) res.destroy(); // A partial PCM stream must fail, never end normally or append JSON.

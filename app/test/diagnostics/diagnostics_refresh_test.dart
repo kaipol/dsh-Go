@@ -13,7 +13,6 @@ import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/phone_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
-import 'package:dsh_app/state/voice_settings.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -51,11 +50,18 @@ class _Local extends LocalConnectionController {
 }
 
 class _Bridge extends RuntimeBridge {
+  Completer<void>? hold;
+  int reads = 0;
+
   @override
   Stream<RuntimeEvent> get events => const Stream.empty();
 
   @override
-  Future<List<String>> logs({int lines = 500}) async => const [];
+  Future<List<String>> logs({int lines = 500}) async {
+    reads++;
+    await hold?.future;
+    return const [];
+  }
 }
 
 class _Channel extends DiagnosticsChannel {
@@ -84,23 +90,8 @@ class _Phone extends PhoneChannel {
   Future<PhoneStatus> status() async => const PhoneStatus.notReady();
 }
 
-class _Voice extends VoiceSettingsController {
-  _Voice([this.hold]);
-  Completer<VoiceMode>? hold;
-  int reads = 0;
-
-  @override
-  VoiceMode build() => VoiceMode.auto;
-
-  @override
-  Future<VoiceMode> ready() {
-    reads++;
-    return hold?.future ?? Future.value(VoiceMode.auto);
-  }
-}
-
 class _Fixture {
-  _Fixture({List<Override> extra = const [], _Voice? voice}) {
+  _Fixture({List<Override> extra = const []}) {
     container = ProviderContainer(
       retry: (_, _) => null,
       overrides: [
@@ -108,8 +99,7 @@ class _Fixture {
         localConnectionProvider.overrideWith(() => _Local(ready)),
         localRuntimeProvider.overrideWith(() => runtime),
         settingsProvider.overrideWith(_Settings.new),
-        voiceSettingsProvider.overrideWith(() => voice ?? _Voice()),
-        runtimeBridgeProvider.overrideWithValue(_Bridge()),
+        runtimeBridgeProvider.overrideWithValue(bridge),
         diagnosticsChannelProvider.overrideWithValue(_Channel()),
         phoneChannelProvider.overrideWithValue(_Phone()),
         ...extra,
@@ -121,6 +111,7 @@ class _Fixture {
 
   final ready = Completer<HostConnection?>();
   final runtime = _Runtime();
+  final bridge = _Bridge();
   final client = DshClient(DshConnection(Uri.parse('http://127.0.0.1:9')));
   late final ProviderContainer container;
   bool closed = false;
@@ -219,16 +210,15 @@ void main() {
   }
 
   testWidgets('a connection that settles during the first collection still gets a later report', (tester) async {
-    final hold = Completer<VoiceMode>();
-    final voice = _Voice(hold);
-    final f = _Fixture(voice: voice)..observe();
+    final f = _Fixture()..observe();
+    final hold = f.bridge.hold = Completer<void>();
     final first = f.publisher.publish();
     await _flush(tester);
-    expect(voice.reads, 1);
+    expect(f.bridge.reads, 1);
     f.ready.complete(f.connected);
     await _flush(tester);
     expect(written, isEmpty);
-    hold.complete(VoiceMode.auto);
+    hold.complete();
     await first;
     await _flush(tester);
     expect(written, hasLength(2));
@@ -239,17 +229,16 @@ void main() {
     testWidgets('a delayed automatic report is retired when its engine run ${restart ? 'restarts' : 'stops'}', (
       tester,
     ) async {
-      final voice = _Voice();
-      final f = _Fixture(voice: voice)..observe();
+      final f = _Fixture()..observe();
       await f.publisher.publish();
-      final hold = voice.hold = Completer<VoiceMode>();
+      final hold = f.bridge.hold = Completer<void>();
       f.ready.complete(f.connected);
       await _flush(tester);
-      expect(voice.reads, 2, reason: 'the automatic replacement is collecting');
+      expect(f.bridge.reads, 2, reason: 'the automatic replacement is collecting');
       f.runtime.phase(RuntimePhase.installed);
       if (restart) f.runtime.phase(RuntimePhase.running);
       final explicit = f.publisher.publish();
-      hold.complete(VoiceMode.auto);
+      hold.complete();
       expect(await explicit, isA<PublishedDiagnostics>());
       await _flush(tester);
       expect(written, hasLength(2), reason: 'only the initial and later explicit report may write');
@@ -258,16 +247,15 @@ void main() {
   }
 
   testWidgets('a manual report coalesced with a queued refresh remains valid after engine stop', (tester) async {
-    final hold = Completer<VoiceMode>();
-    final voice = _Voice(hold);
-    final f = _Fixture(voice: voice)..observe();
+    final f = _Fixture()..observe();
+    final hold = f.bridge.hold = Completer<void>();
     final first = f.publisher.publish();
     await _flush(tester);
     f.ready.complete(f.connected);
     await _flush(tester);
     final explicit = f.publisher.publish();
     f.runtime.phase(RuntimePhase.installed);
-    hold.complete(VoiceMode.auto);
+    hold.complete();
     await first;
     expect(await explicit, isA<PublishedDiagnostics>());
     await _flush(tester);
@@ -400,18 +388,17 @@ void main() {
   });
 
   testWidgets('a first manual collection still tracks connection changes during its await', (tester) async {
-    final hold = Completer<VoiceMode>();
     final evidence = SystemImeDiagnostics(_SystemChannel());
     addTearDown(evidence.dispose);
     await evidence.collect(isCurrent: () => true);
-    final f = _Fixture(voice: _Voice(hold), extra: [systemImeDiagnosticsProvider.overrideWithValue(evidence)])
-      ..observe();
+    final f = _Fixture(extra: [systemImeDiagnosticsProvider.overrideWithValue(evidence)])..observe();
+    final hold = f.bridge.hold = Completer<void>();
     final manual = f.publisher.publish(includeSystemIme: true);
     await _flush(tester);
     expect(reports, isEmpty);
     f.ready.complete(f.connected);
     await _flush(tester);
-    hold.complete(VoiceMode.auto);
+    hold.complete();
     await manual;
     await _flush(tester);
     expect(written, hasLength(2));
@@ -428,17 +415,16 @@ void main() {
   });
 
   testWidgets('clearing during manual collection cannot put old evidence in the eventual snapshot', (tester) async {
-    final hold = Completer<VoiceMode>();
     final evidence = SystemImeDiagnostics(_SystemChannel());
     addTearDown(evidence.dispose);
     await evidence.collect(isCurrent: () => true);
-    final voice = _Voice(hold);
-    final f = _Fixture(voice: voice, extra: [systemImeDiagnosticsProvider.overrideWithValue(evidence)]);
+    final f = _Fixture(extra: [systemImeDiagnosticsProvider.overrideWithValue(evidence)]);
+    final hold = f.bridge.hold = Completer<void>();
     final manual = f.publisher.publish(includeSystemIme: true);
     await _flush(tester);
-    expect(voice.reads, 1);
+    expect(f.bridge.reads, 1);
     evidence.clear();
-    hold.complete(VoiceMode.auto);
+    hold.complete();
     await manual;
     expect(written.single, isNot(contains('System IME evidence')));
     expect(reports.keys, ['diagnostics-manual.md'], reason: 'manual-only publication must not create a main report');
@@ -506,14 +492,13 @@ void main() {
   });
 
   testWidgets('disposing the publisher owner during the final collection await prevents a late write', (tester) async {
-    final hold = Completer<VoiceMode>();
-    final voice = _Voice(hold);
-    final f = _Fixture(voice: voice);
+    final f = _Fixture();
+    final hold = f.bridge.hold = Completer<void>();
     final result = f.publisher.publish();
     await _flush(tester);
-    expect(voice.reads, 1, reason: 'the report has reached its final asynchronous source');
+    expect(f.bridge.reads, 1, reason: 'the report has reached its final asynchronous source');
     f.close();
-    hold.complete(VoiceMode.auto);
+    hold.complete();
     expect(await result, isNull);
     expect(written, isEmpty);
   });

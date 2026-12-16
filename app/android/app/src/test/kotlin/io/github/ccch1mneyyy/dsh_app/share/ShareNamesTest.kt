@@ -19,7 +19,6 @@ class ShareNamesTest {
         assertEquals("报告.pdf", ShareNames.withExtension("报告.pdf", "png"))
         assertEquals("note.", ShareNames.withExtension("note.", null))
         assertEquals("note..txt", ShareNames.withExtension("note.", "txt"))
-        assertEquals("profile.dshgo", ShareNames.withExtension("profile", ShareNames.SHARE_CODE_EXTENSION))
     }
 
     @Test fun fallbackNamesFollowTheType() {
@@ -57,13 +56,13 @@ class ShareNamesTest {
     @Test fun finalNamesBudgetAddedExtensionsAndEveryCollision() {
         val dir = Files.createTempDirectory("share-names").toFile()
         try {
-            val shown = ShareNames.withExtension(ShareNames.safeName("界".repeat(120)), "dshgo")
+            val shown = ShareNames.withExtension(ShareNames.safeName("界".repeat(120)), "txt")
             val created = mutableSetOf<String>()
             for (n in 1..10) {
                 val file = ShareNames.unique(dir, shown)
                 assertTrue(file.name.toByteArray(Charsets.UTF_8).size <= 255)
-                assertTrue(file.name.endsWith(".dshgo"))
-                if (n > 1) assertTrue(file.name.endsWith(" ($n).dshgo"))
+                assertTrue(file.name.endsWith(".txt"))
+                if (n > 1) assertTrue(file.name.endsWith(" ($n).txt"))
                 assertTrue(created.add(file.name))
                 file.writeBytes(byteArrayOf(n.toByte()))
                 assertArrayEquals(byteArrayOf(n.toByte()), file.readBytes())

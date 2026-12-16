@@ -11,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../performance/performance_state.dart';
-import '../../../state/android_features.dart';
 import '../../../state/ask_ai.dart' show askAiAvailableProvider;
 import '../../../state/engine_settings_state.dart';
 import '../../../state/hosts_state.dart';
@@ -19,8 +18,6 @@ import '../../../state/phone_state.dart';
 import '../../../state/plugin_config/plugin_config_state.dart';
 import '../../../state/plugins_state.dart';
 import '../../../state/sessions_state.dart';
-import '../../../state/slim_mode_state.dart';
-import '../../../state/workshop_dependencies.dart' show workshopOriginProvider;
 import '../../common/app_sheet.dart' show groupTitleStyle;
 import '../../common/ask_ai.dart';
 import '../../common/capsule_chip.dart';
@@ -73,9 +70,6 @@ String? unavailableReason(WidgetRef ref, SpotCondition? condition, L10n l10n) {
     SpotCondition.phoneControlOn => ref.watch(phoneProvider.select((s) => !s.loaded || s.status.enabled)),
     SpotCondition.nativeUi => ref.watch(askAiAvailableProvider),
     SpotCondition.openChat => ref.watch(currentSessionProvider) != null,
-    SpotCondition.workshopBuilt => ref.watch(workshopOriginProvider) != null,
-    SpotCondition.petsShown => ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.pets))),
-    SpotCondition.communityShown => ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.community))),
     SpotCondition.animationsOn =>
       !ref.watch(performanceDefaultsProvider.select((d) => d.reduceMotion)) &&
           !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations,
@@ -136,17 +130,6 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
       unawaited(openSpot(context, spot, sessionId: session));
       return;
     }
-    // Put away by 精简模式: its switches, where it comes back.
-    final slim = ref.read(slimModeProvider);
-    bool putAway(SpotCondition? condition) => switch (condition) {
-      SpotCondition.petsShown => !slim.shows(SlimFeature.pets),
-      SpotCondition.communityShown => !slim.shows(SlimFeature.community),
-      _ => false,
-    };
-    if (putAway(spot.condition) || (!spot.isEntry && putAway(SettingsIndex.page(spot.page).condition))) {
-      unawaited(openSpot(context, Spots.slimMode, sessionId: session));
-      return;
-    }
     // Not there right now: the page it would be on, which says why.
     final page = spot.isEntry ? SettingsIndex.page(spot.opens!).parent ?? SettingsPageId.hub : spot.page;
     unawaited(
@@ -171,10 +154,9 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
     final l10n = context.l10n;
     final query = _field.text;
     ref.watch(_pluginSpotsProvider); // alive between searches, as before the index
-    final androidFeatures = ref.watch(androidSystemFeaturesProvider);
-    List<SearchHit> search({required bool androidFeatures}) =>
-        ref.watch(_searchIndexProvider((androidFeatures: androidFeatures, locale: l10n.localeName))).search(query);
-    final hits = query.trim().isEmpty ? const <SearchHit>[] : search(androidFeatures: androidFeatures);
+    final hits = query.trim().isEmpty
+        ? const <SearchHit>[]
+        : ref.watch(_searchIndexProvider(l10n.localeName)).search(query);
     final session = ref.watch(currentSessionProvider);
     return AppPage(
       title: l10n.searchSettingsHint,
@@ -196,7 +178,7 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
             if (query.trim().isEmpty)
               ..._idle(context)
             else if (hits.isEmpty)
-              _NoResults(query: query.trim(), notHere: !androidFeatures && search(androidFeatures: true).isNotEmpty)
+              _NoResults(query: query.trim())
             else ...[
               for (final (title, group) in [
                 (l10n.commonSettings, hits.where((h) => !h.isFeature).toList()),
@@ -260,18 +242,14 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
   }
 }
 
-typedef _IndexKey = ({bool androidFeatures, String locale});
-
 /// Catalog or language changes rebuild the index; query edits do not.
 /// Older plugin titles use AppLocale.current even when passed a locale.
-final _searchIndexProvider = Provider.autoDispose.family<SettingsSearchIndex, _IndexKey>(
-  (ref, key) => SettingsSearchIndex(
+final _searchIndexProvider = Provider.autoDispose.family<SettingsSearchIndex, String>(
+  (ref, _) => SettingsSearchIndex(
     spots: [...SettingsIndex.spots, ...ref.watch(_pluginSpotsProvider)],
     features: ref.watch(featureSectionsProvider),
     zh: lookupL10n(AppLocale.zhCN),
     en: lookupL10n(AppLocale.en),
-    androidFeatures: key.androidFeatures,
-    ios: ref.watch(operatingSystemProvider) == 'ios',
   ),
 );
 
@@ -316,7 +294,7 @@ class _SpotResult extends ConsumerWidget {
         unavailableReason(ref, spot.condition, l10n) ??
         (spot.isEntry ? null : unavailableReason(ref, SettingsIndex.page(spot.page).condition, l10n));
     return ListPageRow(
-      title: spot.titleOn(harmony: ref.watch(operatingSystemProvider) == 'ohos')(l10n),
+      title: spot.title(l10n),
       titleNote: hit.synonym,
       subtitle: reason ?? SettingsIndex.path(spot, l10n).join(' › '),
       onTap: () => onOpen(spot, available: reason == null),
@@ -327,12 +305,9 @@ class _SpotResult extends ConsumerWidget {
 /// No settings matched: the question, as typed, for 问 AI (not in 网页模式,
 /// where there is no native chat to take it).
 class _NoResults extends ConsumerWidget {
-  const _NoResults({required this.query, required this.notHere});
+  const _NoResults({required this.query});
 
   final String query;
-
-  /// Android's version would have found it: a feature this one lacks, not a typo.
-  final bool notHere;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -340,7 +315,7 @@ class _NoResults extends ConsumerWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        FeatureMessage(icon: AppIcons.noResults, title: notHere ? l10n.harmonySearchUnavailable : l10n.searchNoResults),
+        FeatureMessage(icon: AppIcons.noResults, title: l10n.searchNoResults),
         if (ref.watch(askAiAvailableProvider))
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),

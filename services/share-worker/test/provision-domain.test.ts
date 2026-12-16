@@ -18,11 +18,6 @@ deny() { printf '%s\\n' 'unexpected curl invocation' >>"$FAKE_CURL_UNKNOWN"; exi
 [[ "$4" == "$CF_API/"* ]] || deny
 path=\${4#"$CF_API"}
 printf '%s %s\\n' "$3" "$path" >>"$FAKE_CURL_LOG"
-# Stop at the first intended write, without deploying or mutating any state.
-if [[ "$3" == PUT && "$path" == "/accounts/$CF_ACCOUNT_ID/r2/buckets/dshgo-share/lifecycle" && $# == 10 && "$9" == --data ]]; then
-  printf '%s\\n' '{"success":false,"errors":[{"message":"mock lifecycle boundary"}]}'
-  exit 0
-fi
 [[ "$3" == GET && $# == 8 ]] || deny
 case "$path" in
   "/zones?name=chimneys.ai"|"/zones?name=chimneys.ai&account.id=$CF_ACCOUNT_ID") file=zone.json ;;
@@ -39,11 +34,11 @@ cat "$TEST_RESPONSES/$file"
 `;
 
 const cases = [
-  { name: 'our fallback domain in check', mode: 'check', domains: [fallback], chosen: fallback, workerExists: true, write: false, code: 0 },
-  { name: 'our fallback domain in apply', mode: 'apply', domains: [fallback], chosen: fallback, workerExists: true, write: true, code: 1 },
-  { name: 'the first of two owned domains', mode: 'check', domains: [go, fallback], chosen: go, workerExists: true, write: false, code: 0 },
-  { name: 'the first free domain for a new Worker', mode: 'check', domains: [], chosen: go, workerExists: false, write: false, code: 0 },
-  { name: 'an existing Worker with no owned domain', mode: 'apply', domains: [], chosen: go, workerExists: true, write: false, code: 1 },
+  { name: 'our fallback domain in check', mode: 'check', domains: [fallback], chosen: fallback, workerExists: true, code: 0 },
+  { name: 'our fallback domain in apply', mode: 'apply', domains: [fallback], chosen: fallback, workerExists: true, code: 97 },
+  { name: 'the first of two owned domains', mode: 'check', domains: [go, fallback], chosen: go, workerExists: true, code: 0 },
+  { name: 'the first free domain for a new Worker', mode: 'check', domains: [], chosen: go, workerExists: false, code: 0 },
+  { name: 'an existing Worker with no owned domain', mode: 'apply', domains: [], chosen: go, workerExists: true, code: 1 },
 ];
 
 it.each(cases)('preserves domain ownership with $name', async scenario => {
@@ -63,7 +58,7 @@ it.each(cases)('preserves domain ownership with $name', async scenario => {
   try {
     const bin = join(dir, 'bin'), responses = join(dir, 'responses');
     mkdirSync(bin); mkdirSync(responses);
-    commands.forEach((name, i) => symlinkSync(paths[i], join(bin, name)));
+    commands.forEach((name, i) => symlinkSync(paths[i]!, join(bin, name)));
     for (const name of ['npx', 'wrangler', 'node', 'python3', 'openssl', 'rclone', 'gh', 'ossutil', 'coscli']) {
       symlinkSync(join(worker, 'test/publish-fakes/forbidden'), join(bin, name));
     }
@@ -81,12 +76,12 @@ it.each(cases)('preserves domain ownership with $name', async scenario => {
     response('bucket', { name: 'dshgo-share' });
     response('kv', [{ id: account, title: 'dshgo-share-quota' }]);
     const result = await new Promise<{ code: number | null; signal: string | null; stdout: string; stderr: string }>(done => {
-      execFile(paths[0], ['--noprofile', '--norc', join(worker, 'scripts/provision.sh'), scenario.mode], {
+      execFile(paths[0]!, ['--noprofile', '--norc', join(worker, 'scripts/provision.sh'), scenario.mode], {
         cwd: worker, timeout: 10_000, killSignal: 'SIGKILL', env: {
           ...clean, PATH: bin, CF_API: api, ZONE_NAME: 'chimneys.ai',
           CF_ACCOUNT_ID: account, CF_KV_QUOTA_ID: account, CF_TOKEN_FILE: join(dir, 'token'),
           CF_ACCOUNT_ID_FILE: join(dir, 'absent-account'), CF_KV_QUOTA_ID_FILE: join(dir, 'absent-kv'),
-          ADMIN_FILE: join(dir, 'unused-admin'), TEST_TOKEN: token, TEST_RESPONSES: responses,
+          TEST_TOKEN: token, TEST_RESPONSES: responses,
           FAKE_CURL_LOG: join(dir, 'curl.log'), FAKE_CURL_UNKNOWN: join(dir, 'unknown.log'),
           FAKE_LOG: join(dir, 'forbidden.log'),
         },
@@ -97,19 +92,18 @@ it.each(cases)('preserves domain ownership with $name', async scenario => {
     });
     const detail = result.stdout + '\n' + result.stderr;
     expect(readFileSync(join(dir, 'unknown.log'), 'utf8'), detail).toBe('');
-    expect(readFileSync(join(dir, 'forbidden.log'), 'utf8'), detail).toBe('');
+    // Stop at config generation, before Wrangler can run.
+    expect(readFileSync(join(dir, 'forbidden.log'), 'utf8'), detail).toBe(
+      scenario.code === 97 ? `node scripts/wrangler-config.mjs --host ${fallback}\n` : '',
+    );
     expect(result.signal, detail).toBeNull();
     expect(result.code, detail).toBe(scenario.code);
     expect(result.stdout.split('\n').filter(line => line.startsWith('domain: ')), detail)
       .toEqual(scenario.chosen ? [`domain: ${scenario.chosen}`] : []);
     const requests = readFileSync(join(dir, 'curl.log'), 'utf8').trim().split('\n');
-    expect(requests.filter(request => !request.startsWith('GET ')), detail).toEqual(
-      scenario.write ? ['PUT /accounts/' + account + '/r2/buckets/dshgo-share/lifecycle'] : [],
-    );
-    if (scenario.mode === 'apply') {
-      expect(result.stderr, detail).toContain(scenario.write
-        ? 'setting lifecycle failed'
-        : "a Worker named dshgo-share already exists and isn't on go.chimneys.ai; not touching it");
+    expect(requests.every(request => request.startsWith('GET ')), detail).toBe(true);
+    if (scenario.code === 1) {
+      expect(result.stderr, detail).toContain("a Worker named dshgo-share already exists and isn't on go.chimneys.ai; not touching it");
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -35,9 +35,6 @@ class PassiveMotionHandle {
 /// Some ROMs (HyperOS, OriginOS, ColorOS) cap third-party apps at 60 Hz unless the app
 /// asks, and once it does they show the per-app refresh-rate switch as an in-app setting
 /// — so the app has to offer the choice itself, including handing the decision back.
-///
-/// HarmonyOS has no such switch, and its native side times out without periodic renewal
-/// ([renewEvery]), so motion frames renew there while Android only sends edges.
 class RefreshRateService {
   RefreshRateService._();
 
@@ -46,10 +43,6 @@ class RefreshRateService {
   /// The channel MainActivity already serves for the app.
   @visibleForTesting
   static MethodChannel channel = const MethodChannel('dsh/app');
-
-  /// The OS by Dart's name for it, so a test can be on another one.
-  @visibleForTesting
-  static String operatingSystem = Platform.operatingSystem;
 
   /// How long after the last motion frame the preference is released.
   static const idleAfter = Duration(milliseconds: 700);
@@ -61,10 +54,6 @@ class RefreshRateService {
 
   /// This many consecutive gaps at [motionGap] or faster count as motion.
   static const motionFrames = 2;
-
-  /// HarmonyOS: how often motion says so again. The native side stops by itself without it,
-  /// so a UI thread that stops answering can't leave 120 running.
-  static const renewEvery = Duration(seconds: 1);
 
   RefreshRateMode _mode = RefreshRateMode.auto;
   bool _active = false;
@@ -78,7 +67,6 @@ class RefreshRateService {
   DateTime _anchorAt = DateTime(0);
   Duration _heldAt = Duration.zero;
   Duration _lastFrame = Duration.zero;
-  Duration _renewedAt = Duration.zero;
   int _motionRun = 0;
   int _passiveTickers = 0;
   bool _passiveFrame = false;
@@ -92,7 +80,7 @@ class RefreshRateService {
 
   /// Registers the frame listener and sends the initial mode. Safe to call twice.
   void start() {
-    if (_started || _systemDecides) return;
+    if (_started) return;
     _started = true;
     // Widget tests have no platform side and must not leave timers behind; the mode is
     // still sent so a test can assert the channel traffic.
@@ -125,15 +113,9 @@ class RefreshRateService {
 
   static bool get _testing => Platform.environment.containsKey('FLUTTER_TEST');
 
-  /// HarmonyOS native voting requires periodic renewals while motion continues.
-  static bool get _renews => operatingSystem == 'ohos';
-
-  /// iOS paces frames itself (ProMotion); nothing to ask for.
-  static bool get _systemDecides => operatingSystem == 'ios';
-
   /// Called by the settings row and by the stored preference after launch.
   Future<void> setMode(RefreshRateMode mode) async {
-    if (_mode == mode || _systemDecides) return;
+    if (_mode == mode) return;
     _mode = mode;
     _idle?.cancel();
     _idle = null;
@@ -160,9 +142,8 @@ class RefreshRateService {
     _lastFrame = timeStamp;
     if (_motionRun < motionFrames) return;
     _hold(timeStamp);
-    if (_active && (!_renews || timeStamp - _renewedAt < renewEvery)) return;
+    if (_active) return;
     _active = true;
-    _renewedAt = timeStamp;
     _sendActive(true);
   }
 
@@ -224,7 +205,6 @@ class RefreshRateService {
     _active = false;
     _started = false;
     _lastFrame = Duration.zero;
-    _renewedAt = Duration.zero;
     _motionRun = 0;
     _passiveTickers = 0;
     _passiveFrame = false;

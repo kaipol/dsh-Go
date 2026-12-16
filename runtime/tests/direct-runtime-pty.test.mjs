@@ -38,6 +38,15 @@ for (const direct of [false, true]) test(`native PTY preserves argv and cwd with
     }
   });
   if (direct) {
+    // The Android guest has no desktop session bus. A host systemd scope would
+    // launch its bootstrap outside the fixture instead of the guest executable.
+    for (const name of ['DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR']) {
+      const value = process.env[name];
+      if (value !== undefined) {
+        delete process.env[name];
+        t.after(() => { process.env[name] = value; });
+      }
+    }
     const paths = createPaths(rootfs);
     const commands = createCommands({ rootfs, bin, node: process.execPath, hostShell: '/bin/sh' }, paths);
     globalThis[key] = { ...paths, ...commands };

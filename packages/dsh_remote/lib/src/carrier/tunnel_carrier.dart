@@ -126,7 +126,6 @@ class RemoteTunnelCarrier extends DshCarrier
   final String hostId;
   final RemoteSessionOpener _open;
 
-  /// Ordinary unary deadline. Speech recognition has its own budget.
   @override
   final Duration callTimeout;
   final Duration streamControlTimeout;
@@ -401,15 +400,13 @@ class RemoteTunnelCarrier extends DshCarrier
         }),
       );
     }
-    final speech = endpoint == 'speech/transcribe';
-    final clock = speech && timeout != null ? (Stopwatch()..start()) : null;
     final session = await _ensureSession();
     endpoint = _hostEndpoint(endpoint, session.harnessVersion);
     final request = _request(endpoint, args);
     if (archivedFilter != null && session.capabilities.contains(SessionArchiveFilter.capability)) {
       request['archivedFilter'] = archivedFilter.name;
     }
-    final privatePayload = speech || endpoint == 'fileUploads/upload';
+    final privatePayload = endpoint == 'fileUploads/upload';
     _tracer?.call(DshTraceEntry('out', 'rpc', {'endpoint': endpoint, if (!privatePayload) 'args': args}));
     final isDsBotCall = endpoint == DsBotRpcTransport.callEndpoint;
     final forceTransfer = isDsBotCall && args['endpoint'] == 'state' && session.supportsTransfer;
@@ -417,18 +414,18 @@ class RemoteTunnelCarrier extends DshCarrier
     if (forceTransfer || _mayExceedJsonBytes(request, directRemoteCallBytes)) {
       encoded = utf8.encode(jsonEncode(request));
     }
+    final budget = timeout ?? callTimeout;
     Object? response;
     try {
       if (endpoint == 'workspaceFiles/readBytes' &&
           _isCompleteWorkspaceRead(args) &&
           session.capabilities.contains('workspace.read.binary.v1')) {
-        response = await _readWorkspaceBinary(session, args, timeout ?? callTimeout);
+        response = await _readWorkspaceBinary(session, args, budget);
       } else if ((encoded != null && encoded.length > directRemoteCallBytes) || forceTransfer) {
         // A Bot state request may initialize the Bot. Choose transfer before dispatch.
-        response = await _callTransferred(session, endpoint, encoded!, timeout, clock: clock);
+        response = await _callTransferred(session, endpoint, encoded!, budget);
       } else {
         try {
-          final budget = clock != null ? _remaining(timeout!, clock) : timeout ?? (speech ? _speechTimeout : callTimeout);
           response = await session.rpc.call('harness.remote.call', request, timeout: budget);
         } on RemoteRpcException catch (error) {
           if (!error.isLocal && _dispatchRefusals.contains(error.code)) {
@@ -440,7 +437,7 @@ class RemoteTunnelCarrier extends DshCarrier
               !_canReplay(endpoint, args)) {
             rethrow;
           }
-          response = await _callTransferred(session, endpoint, encoded ?? utf8.encode(jsonEncode(request)), timeout);
+          response = await _callTransferred(session, endpoint, encoded ?? utf8.encode(jsonEncode(request)), budget);
         }
       }
     } on RemoteRpcException catch (error) {
@@ -460,16 +457,7 @@ class RemoteTunnelCarrier extends DshCarrier
     return result;
   }
 
-  static const _speechTimeout = Duration(minutes: 3);
   static const _dispatchRefusals = {'METHOD_NOT_ALLOWED', 'gateway/invocation-unavailable'};
-
-  static Duration _remaining(Duration total, Stopwatch clock) {
-    final left = total - clock.elapsed;
-    if (left <= Duration.zero) {
-      throw const RemoteRpcException('RPC_TIMEOUT', 'The remote call timed out.', isLocal: true, retryable: true);
-    }
-    return left;
-  }
 
   /// Host refusals become `{ok: false}`; local deadline/loss become
   /// [DshTransportException] (the call's outcome is unknown: do not blindly
@@ -514,9 +502,8 @@ class RemoteTunnelCarrier extends DshCarrier
     RemoteHostSession session,
     String endpoint,
     Uint8List encoded,
-    Duration? timeout, {
-    Stopwatch? clock,
-  }) async {
+    Duration timeout,
+  ) async {
     if (!session.supportsTransfer) {
       throw RemoteRpcException(
         'FRAME_TOO_LARGE',
@@ -534,23 +521,12 @@ class RemoteTunnelCarrier extends DshCarrier
     final rpc = session.rpc;
     final transferId = uuidV7();
     final totalChunks = (encoded.length + remoteTransferChunkBytes - 1) ~/ remoteTransferChunkBytes;
-    final speech = endpoint == 'speech/transcribe';
-    // The Host starts recognition at commit, after the audio upload.
-    final total = timeout ?? _speechTimeout + Duration(seconds: totalChunks > 30 ? totalChunks * 2 : 60);
-    final watch = clock ?? (speech ? (Stopwatch()..start()) : null);
-    Duration budget({bool commit = false}) {
-      if (watch == null) return timeout ?? callTimeout;
-      final left = _remaining(total, watch);
-      if (commit) return left;
-      return left < callTimeout ? left : callTimeout;
-    }
-
     try {
       await rpc.call('harness.remote.transfer.open', {
         'transferId': transferId,
         'totalBytes': encoded.length,
         'totalChunks': totalChunks,
-      }, timeout: budget());
+      }, timeout: timeout);
       for (var index = 0; index < totalChunks; index++) {
         final start = index * remoteTransferChunkBytes;
         final end = start + remoteTransferChunkBytes < encoded.length
@@ -560,10 +536,10 @@ class RemoteTunnelCarrier extends DshCarrier
           'transferId': transferId,
           'index': index,
           'data': base64Encode(Uint8List.sublistView(encoded, start, end)),
-        }, timeout: budget());
+        }, timeout: timeout);
       }
       final committed = asMapOrEmpty(
-        await rpc.call('harness.remote.transfer.commit', {'transferId': transferId}, timeout: budget(commit: true)),
+        await rpc.call('harness.remote.transfer.commit', {'transferId': transferId}, timeout: timeout),
       );
       if (committed['kind'] == 'inline') return committed['response'];
       final totalBytes = asInt(committed['totalBytes']);
@@ -579,7 +555,7 @@ class RemoteTunnelCarrier extends DshCarrier
       final out = BytesBuilder(copy: false);
       for (var index = 0; index < responseChunks!; index++) {
         final chunk = asMapOrEmpty(
-          await rpc.call('harness.remote.transfer.read', {'transferId': transferId, 'index': index}, timeout: budget()),
+          await rpc.call('harness.remote.transfer.read', {'transferId': transferId, 'index': index}, timeout: timeout),
         );
         final data = asString(chunk['data']);
         if (chunk['transferId'] != transferId || chunk['index'] != index || data == null) {

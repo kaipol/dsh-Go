@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/remote/link_status.dart';
 import 'package:dsh_app/remote/secret_store.dart';
@@ -113,7 +112,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  Future<void> pump(WidgetTester tester, _InspectableLink link, {bool page = false, String? os}) async {
+  Future<void> pump(WidgetTester tester, _InspectableLink link, {bool page = false}) async {
     usePhoneSurface(tester);
     addTearDown(link.changes.close);
     await tester.pumpWidget(
@@ -126,7 +125,6 @@ void main() {
           relayBackendProvider.overrideWithValue(FakeRelayBackend(user: sampleRelayUser)),
           hostLinkProvider.overrideWith((ref, host) => link),
           hostNameProvider.overrideWith((ref, host) => 'Workstation'),
-          if (os != null) operatingSystemProvider.overrideWithValue(os),
           localRuntimeProvider.overrideWith(
             () => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus)),
           ),
@@ -272,29 +270,18 @@ void main() {
     expect(link.status.isConnected, isTrue);
   });
 
-  group('without a direct path to try (HarmonyOS)', () {
+  testWidgets('Android explains automatic routing and why WebRTC could not be used', (tester) async {
     final zh = lookupL10n(AppLocale.zhCN);
-    _InspectableLink relayOnly() => _InspectableLink(
+    final link = _InspectableLink(
       const HostLinkStatus(
         HostLinkPhase.connected,
         path: RelayPath.relay,
         network: RemoteNetworkStatus(path: RelayPath.relay, fallbackReason: 'webrtcUnavailable'),
       ),
     );
-
-    testWidgets('on HarmonyOS: the relay is simply how this version connects', (tester) async {
-      await pump(tester, relayOnly(), os: 'ohos');
-      expect(find.textContaining(zh.harmonyNetworkRelayOnly), findsOneWidget);
-      expect(find.text(zh.harmonyNetworkFallbackRelayOnly), findsOneWidget);
-      expect(find.textContaining('LAN → P2P'), findsNothing);
-      expect(find.text(zh.remoteNetworkFallbackWebrtcUnavailable), findsNothing);
-    });
-
-    testWidgets('on Android: the order it tries, and the device at fault', (tester) async {
-      await pump(tester, relayOnly(), os: 'android');
-      expect(find.textContaining(zh.remoteNetworkAutomatic), findsOneWidget);
-      expect(find.text(zh.remoteNetworkFallbackWebrtcUnavailable), findsOneWidget);
-    });
+    await pump(tester, link);
+    expect(find.textContaining(zh.remoteNetworkAutomatic), findsOneWidget);
+    expect(find.text(zh.remoteNetworkFallbackWebrtcUnavailable), findsOneWidget);
   });
 
   testWidgets('fallback codes are explained in the current language', (tester) async {

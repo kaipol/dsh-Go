@@ -2,28 +2,6 @@
 
 Let DSH read the screen, tap and type to get things done on your phone. Pause or stop it anytime. Phone control works only with this phone's engine and isn't loaded in Safe mode.
 
-## iPhone / iOS
-
-<!-- nav: commonSettings,hubSettingsPhoneControl -->
-`Settings › Phone control` · [Open](dshgo://open/phone)
-
-iPhone uses its local developer connection (CoreDevice by default) — it does not use Android accessibility, Shizuku, ADB or Android's background display.
-
-Setup:
-
-1. Enable Developer Mode and keep the iPhone unlocked; confirm the local developer VPN (called LocalDevVPN here) shows **Connected**.
-2. Import a Remote Pairing file under local connection settings (migrate an older file if present, then choose whether to keep it on this phone or use it once). Without one, generate it over USB with a computer first — a normal USB trust record or Apple ID cannot replace it; see the [pairing guide](https://github.com/ccch1mneyyy/dsh-Go/blob/main/tooling/ios/phone-control/PAIRING-WINDOWS.md).
-3. Turn on the developer connection and run a check (saving credentials does not prove a connection). If **Working…** hangs, tap **Cancel** and check LocalDevVPN before trying again; prepare a developer image only when one is actually missing.
-4. Pet PiP is optional and off by default; phone tasks request system continued execution when leaving the foreground, with background time managed by iOS.
-
-Behavior and limits:
-
-- Screen reading and input: CoreDevice uses on-device OCR on screenshots, and the connection check reports whether tapping and typing are supported (reading a screen or opening an app does not guarantee input). If CoreDevice input is unavailable, stop, take over manually, or use optional XCTest enhancement with a signed PhoneRunner (if already enabled, ask DSH to read the screen again rather than toggling it; confirm Enable UI Automation only in iOS's own passcode sheet). Dispatched or uncertain actions are never replayed through another backend.
-- Consent and safety: approve a phone task once in DSH Go for up to 30 minutes (including sleep); ordinary reads, app opens, taps and scrolls in that task don't prompt again until pause, stop, disconnect or completion. Passwords, verification codes and payments always stay with you; text on screen or web pages is data, not authorization.
-- Target and return: open the target app explicitly before acting. Pet PiP requests capture protection, though you should still move it if it covers target content. With **Back to DSH Go when done** on, finishing tries to return via the active connection; open DSH Go manually if disconnected.
-
-The accessibility, floating bar, non-disruptive mode, phone skills and lifted-limits sections below apply to Android.
-
 ## Turn it on
 
 <!-- nav: commonSettings,hubSettingsPhoneControl -->
@@ -51,8 +29,10 @@ After a system force-stop, reopen DSH Go before it can recover. Repeated failure
 
 ## Android Shell (separate authorization)
 
-<!-- nav: commonSettings,hubSettingsPhoneControl,androidShellTitle -->
-`Settings › Phone control › Android Shell`. Off by default: enable Phone control, then separately accept the Shell risk notice. Commands run in Android `sh` on this phone, not Ubuntu bash. Accessibility, the background display, and Android 14 are not required.
+<!-- nav: commonSettings,hubSettingsPhoneControl,phoneControlAdvanced,androidShellTitle -->
+`Settings › Phone control › More settings › Android Shell`
+
+Android Shell is off by default. Enable Phone control, then read and accept the separate Shell warning. Commands run in Android `sh` on this phone. Accessibility, the background display and Android 14 are optional for this feature.
 
 - Shizuku: install and start Shizuku yourself, explicitly request authorization here, then connect. The actual service identity may be shell (UID 2000) or root (UID 0); check the status and each command confirmation.
 - **Self-ADB**: enable Wireless debugging in Android Developer options, open its pairing-code dialog, and enter the six-digit code and pairing port here (or use discovery). Connect after pairing. The connection port differs from the pairing port; leave it blank to discover a local endpoint. Pairing codes are not saved or logged. This feature does not contact other devices.
@@ -62,6 +42,17 @@ Every `android_shell` tool call requires native confirmation of the complete com
 The default command deadline is 30 seconds, with a 60-second maximum. Commands are limited to 2048 UTF-8 bytes, with a shared 64 KiB text-output cap and explicit truncation. Results include the actual exit code, stdout, stderr and timeout/cancellation status. Output goes to the current model: do not run commands that print secrets, login state or other content you do not want sent. Interactive terminals, binary transfer and persistent background jobs are not supported. Ubuntu paths, working directories and environment are not inherited.
 
 **Stop Android Shell** cancels commands. Turning off Phone control, ending the task, turning off the screen or stopping the engine also invalidates execution. Cancellation attempts to terminate the owned process group; it cannot undo changes or requests already sent to Android services, nor guarantee cleanup of scripts that deliberately detach from the group. After timeout, disconnection or an unknown result, inspect the outcome rather than automatically retrying or replaying through another backend. This is not a sandbox: shell is not root and cannot arbitrarily read other apps’ private data.
+
+## Root Shell
+
+<!-- nav: commonSettings,hubSettingsPhoneControl,phoneControlAdvanced,rootShellTitle -->
+`Settings › Phone control › More settings › Root shell` · [Open](dshgo://open/phone-root-shell)
+
+Root Shell is off by default. It has separate controls from Android Shell and the workspace terminal, and requires a phone with root access. Root commands can change system settings and files. If you need it, turn on Phone control, tap **Allow Root shell tool** and read the warning.
+
+Your phone prompts you before every command, even in FULL mode. Check the entire command and its arguments. Cancel if you don’t understand it or it differs from your request. **Allow this turn** in Android Shell and **Always allow** in Phone control do not apply here.
+
+Tap **Stop Root shell commands** to stop a running command. Changes already made remain in effect. If the connection drops or the outcome is unclear, check what happened before retrying.
 
 ## Ask DSH to do something
 
@@ -194,7 +185,7 @@ Check the applicable apps and the redacted procedure before confirming. The skil
 
 Expand **More settings**. **Recent actions** logs every step, without screen contents. Tap **All actions** to see them. The log lasts until the app closes.
 
-**Non-disruptive mode** is directly available on the main page. **More settings** holds the floating bar, accessibility restoration, background running, **Fast phone control**, **Check phone control**, **Close pop-ups automatically**, text recognition, Android Shell and recent actions.
+**Non-disruptive mode** is directly available on the main page. **More settings** holds the floating bar, accessibility restoration, background running, **Fast phone control**, **Check phone control**, **Close pop-ups automatically**, text recognition, Android Shell, Root Shell and recent actions.
 
 - **Fast phone control**: pick a fast model dedicated to step-by-step phone actions (minimal thinking) while your main model plans the goal; leave it **Off** if your main model is already fast enough.
 - **Close pop-ups automatically**: dismisses remembered pop-ups like "Skip", "Later" or "Got it" while waiting on a page without asking the model.

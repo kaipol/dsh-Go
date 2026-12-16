@@ -1,36 +1,38 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { fileURLToPath, URL } from 'node:url';
 import { expect, it } from 'vitest';
 
-it('preserves generated Worker source mtimes on an unchanged Wrangler rebuild', () => {
+it('builds the home assets without copying retired public share pages', () => {
   const repo = fileURLToPath(new URL('../../../', import.meta.url));
-  const copy = mkdtempSync(join(tmpdir(), 'share-build-watch-'));
+  const copy = mkdtempSync(join(tmpdir(), 'share-build-site-'));
   try {
-    const worker = 'services/share-worker';
-    const generated = join(repo, worker, 'src/generated');
-    for (const path of [
-      'app/tool/pet-pack.rules.json', 'app/lib/pets/pet_unicode_data.g.dart', 'site/home/dist/index.html',
-      ...['src', 'scripts', 'package.json', 'package-lock.json', 'tsconfig.json'].map(p => worker + '/' + p),
-    ]) {
-      const dest = join(copy, path);
-      mkdirSync(dirname(dest), { recursive: true });
-      cpSync(join(repo, path), dest, { recursive: true, dereference: true, filter: source => source !== generated });
-    }
-    const build = () => execFileSync(process.execPath, ['scripts/build-site.mjs'], {
-      cwd: join(copy, worker),
-      env: { ...process.env, SITE_BUILD: resolve(process.env.SITE_BUILD ?? join(repo, 'site/build/share')) },
-    });
+    const worker = join(copy, 'services/share-worker');
+    mkdirSync(join(worker, 'scripts'), { recursive: true });
+    mkdirSync(join(copy, 'site/home'), { recursive: true });
+    cpSync(join(repo, 'services/share-worker/scripts/build-site.mjs'), join(worker, 'scripts/build-site.mjs'));
+    cpSync(join(repo, 'site/home/dist'), join(copy, 'site/home/dist'), { recursive: true });
+    const source = join(copy, 'site/home/dist/index.html');
+    const modified = statSync(source).mtimeMs;
+    const build = () => execFileSync(process.execPath, ['scripts/build-site.mjs'], { cwd: worker });
+    const output = join(worker, 'public');
+    // Incremental builds may start with a previously published viewer and landing page.
+    mkdirSync(join(output, 'share'), { recursive: true });
+    writeFileSync(join(output, 'share/index.html'), 'old landing page');
+    writeFileSync(join(output, 'c.html'), 'old viewer');
     build();
-    const files = ['pages.ts', 'workshop-data.ts', 'pet-market-profile.ts']
-      .map(name => join(copy, worker, 'src/generated', name));
-    // An old fixed mtime makes the assertion independent of filesystem clock resolution.
-    for (const path of files) utimesSync(path, 946684800, 946684800);
-    const before = files.map(path => statSync(path).mtimeMs);
+    for (const path of ['share', 'c.html', 'favicon.svg']) expect(existsSync(join(output, path)), path).toBe(false);
+    const robots = readFileSync(join(output, 'robots.txt'), 'utf8');
+    expect(robots).toContain('Allow: /$');
+    expect(robots).not.toMatch(/^Allow: \/(?:share|c\.html|workshop|market)\b/m);
+    expect(readFileSync(join(output, '_headers'), 'utf8')).not.toContain('/favicon.svg');
+    expect(readFileSync(join(output, '_redirects'), 'utf8')).toBe('/ /index.html 200\n');
+    expect(statSync(source).mtimeMs).toBe(modified);
     build();
-    expect(files.map(path => statSync(path).mtimeMs)).toEqual(before);
+    expect(readFileSync(join(output, 'index.html'), 'utf8')).toContain('<title>DSH Go');
+    expect(statSync(source).mtimeMs).toBe(modified);
   } finally {
     rmSync(copy, { recursive: true, force: true });
   }

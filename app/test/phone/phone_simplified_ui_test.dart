@@ -55,7 +55,14 @@ void main() {
     expect(native.callsOf('startPhoneSelfCheck'), isEmpty);
   });
 
-  for (final spot in [Spots.phoneA11yRestore, Spots.phoneAutoCollapse, Spots.phoneReturn, Spots.phoneBackgroundGuide]) {
+  for (final spot in [
+    Spots.phoneA11yRestore,
+    Spots.phoneAutoCollapse,
+    Spots.phoneEdgeGlow,
+    Spots.phoneSystemIsland,
+    Spots.phoneReturn,
+    Spots.phoneBackgroundGuide,
+  ]) {
     testWidgets('settings search reveals folded phone setting without authorization: ${spot.id}', (tester) async {
       final native = FakePhoneNative(status: phoneStatus(a11y: true));
       await pumpPhone(tester, spotPage(spot), native: native, size: const Size(390, 844));

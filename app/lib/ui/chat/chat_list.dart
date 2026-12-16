@@ -15,7 +15,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../pets/pet_signals.dart' show petHeadroomProvider;
 import '../../plugins/native/native_surface.dart' show nativeTurnNoteProvider;
 import '../../state/agents_state.dart' show hostSessionsProvider, selectConversation;
 import '../../state/app_notes.dart';
@@ -25,8 +24,6 @@ import '../../state/chat_reveal.dart';
 import '../../state/chat_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/fork_prompt_receipt.dart' show firstOwnForkPrompt;
-import '../../companion/companion_reply.dart' show companionHasMarks, companionWithoutMarks;
-import '../../companion/companion_state.dart' show companionSessionFilterProvider;
 import '../../state/hosts_state.dart' show HostKind, HostRef, activeHostProvider;
 import '../../state/regenerate.dart';
 import '../../state/reply_versions_state.dart';
@@ -38,7 +35,6 @@ import '../common/fluid_bits.dart';
 import '../common/smooth_size.dart';
 import '../common/ui_trace.dart';
 import '../features/feature_format.dart' show formatWhen;
-import '../pets/pet_perch.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import '../update/update_sheet.dart' show checkForUpdates;
@@ -111,13 +107,9 @@ class ChatList extends ConsumerStatefulWidget {
     this.onQuote,
     this.onToast,
     this.onSwitchModel,
-    this.toTop,
   });
 
   final String sessionId;
-
-  /// Where the status bar's tap arrives (iOS).
-  final StatusBarTop? toTop;
 
   /// 顶栏占的高度(含状态栏)。
   final double topInset;
@@ -281,36 +273,6 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     _glide.start();
   }
 
-  void _goToTop() => unawaited(_runToTop());
-
-  /// The rows above are measured as they come into view, so the top can turn out nearer or further
-  /// than it first looked: stop on arriving, and go on if it's further. A finger takes over.
-  Future<void> _runToTop() async {
-    _openingVersion = null;
-    if (!_scroll.hasClients) return;
-    _stopGlide();
-    _pinned = false;
-    final position = _scroll.position;
-    final duration = AppMotion.of(context, const Duration(milliseconds: 600));
-    void stopAtTop() {
-      if (position.pixels < position.minScrollExtent) position.jumpTo(position.minScrollExtent);
-    }
-
-    _scroll.addListener(stopAtTop);
-    for (
-      var tries = 0;
-      tries < 3 && mounted && _fingers == 0 && position.pixels > position.minScrollExtent + 1;
-      tries++
-    ) {
-      if (duration == Duration.zero) {
-        position.jumpTo(position.minScrollExtent);
-      } else {
-        await position.animateTo(position.minScrollExtent, duration: duration, curve: AppMotion.glide);
-      }
-    }
-    if (mounted) _scroll.removeListener(stopAtTop);
-  }
-
   void _stopGlide() {
     _gliding = false;
     if (_glide.isActive) _glide.stop();
@@ -444,7 +406,6 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
   @override
   void initState() {
     super.initState();
-    widget.toTop?.onTap = _goToTop;
     final reveal = ref.read(chatRevealProvider);
     if (reveal != null && reveal.sessionId == widget.sessionId && reveal.promptSeq != null) {
       if (reveal.host == ref.read(activeHostProvider)) _openingVersion = reveal;
@@ -454,7 +415,6 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
 
   @override
   void dispose() {
-    if (widget.toTop?.onTap == _goToTop) widget.toTop?.onTap = null;
     // This conversation's calls leave the tool summary caches with it.
     forgetToolSummaries({
       for (final item in _builtState?.items ?? const <ChatItem>[])
@@ -472,10 +432,6 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
   @override
   void didUpdateWidget(ChatList oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.toTop != widget.toTop) {
-      if (oldWidget.toTop?.onTap == _goToTop) oldWidget.toTop?.onTap = null;
-      widget.toTop?.onTap = _goToTop;
-    }
     if (oldWidget.bottomInset != widget.bottomInset && _pinned) _follow();
     // Rows call the callbacks through `widget` when tapped; only whether
     // each is there shapes what they show.
@@ -721,7 +677,6 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     ChatState s, {
     required bool foldTurns,
     List<TurnArtifacts> artifacts = const [],
-    bool compactTools = false,
   }) {
     final previous = _builtState;
     if (s.loading || !foldTurns) {
@@ -743,7 +698,6 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     _builtState = s;
     final inputs = (
       foldTurns,
-      compactTools,
       artifacts,
       s.items,
       s.approvals,
@@ -791,7 +745,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
     final oldestTurn = s.turns.firstOrNull?.startSeq;
     if (oldestTurn != null) _oldestRowSeq = math.min(_oldestRowSeq ?? oldestTurn, oldestTurn);
     final prepended = previousOldest != null && _oldestRowSeq != null && _oldestRowSeq! < previousOldest;
-    _rows = _rowCache.update(s, foldTurns: foldTurns, artifacts: artifacts, compactTools: compactTools);
+    _rows = _rowCache.update(s, foldTurns: foldTurns, artifacts: artifacts);
     _index = _rowCache.index;
     // Only a draft streaming on keeps the other rows' widgets: anything else
     // may change what a row shows beyond its own item (running, pending,
@@ -1193,13 +1147,10 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
       _forgetBuiltRows();
     }
     if (versionFlags?.needsPrompt == true && s.controlReady && !s.loading) _restoreVersionBinding(host);
-    // Her conversation reads as talk: marks out, what she used folded away.
-    _hers = ref.watch(companionSessionFilterProvider)(host, widget.sessionId);
     _deriveRows(
       s,
-      foldTurns: _hers || ref.watch(settingsProvider.select((s) => s.foldCompletedTurns)),
+      foldTurns: ref.watch(settingsProvider.select((s) => s.foldCompletedTurns)),
       artifacts: ref.watch(sessionArtifactsProvider(widget.sessionId)),
-      compactTools: _hers,
     );
     if (_openingVersion case final reveal?) {
       ref.listen(activeHostProvider, (_, next) {
@@ -1234,14 +1185,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
       _forgetBuiltRows();
     }
 
-    // Images in replies read this conversation's workspace.
-    final headroom = ref.watch(petHeadroomProvider);
-    ref.listen(petHeadroomProvider, (_, _) {
-      if (_pinned) _follow();
-    });
-    // Back in the app to read a result (a finished phone task): the newest line.
-    // A turn picked in this conversation's trajectory: found (loading older
-    // pages if it must) on the next build, then landed on.
+    final bottomPad = widget.bottomInset + AppSpace.sm;
     ref.listen(chatRevealProvider, (_, reveal) {
       if (reveal == null || reveal.sessionId != widget.sessionId) return;
       if (reveal.promptSeq == null) return jumpToBottom();
@@ -1258,9 +1202,6 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
           if (_lastViewport != null && _lastViewport != viewport && _pinned) {
             _follow();
           }
-          // The chat page's pet stands over the composer: the last line
-          // stops clear of it (0 without a pet).
-          final bottomPad = widget.bottomInset + AppSpace.sm + headroom;
           final anchor = viewport <= 0 ? 1.0 : ((viewport - bottomPad) / viewport).clamp(0.0, 1.0);
           final anchorPixels = viewport * anchor;
           if (_lastViewport != null && !_pinned && _scroll.hasClients) {
@@ -1553,14 +1494,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
   // ---------------------------------------------------------------------------
   // 显式分叉打开新对话；重答和编辑保留为同一对话的版本。
 
-  /// This is the companion's conversation (伙伴小屋).
-  bool _hers = false;
-
   Widget _reply(AssistantChatItem item, bool showActions, TurnTrace? footnote) {
-    // Her expression and action marks move her in the room; here they are not words.
-    if (_hers && companionHasMarks(item.text, streaming: item.streaming)) {
-      item = replyWithText(item, companionWithoutMarks(item.text, streaming: item.streaming));
-    }
     // A picture a media card shows is not drawn again in the reply.
     if (item.text.contains('![')) {
       if (withoutShownImages(item.text, ref.read(sessionMediaPathsProvider(widget.sessionId))) case final text?) {
@@ -1780,7 +1714,7 @@ class _ChatListState extends ConsumerState<ChatList> with TickerProviderStateMix
       return null;
     }
     if (refused) {
-      if (code == 'CLIENT_UPGRADE_REQUIRED' && !wordsForIos && ref.read(activeHostProvider).kind == HostKind.local) {
+      if (code == 'CLIENT_UPGRADE_REQUIRED' && ref.read(activeHostProvider).kind == HostKind.local) {
         return (label: appL10n.updateCheck, onPressed: () => checkForUpdates(context, ref));
       }
       return widget.onSwitchModel == null ? null : (label: appL10n.chatSwitchModel, onPressed: _switchModel);
@@ -2330,33 +2264,30 @@ class _JumpToBottom extends StatelessWidget {
       valueListenable: visible,
       builder: (context, show, _) {
         final offsetY = fluid && !show ? _fluidOffset : 0.0;
-        return PetAvoid(
-          active: show,
-          child: IgnorePointer(
-            ignoring: !show,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: offsetY),
+        return IgnorePointer(
+          ignoring: !show,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: offsetY),
+            duration: fluid && show ? popDuration : quick,
+            curve: fluid && show ? AppMotion.popCurve : AppMotion.exit,
+            builder: (context, dy, child) => Transform.translate(offset: Offset(0, dy), child: child),
+            child: AnimatedScale(
+              scale: show ? 1 : (fluid ? 0.6 : 0.8),
               duration: fluid && show ? popDuration : quick,
-              curve: fluid && show ? AppMotion.popCurve : AppMotion.exit,
-              builder: (context, dy, child) => Transform.translate(offset: Offset(0, dy), child: child),
-              child: AnimatedScale(
-                scale: show ? 1 : (fluid ? 0.6 : 0.8),
-                duration: fluid && show ? popDuration : quick,
-                curve: fluid && show ? AppMotion.popCurve : AppMotion.enter,
-                child: AnimatedOpacity(
-                  opacity: show ? 1 : 0,
-                  duration: quick,
-                  child: Semantics(
-                    button: true,
-                    label: waiting > 0 ? l10n.chatWaitingBackToBottom(waiting) : l10n.chatBackToBottom,
-                    excludeSemantics: true,
-                    onTap: onTap,
-                    child: AnimatedSwitcher(
-                      duration: quick,
-                      layoutBuilder: (current, previous) =>
-                          Stack(alignment: Alignment.centerRight, children: [...previous, ?current]),
-                      child: waiting > 0 ? pill : circle,
-                    ),
+              curve: fluid && show ? AppMotion.popCurve : AppMotion.enter,
+              child: AnimatedOpacity(
+                opacity: show ? 1 : 0,
+                duration: quick,
+                child: Semantics(
+                  button: true,
+                  label: waiting > 0 ? l10n.chatWaitingBackToBottom(waiting) : l10n.chatBackToBottom,
+                  excludeSemantics: true,
+                  onTap: onTap,
+                  child: AnimatedSwitcher(
+                    duration: quick,
+                    layoutBuilder: (current, previous) =>
+                        Stack(alignment: Alignment.centerRight, children: [...previous, ?current]),
+                    child: waiting > 0 ? pill : circle,
                   ),
                 ),
               ),
@@ -2526,18 +2457,6 @@ class _TopBoundedScrollPosition extends ScrollPositionWithSingleContext {
     }
     return super.applyContentDimensions(minScrollExtent, maxScrollExtent);
   }
-}
-
-/// A tap on iOS's status bar: the framework's Scaffold asks the nearest primary scroll controller to
-/// go to 0, and this one hands that to the conversation, whose list has its own top.
-class StatusBarTop extends ScrollController {
-  VoidCallback? onTap;
-
-  @override
-  bool get hasClients => true;
-
-  @override
-  Future<void> animateTo(double offset, {required Duration duration, required Curve curve}) async => onTap?.call();
 }
 
 /// A theme pack's mark between two turns, in the middle of the gap above the

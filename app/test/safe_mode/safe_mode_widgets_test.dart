@@ -1,6 +1,7 @@
 // Safe mode UI: the failure card's buttons, the banner, the repair draft, notices,
 // and goldens of the engine page in both states.
 
+import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/safe_mode_state.dart';
@@ -208,6 +209,25 @@ void main() {
     runtime.emit(runtime.state.copyWith(notice: const RuntimeNotice(1, 'DSH 连续两次启动失败，已用安全模式启动。你的对话都在。')));
     await tester.pump();
     expect(find.text('DSH 连续两次启动失败，已用安全模式启动。你的对话都在。'), findsOneWidget);
+  });
+
+  testWidgets('settings start safe mode immediately after a clean preflight', (tester) async {
+    await pump(tester, page(const SafeModeSettingsTiles()), const RuntimeStatus(phase: RuntimePhase.running));
+    await tester.tap(find.text(appL10n.phoneSafeStartSettings));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(runtime.starts, ['safe']);
+  });
+
+  testWidgets('cancelling the return to normal mode keeps the safe profile running', (tester) async {
+    await pump(tester, page(const SafeModeSettingsTiles()), safeStatus());
+    await tester.tap(find.text(appL10n.phoneSafeLeave));
+    await tester.pumpAndSettle();
+    expect(find.text(appL10n.phoneSafeLeaveBody), findsOneWidget);
+    await tester.tap(find.text(appL10n.commonCancel));
+    await tester.pumpAndSettle();
+    expect(runtime.stops, 0);
+    expect(runtime.starts, isEmpty);
   });
 
   testWidgets('settings tiles switch automatic safe mode natively', (tester) async {

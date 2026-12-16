@@ -1,5 +1,5 @@
 import 'package:dsh_app/runtime/runtime_state.dart';
-import 'package:dsh_app/share_code/guest_fs.dart';
+import 'package:dsh_app/runtime/guest_fs.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/settings/reply_prefs_page.dart';
@@ -10,8 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../phone/support.dart' show FixedActiveHost;
-import '../share_code/support/fake_engine.dart' show tempGuest, writeGuest;
 import '../shell/golden_harness.dart';
+import '../support/fake_engine.dart' show tempGuest, writeGuest;
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -47,12 +47,27 @@ void main() {
       await tester.tap(entry);
       await tester.pumpAndSettle();
       expect(find.byType(ReplyPrefsPage), findsOneWidget);
-      await tester.enterText(find.byKey(const ValueKey('reply-prefs-input')), '回答简短。');
+      final input = find.byKey(const ValueKey('reply-prefs-input'));
+      final save = find.byKey(const ValueKey('reply-prefs-save'));
+      expect(tester.widget<TextField>(input).controller!.text, '用中文回答。\n保留格式。');
+      await tester.enterText(input, '回答简短。');
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('reply-prefs-save')));
+      await tester.tap(save);
       await tester.pumpAndSettle();
       expect(find.byType(ReplyPrefsPage), findsNothing);
-      expect(tester.widget<SettingsTile>(find.widgetWithText(SettingsTile, '个人偏好')).subtitle, '回答简短。');
+      expect(await fs.readImportedAgentsMd(), '回答简短。');
+      expect(tester.widget<SettingsTile>(entry).subtitle, '回答简短。');
+
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(input).controller!.text, '回答简短。');
+      await tester.enterText(input, ' \n\t ');
+      await tester.pump();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(fs.file(GuestFs.importedAgentsMd).existsSync(), isFalse);
+      expect(find.byType(ReplyPrefsPage), findsNothing);
+      expect(tester.widget<SettingsTile>(entry).subtitle, '未设置');
     });
   }
 }

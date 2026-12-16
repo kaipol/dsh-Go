@@ -11,12 +11,10 @@ import 'dart:io';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/notify_state.dart';
-import 'package:dsh_app/state/app_mode_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/state/ui_mode_state.dart';
 import 'package:dsh_app/ui/common/side_insets.dart';
-import 'package:dsh_app/ui/modes/mode_switch.dart';
-import 'package:dsh_app/ui/pets/pet_settings_page.dart';
+import 'package:dsh_app/ui/settings/interface_page.dart';
 import 'package:dsh_app/ui/web/dsh_web_launcher.dart';
 import 'package:dsh_app/ui/web/mode_home.dart';
 import 'package:dsh_app/ui/web/web_back.dart';
@@ -25,7 +23,6 @@ import 'package:dsh_app/ui/web/web_home.dart';
 import 'package:dsh_app/ui/web/web_target.dart';
 import 'package:dsh_app/ui/web/web_view_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,7 +30,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
 import '../chat/support/harness.dart';
-import '../pets/overlay/fake_overlay_native.dart';
 import '../support/english_preview.dart';
 import 'support/fake_webview.dart';
 
@@ -107,7 +103,6 @@ Future<ProviderContainer> _pumpHome(
   _Window window, {
   String? session,
   DshWebTarget? initial,
-  String? operatingSystem,
   HostRef? startHost,
   DshWebAccess Function(Ref)? access,
 }) async {
@@ -123,7 +118,7 @@ Future<ProviderContainer> _pumpHome(
   final harness = ChatHarness(session: session);
   final overrides = [
     ...harness.overrides,
-    if (operatingSystem != null) operatingSystemProvider.overrideWithValue(operatingSystem),
+    operatingSystemProvider.overrideWithValue('android'),
     dshWebAccessProvider.overrideWith(access ?? (_) => SshDshWeb(_url, 'studio')),
   ];
   if (startHost != null) {
@@ -373,93 +368,52 @@ void main() {
     });
   });
 
-  group('compose reply ownership', () {
-    Future<List<Object?>> runPair(WidgetTester tester, {bool ios = true, bool lateFirst = false}) async {
-      debugDefaultTargetPlatformOverride = ios ? TargetPlatform.iOS : TargetPlatform.android;
-      try {
-        await _pumpHome(tester, _windows.first, operatingSystem: ios ? 'ios' : 'android');
-        for (final text in ['first ordinary draft', 'second ordinary draft']) {
-          await _shares.push({'text': text, 'files': <Object>[], 'skipped': <Object>[]});
-          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-          await pumpFrames(tester, 3);
-          if (lateFirst && text == 'first ordinary draft') {
-            await tester.pump(const Duration(seconds: 31));
-            await pumpFrames(tester, 3);
-          }
-        }
-        expect(_composeCalls().length, 2);
-        const prefix = 'window.__dshAppCompose && window.__dshAppCompose(';
-        final drafts = [for (final s in _composeCalls()) jsonDecode(s.substring(prefix.length, s.length - 2))];
-        final output = await tester.runAsync(
-          () => Process.run('node', [
-            'test/web/support/compose_pair_harness.mjs',
-            'assets/web/dsh_web_open.js',
-            jsonEncode(drafts),
-          ]),
-        );
-        expect(output!.exitCode, 0, reason: output.stderr.toString());
-        final actualJS = jsonDecode(output.stdout.toString()) as Map<String, dynamic>;
-        final replies = actualJS['messages'] as List;
-        for (final reply in lateFirst ? replies.take(1) : replies) {
-          _page.post('DshAppCompose', jsonEncode(reply));
-          await pumpFrames(tester, 2);
-        }
-        // With lateFirst, A timed out before B began; its success arrives late.
-        // B's response is deliberately withheld to exercise its own timeout.
-        await tester.pump(const Duration(seconds: 31));
-        await pumpFrames(tester, 3);
-        final copied = <Object?>[
-          for (final c in _platformCalls.where((c) => c.method == 'Clipboard.setData')) (c.arguments as Map)['text'],
-        ];
-        debugPrint(jsonEncode({'js': actualJS, 'lateFirst': lateFirst, 'copied': copied}));
-        return copied;
-      } finally {
-        await tester.pumpWidget(const SizedBox());
-        await tester.pump(const Duration(milliseconds: 500));
-        debugDefaultTargetPlatformOverride = null;
-      }
+  testWidgets('Android composer replies acknowledge only the latest outstanding draft', (tester) async {
+    await _pumpHome(tester, _windows.first);
+    for (final text in ['first ordinary draft', 'second ordinary draft']) {
+      await _shares.push({'text': text, 'files': <Object>[], 'skipped': <Object>[]});
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await pumpFrames(tester, 3);
     }
-
-    testWidgets('iOS two ordinary successful pastes do not falsely time out', (tester) async {
-      expect(await runPair(tester), isEmpty);
-    });
-
-    testWidgets('iOS late reply cannot acknowledge the next unanswered paste', (tester) async {
-      expect(await runPair(tester, lateFirst: true), ['first ordinary draft', 'second ordinary draft']);
-    });
-
-    testWidgets('Android keeps its existing uncorrelated reply contract', (tester) async {
-      expect(await runPair(tester, ios: false), ['first ordinary draft']);
-    });
+    expect(_composeCalls().length, 2);
+    const prefix = 'window.__dshAppCompose && window.__dshAppCompose(';
+    final drafts = [for (final s in _composeCalls()) jsonDecode(s.substring(prefix.length, s.length - 2))];
+    final output = await tester.runAsync(
+      () => Process.run('node', [
+        'test/web/support/compose_pair_harness.mjs',
+        'assets/web/dsh_web_open.js',
+        jsonEncode(drafts),
+      ]),
+    );
+    expect(output!.exitCode, 0, reason: output.stderr.toString());
+    final actualJS = jsonDecode(output.stdout.toString()) as Map<String, dynamic>;
+    final replies = actualJS['messages'] as List;
+    for (final reply in replies) {
+      _page.post('DshAppCompose', jsonEncode(reply));
+      await pumpFrames(tester, 2);
+    }
+    await tester.pump(const Duration(seconds: 31));
+    await pumpFrames(tester, 3);
+    final copied = <Object?>[
+      for (final c in _platformCalls.where((c) => c.method == 'Clipboard.setData')) (c.arguments as Map)['text'],
+    ];
+    expect(copied, ['first ordinary draft']);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 500));
   });
 
-  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
-    testWidgets('composer attachment receipt option $platform', (tester) async {
-      debugDefaultTargetPlatformOverride = platform;
-      try {
-        await _pumpHome(tester, _windows.first);
-        await _shares.push({'text': 'ordinary receipt control', 'files': <Object>[], 'skipped': <Object>[]});
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-        await pumpFrames(tester, 3);
-        final script = _composeCalls().single;
-        final draft = jsonDecode(script.substring(script.indexOf('({') + 1, script.lastIndexOf(');'))) as Map;
-        expect(draft['text'], 'ordinary receipt control');
-        expect(draft.containsKey('composerAttachmentCount'), platform == TargetPlatform.iOS);
-        if (platform == TargetPlatform.iOS) expect(draft['composerAttachmentCount'], isTrue);
-        expect(draft.containsKey('requireOpenedTarget'), platform == TargetPlatform.iOS);
-        if (platform == TargetPlatform.iOS) expect(draft['requireOpenedTarget'], isTrue);
-        _page.post('DshAppCompose', jsonEncode({'text': true, 'files': 0, 'requestId': ?draft['requestId']}));
-        await pumpFrames(tester, 2);
-        expect(find.byType(SnackBar), findsNothing);
-        expect(draft.containsKey('guardTextFallback'), platform == TargetPlatform.iOS);
-        if (platform == TargetPlatform.iOS) expect(draft['guardTextFallback'], isTrue);
-      } finally {
-        await tester.pumpWidget(const SizedBox());
-        await tester.pump(const Duration(milliseconds: 500));
-        debugDefaultTargetPlatformOverride = null;
-      }
-    });
-  }
+  testWidgets('Android composer accepts a text receipt without extra fields', (tester) async {
+    await _pumpHome(tester, _windows.first);
+    await _shares.push({'text': 'ordinary receipt control', 'files': <Object>[], 'skipped': <Object>[]});
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await pumpFrames(tester, 3);
+    final script = _composeCalls().single;
+    final draft = jsonDecode(script.substring(script.indexOf('({') + 1, script.lastIndexOf(');')));
+    expect(draft, {'text': 'ordinary receipt control', 'files': <Object>[]});
+    _page.post('DshAppCompose', jsonEncode({'text': true, 'files': 0}));
+    await pumpFrames(tester, 2);
+    expect(find.byType(SnackBar), findsNothing);
+  });
 
   group('the rest of the phone lands in the page', () {
     testWidgets('a shared text goes into a new conversation\'s composer', (tester) async {
@@ -486,14 +440,18 @@ void main() {
       expect(find.text('文字已复制，粘贴到输入框即可'), findsOneWidget);
     });
 
-    testWidgets('a pet screenshot reaches the web composer as an unsent image', (tester) async {
+    testWidgets('an Android image share reaches the web composer as an unsent image', (tester) async {
       final slot = Directory.systemTemp.createTempSync('dsh-web-screenshot');
       addTearDown(() {
         if (slot.existsSync()) slot.deleteSync(recursive: true);
       });
       final image = File('${slot.path}/screenshot.png')..writeAsBytesSync(tinyPng);
       await _pumpHome(tester, _windows.first, session: 's1');
-      await _entries.push({'kind': 'screenshot', 'path': image.path});
+      await _shares.push({
+        'files': [
+          {'path': image.path, 'name': 'screenshot.png', 'mime': 'image/png'},
+        ],
+      });
       for (var i = 0; i < 40 && _composeCalls().isEmpty; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
         await pumpFrames(tester, 2);
@@ -546,21 +504,6 @@ void main() {
     });
   });
 
-  testWidgets('the floating pet hears every state and opens its settings from the web home', (tester) async {
-    final native = FakeOverlayNative()..install();
-    await _pumpHome(tester, _windows.first);
-    expect(native.methods, contains('push'));
-    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      FakeOverlayNative.channel.name,
-      const StandardMethodCodec().encodeMethodCall(MethodCall('openSettings')),
-      (_) {},
-    );
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 200));
-    }
-    expect(find.byType(PetSettingsPage), findsOneWidget);
-  });
-
   group('ModeHome', () {
     Widget home() => ModeHome(native: const Text('原生首页'), web: (initial) => Text('网页首页 ${initial?.toJson()}'));
 
@@ -596,14 +539,12 @@ void main() {
       expect(find.text('网页首页 {newSession: true}'), findsOneWidget);
     });
 
-    testWidgets('模式 switches to the web', (tester) async {
+    testWidgets('interface settings switch the home to the web', (tester) async {
       SharedPreferences.setMockInitialValues({UiModeController.key: 'native'});
-      await tester.pumpWidget(
-        testApp(Scaffold(body: SingleChildScrollView(child: ModeSheet(current: AppMode.work, onOpen: (_) {})))),
-      );
+      await tester.pumpWidget(testApp(const InterfacePage(), overrides: ChatHarness().overrides));
       await tester.pumpAndSettle();
-      final container = ProviderScope.containerOf(tester.element(find.byType(ModeSheet)));
-      await tester.tap(find.byKey(const ValueKey('mode-web')));
+      final container = ProviderScope.containerOf(tester.element(find.byType(InterfacePage)));
+      await tester.tap(find.byKey(const ValueKey('ui-mode-web')));
       await tester.pumpAndSettle();
       expect(container.read(uiModeProvider).mode, UiMode.web);
     });

@@ -1,7 +1,3 @@
-// The engine settings' secret sheet: its 粘贴 strips whitespace and clears an error
-// on both OSes, and shows a HarmonyOS failure inline, where a sheet doesn't hide it.
-
-import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/ui/engine_settings/field_sheets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +6,7 @@ import '../chat/support/harness.dart';
 import 'fake_paste.dart';
 
 void main() {
-  Future<void> pump(WidgetTester tester, {String? os}) async {
+  Future<void> pump(WidgetTester tester) async {
     usePhoneView(tester);
     await tester.pumpWidget(
       testApp(
@@ -23,7 +19,6 @@ void main() {
             onClear: () async {},
           ),
         ),
-        overrides: [if (os != null) operatingSystemProvider.overrideWithValue(os)],
       ),
     );
     await tester.pump();
@@ -37,38 +32,30 @@ void main() {
 
   String field(WidgetTester tester) => tester.widget<TextField>(find.byType(TextField)).controller!.text;
 
-  testWidgets('Android: Flutter\'s clipboard, without its whitespace', (tester) async {
-    final paste = FakePaste(tester, flutterText: ' a b\n');
-    await pump(tester, os: 'android');
+  testWidgets('paste strips whitespace', (tester) async {
+    final paste = FakePaste(tester, text: ' a b\n');
+    await pump(tester);
     await tapPaste(tester);
     expect(field(tester), 'ab');
-    expect(paste.reads, isEmpty);
+    expect(paste.reads, 1);
   });
 
-  testWidgets('HarmonyOS: the system paste button, without its whitespace', (tester) async {
-    final paste = FakePaste(tester, reply: FakePaste.text(' a b\n'), flutterText: 'wrong');
-    await pump(tester, os: 'ohos');
+  testWidgets('a clipboard failure shows in the sheet until a successful retry', (tester) async {
+    final paste = FakePaste(tester, text: 'ab', failed: true);
+    await pump(tester);
     await tapPaste(tester);
-    expect(field(tester), 'ab');
-    expect(paste.flutterReads, 0);
-  });
-
-  testWidgets('HarmonyOS: a failure shows in the sheet; a paste that works clears it', (tester) async {
-    final paste = FakePaste(tester, reply: {'status': 'busy'});
-    await pump(tester, os: 'ohos');
-    await tapPaste(tester);
-    const text = '粘贴弹窗还没关好，请先完成或取消再试';
+    const text = '读不到剪贴板，请重试或手动输入';
     expect(find.text(text), findsOneWidget);
     expect(field(tester), isEmpty);
-    paste.reply = FakePaste.text('ab');
+    paste.failed = false;
     await tapPaste(tester);
     expect(find.text(text), findsNothing);
     expect(field(tester), 'ab');
   });
 
-  testWidgets('HarmonyOS: backed out of, nothing is said', (tester) async {
-    FakePaste(tester, reply: {'status': 'cancelled'});
-    await pump(tester, os: 'ohos');
+  testWidgets('an empty clipboard leaves the field alone without a notice', (tester) async {
+    FakePaste(tester);
+    await pump(tester);
     await tapPaste(tester);
     expect(field(tester), isEmpty);
     expect(find.byType(SnackBar), findsNothing);

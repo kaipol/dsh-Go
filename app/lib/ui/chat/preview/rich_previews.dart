@@ -10,9 +10,6 @@ const _pageAssetBytes = 128 * 1024 * 1024;
 /// Sound files are downloaded for playback up to this size.
 const _audioBytes = 256 * 1024 * 1024;
 
-/// Whether this platform plays sound and video in the app (`dsh/media_video`).
-bool get _playsMedia => defaultTargetPlatform != TargetPlatform.iOS;
-
 // ── Web pages and SVG ───────────────────────────────────────────────────────
 
 enum _Backdrop { light, dark, checker }
@@ -853,7 +850,6 @@ class _VideoPreview extends ConsumerStatefulWidget {
     required this.sessionId,
     required this.artifact,
     required this.frame,
-    this.actions = const [],
   });
 
   final String sessionId;
@@ -863,7 +859,6 @@ class _VideoPreview extends ConsumerStatefulWidget {
   final Widget Function(Widget body) frame;
 
   /// The player's own, after 保存到相册.
-  final List<Widget> actions;
 
   @override
   ConsumerState<_VideoPreview> createState() => _VideoPreviewState();
@@ -900,7 +895,6 @@ class _VideoPreviewState extends ConsumerState<_VideoPreview> {
         files: _files,
         video: ref.read(mediaVideoChannelProvider),
         gallery: ref.read(mediaChannelProvider),
-        actions: widget.actions,
       );
     }
     if (_error case final error?) {

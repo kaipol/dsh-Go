@@ -52,19 +52,19 @@ void main() {
       await tester.pump();
       expect(calls, ['ready']);
 
-      await _nativeSends(tester, {'uri': 'dshgo://share/plugin?p=abc'});
+      await _nativeSends(tester, {'uri': 'dshgo://demo/hello?payload=abc'});
       final first = <Uri>[];
       final second = <Uri>[];
       links.links.listen(first.add);
       await tester.pump();
       links.links.listen(second.add);
       await tester.pump();
-      expect(first, [Uri.parse('dshgo://share/plugin?p=abc')]);
+      expect(first, [Uri.parse('dshgo://demo/hello?payload=abc')]);
       expect(second, isEmpty);
 
-      await _nativeSends(tester, {'uri': 'dshgo://forum/auth?payload=x'});
+      await _nativeSends(tester, {'uri': 'dshgo://demo/auth?payload=x'});
       await tester.pump();
-      expect(first.last.host, 'forum');
+      expect(first.last.host, 'demo');
       expect(second.single.path, '/auth');
     });
 
@@ -97,11 +97,11 @@ void main() {
       final h = _Harness(tester);
       addTearDown(h.dispose);
       final seen = <String>[];
-      h.router.registerLinkHandler('forum', (uri) async {
-        seen.add('forum ${uri.path}');
+      h.router.registerLinkHandler('demo', (uri) async {
+        seen.add('demo ${uri.path}');
         return true;
       });
-      h.router.registerLinkHandler('forum/auth', (uri) async {
+      h.router.registerLinkHandler('demo/auth', (uri) async {
         seen.add('auth ${uri.queryParameters['payload']}');
         return true;
       });
@@ -109,16 +109,16 @@ void main() {
         seen.add('web ${uri.fragment}');
         return true;
       });
-      h.links.add(Uri.parse('dshgo://forum/auth?payload=p1'));
-      h.links.add(Uri.parse('dshgo://forum/t/42'));
+      h.links.add(Uri.parse('dshgo://demo/auth?payload=p1'));
+      h.links.add(Uri.parse('dshgo://demo/t/42'));
       h.links.add(Uri.parse('https://example.com/s#abc'));
-      h.links.add(Uri.parse('dshgo://forum/authors'));
+      h.links.add(Uri.parse('dshgo://demo/authors'));
       await tester.pump();
       expect(seen, isEmpty, reason: 'nothing before LinkHost attaches');
 
       await h.attach();
       await tester.pump();
-      expect(seen, ['auth p1', 'forum /t/42', 'web abc', 'forum /authors']);
+      expect(seen, ['auth p1', 'demo /t/42', 'web abc', 'demo /authors']);
       expect(h.toasts, isEmpty);
       await tester.pump(const Duration(seconds: 5));
     });
@@ -126,12 +126,12 @@ void main() {
     testWidgets('a cold-start link waits for a handler registered after attach', (tester) async {
       final h = _Harness(tester);
       addTearDown(h.dispose);
-      h.links.add(Uri.parse('dshgo://forum/auth?payload=late'));
+      h.links.add(Uri.parse('dshgo://demo/auth?payload=late'));
       await h.attach();
       await tester.pump(const Duration(seconds: 2));
       expect(h.toasts, isEmpty);
       Uri? got;
-      h.router.registerLinkHandler('forum', (uri) async {
+      h.router.registerLinkHandler('demo', (uri) async {
         got = uri;
         return true;
       });
@@ -157,32 +157,30 @@ void main() {
       expect(h.toasts, hasLength(3));
     });
 
-    testWidgets('files go by extension; refused, throwing and unreadable count as unhandled', (tester) async {
+    testWidgets('files use the generic attachment fallback; refused and throwing links are unhandled', (tester) async {
       final h = _Harness(tester);
       addTearDown(h.dispose);
       final files = <String>[];
-      h.router.registerFileHandler('.DSHGO', (uri) async {
+      h.router.registerFileFallback((uri) async {
         files.add(uri.pathSegments.last);
-        return true;
+        return uri.path.endsWith('.md');
       });
-      h.router.registerLinkHandler('share', (uri) async => uri.path != '/refuse');
-      final off = h.router.registerLinkHandler('share/boom', (uri) async => throw StateError('boom'));
+      h.router.registerLinkHandler('demo', (uri) async => uri.path != '/refuse');
+      final off = h.router.registerLinkHandler('demo/boom', (uri) async => throw StateError('boom'));
       await h.attach();
       await tester.pump(const Duration(seconds: 5));
 
-      h.links.add(Uri.parse('file:///c/links/k/Team.dshgo'));
-      h.links.add(Uri(scheme: AppLinks.unreadableScheme, path: 'big.dshgo'));
+      h.links.add(Uri.parse('file:///c/links/k/notes.md'));
       h.links.add(Uri.parse('file:///c/links/k/photo.png'));
-      h.links.add(Uri.parse('dshgo://share/refuse'));
-      h.links.add(Uri.parse('dshgo://share/boom'));
-      // The unknown file type waits out the grace window (real time since attach is ~0 here).
+      h.links.add(Uri.parse('dshgo://demo/refuse'));
+      h.links.add(Uri.parse('dshgo://demo/boom'));
       await tester.pump(const Duration(seconds: 5));
-      expect(files, ['Team.dshgo']);
-      expect(h.toasts, ['无法打开这个文件', '无法打开这个链接', '无法打开这个链接', '无法打开这个文件']);
+      expect(files, ['notes.md', 'photo.png']);
+      expect(h.toasts, ['无法打开这个文件', '无法打开这个链接', '无法打开这个链接']);
 
       off();
       h.toasts.clear();
-      expect(await h.router.open(Uri.parse('dshgo://share/boom')), isTrue);
+      expect(await h.router.open(Uri.parse('dshgo://demo/ok')), isTrue);
       expect(h.toasts, isEmpty);
     });
   });
