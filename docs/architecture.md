@@ -216,7 +216,7 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
 | 分组 | 工作流 | 职责 |
 |---|---|---|
 | **通用 CI 与准入** | `ci.yml`、`pr-gate.yml`、`goldens.yml` | PR 按路径筛选 / `main` 全量验证（含文档卫生门禁，看 `CI OK`）、自动关闭外部 PR、手动渲染 golden |
-| **Android 运行时与发布** | `runtime.yml`、`tawcroot-compat.yml`、`release-apk.yml`、`phone-delay-benchmark.yml` | rootfs 运行时构建、tawcroot 兼容检查、手动发版 APK、手机操控延迟基准 |
+| **Android 运行时与发布** | `runtime.yml`、`tawcroot-compat.yml`、`build-apk.yml`、`release-apk.yml`、`phone-delay-benchmark.yml` | rootfs 运行时构建、tawcroot 兼容检查、手动构建 ARM64 测试签名 APK（仅上传 artifact，非主分支用 `--side`）、手动发版 APK、手机操控延迟基准 |
 
 > 完整本地验证命令见 [`CONTRIBUTING.md`](../CONTRIBUTING.md)。
 

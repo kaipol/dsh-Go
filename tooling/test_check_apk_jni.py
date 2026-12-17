@@ -44,12 +44,13 @@ class ApkJniTest(unittest.TestCase):
         self.check({"classes.dex": dex_fixture(REQUIRED_CLASSES)})
 
     def test_descriptor_strings_and_type_references_do_not_count_as_definitions(self):
-        with self.assertRaisesRegex(ApkJniError, "OrtException"):
+        with self.assertRaisesRegex(ApkJniError, "AndroidShellMain"):
             self.check({"classes.dex": dex_fixture(set(), REQUIRED_CLASSES)})
 
-    def test_renamed_exception_class_fails(self):
-        defined = REQUIRED_CLASSES - {"Lai/onnxruntime/OrtException;"} | {"La/b;"}
-        with self.assertRaisesRegex(ApkJniError, "OrtException"):
+    def test_renamed_process_entry_fails(self):
+        entry = "Lio/github/ccch1mneyyy/dsh_app/phone/shell/AndroidShellMain;"
+        defined = REQUIRED_CLASSES - {entry} | {"La/b;"}
+        with self.assertRaisesRegex(ApkJniError, "AndroidShellMain"):
             self.check({"classes.dex": dex_fixture(defined)})
 
     def test_class_definitions_across_secondary_dex_files_pass(self):

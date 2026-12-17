@@ -1,0 +1,69 @@
+name: Build ARM64 APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      DSH_MAVEN_MIRRORS: '0'
+      GRADLE_OPTS: -Dorg.gradle.workers.max=2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+      - name: Prepare Android tools and locked dependencies
+        run: |
+          ndk=$(jq -r .ndkVersion runtime/tawcroot/source.json)
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" 'platforms;android-36' 'build-tools;36.0.0'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+          # Hosted runners reach Gradle directly, without the local mirror.
+          sed -i 's|mirrors.cloud.tencent.com/gradle/|services.gradle.org/distributions/|' app/android/gradle/wrapper/gradle-wrapper.properties
+          (cd app && flutter pub get --enforce-lockfile)
+      - name: Build the bundled ARM64 runtime
+        run: bash runtime/build-runtime.sh arm64-v8a
+      - name: Build a test-signed release APK
+        id: build
+        run: |
+          args=()
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then args+=(--side); fi
+          bash tooling/build-apk.sh -f arm64 "${args[@]}" -- --no-pub
+          name="dsh-go-${GITHUB_REF_NAME//\//-}-arm64"
+          mkdir dist
+          mv app/build/app/outputs/flutter-apk/app-arm64-release.apk "dist/$name.apk"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - name: Verify signature, permissions and packaged runtime
+        working-directory: dist
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --print-certs ./*.apk
+          "$tools/aapt2" dump badging ./*.apk > badging.txt
+          grep -E '^(package|native-code):' badging.txt
+          if grep -E 'android.permission.(RECORD_AUDIO|FOREGROUND_SERVICE_MICROPHONE)' badging.txt; then exit 1; fi
+          unzip -Z1 ./*.apk > files.txt
+          for file in assets/runtime/{manifest.json,rootfs-arm64-v8a.tar.xz} lib/arm64-v8a/lib{app,flutter,proot,proot-loader,talloc,android-shmem,tawcroot}.so; do
+            grep -Fx "$file" files.txt
+          done
+          sha256sum ./*.apk | tee SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.build.outputs.name }}
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
