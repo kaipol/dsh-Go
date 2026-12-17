@@ -201,7 +201,7 @@ for i in "${!flavors[@]}"; do
   (cd "$APP" && eval "${commands[$i]}")
   apk="$OUT/app-$f-$mode.apk"
   [[ -f $apk ]] || die "$f: no APK at $apk"
-  # R8 renaming what ONNX Runtime's JNI looks up by name aborts the app when a call starts.
+  # app_process and Shizuku load these entry points by name outside R8's view.
   if [[ $mode == release ]]; then
     python3 -I "$ROOT/tooling/check_apk_jni.py" "$apk" || die "$f: see proguard-rules.pro"
   fi

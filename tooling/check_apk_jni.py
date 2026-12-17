@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check JNI class definitions in the actual R8 output, not just DEX string references."""
+"""Check class names used by app_process and Shizuku in the actual R8 output."""
 
 import argparse
 from pathlib import Path
@@ -9,10 +9,12 @@ import zipfile
 
 
 REQUIRED_CLASSES = {
-    "Lai/onnxruntime/OrtException;",
-    "Lai/onnxruntime/OrtSession;",
-    "Lai/onnxruntime/OnnxTensor;",
-    "Lai/onnxruntime/TensorInfo;",
+    "Lio/github/ccch1mneyyy/dsh_app/phone/background/PrivilegedDisplayMain;",
+    "Lio/github/ccch1mneyyy/dsh_app/phone/background/PrivilegedDisplayService;",
+    "Lio/github/ccch1mneyyy/dsh_app/phone/shell/AndroidShellMain;",
+    "Lio/github/ccch1mneyyy/dsh_app/phone/shell/AndroidShellJobMain;",
+    "Lio/github/ccch1mneyyy/dsh_app/phone/shell/AndroidShellService;",
+    "Lio/github/ccch1mneyyy/dsh_app/update/privileged/SelfUpdateInstallerService;",
 }
 
 
@@ -58,7 +60,7 @@ def dex_classes(data: bytes) -> set[str]:
             end = data.index(0, pos)
         except ValueError as error:
             raise ApkJniError("Unterminated DEX descriptor") from error
-        # Required JNI names are ASCII; do not need a full MUTF-8 decoder for other classes.
+        # Required Android entry-point names are ASCII; do not need a full MUTF-8 decoder for other classes.
         result.add(data[pos:end].decode("ascii", errors="replace"))
     return result
 
@@ -76,7 +78,7 @@ def check_apk_jni(path: Path) -> None:
         raise ApkJniError(f"Cannot inspect APK: {error}") from error
     missing = REQUIRED_CLASSES - defined
     if missing:
-        raise ApkJniError("APK is missing JNI class definitions (check R8 keep rules): " + ", ".join(sorted(missing)))
+        raise ApkJniError("APK is missing Android entry-point class definitions (check R8 keep rules): " + ", ".join(sorted(missing)))
 
 
 def main() -> None:
@@ -86,8 +88,8 @@ def main() -> None:
     try:
         check_apk_jni(args.apk)
     except ApkJniError as error:
-        parser.exit(1, f"APK JNI check failed: {error}\n")
-    print("APK JNI class definitions preserved")
+        parser.exit(1, f"APK Android entry-point check failed: {error}\n")
+    print("APK Android entry-point class definitions preserved")
 
 
 if __name__ == "__main__":

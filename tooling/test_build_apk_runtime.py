@@ -176,7 +176,7 @@ apk.write_bytes(b'fake APK: shell flow only')
         checked = [Path(line).name for line in self.jni_file.read_text().splitlines()]
         self.assertEqual(checked, ["app-arm64-release.apk", "app-x64-release.apk"])
 
-    def test_an_apk_without_the_onnx_jni_classes_stops_the_build(self):
+    def test_an_apk_without_required_process_entries_stops_the_build(self):
         self.make_bundle("arm64", 1)
         self.env["JNI_CHECK_EXIT"] = "1"
         result = self.run_script()
