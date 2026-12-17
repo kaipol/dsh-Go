@@ -24,6 +24,7 @@ data class LiveContent(
     val eventId: String? = null,
     /** Phone control: the task its 停止操作 stops (never whichever is selected at tap time). */
     val phoneTaskId: Long? = null,
+    val phonePaused: Boolean = false,
     /** Phone control: app icon key for the island. */
     val iconApp: String? = null,
 ) {
