@@ -1029,8 +1029,7 @@ enum PhoneConfirmMode {
 /// [confirmMode] go back over the wire; [labels] and the defaults are optional
 /// extras the native side may send. [unlocks] never rides along: it changes
 /// only through [PhoneChannel.setUnlock], so a stale copy can't lift or
-/// restore a rule. [localOcrEnabled] and [autoDismissEnabled] also use
-/// separate single-field updates.
+/// restore a rule. [autoDismissEnabled] uses a separate single-field update.
 class PhonePolicies {
   const PhonePolicies({
     this.denyPackages = const [],
@@ -1042,7 +1041,6 @@ class PhonePolicies {
     this.defaultConfirm = const [],
     this.confirmMode = PhoneConfirmMode.ask,
     this.unlocks = const {},
-    this.localOcrEnabled,
     this.autoDismissEnabled,
   });
 
@@ -1062,7 +1060,6 @@ class PhonePolicies {
       defaultDeny: _strings(defaults['denyPackages']),
       defaultConfirm: _strings(defaults['confirmEveryWritePackages']),
       confirmMode: PhoneConfirmMode.parse(m['confirmMode']),
-      localOcrEnabled: _maybeFlag(m['localOcrEnabled']),
       autoDismissEnabled: _maybeFlag(m['autoDismissEnabled']),
       // Only an explicit true lifts a rule.
       unlocks: {
@@ -1091,9 +1088,6 @@ class PhonePolicies {
   /// The hard rules the person lifted; empty by default.
   final Set<PhoneUnlock> unlocks;
 
-  /// Missing, malformed or unread native settings remain unknown.
-  final bool? localOcrEnabled;
-
   /// Native dismissal policy; null until a Boolean value is read successfully.
   final bool? autoDismissEnabled;
 
@@ -1115,7 +1109,6 @@ class PhonePolicies {
     defaultConfirm: defaultConfirm,
     confirmMode: mode,
     unlocks: unlocks,
-    localOcrEnabled: localOcrEnabled,
     autoDismissEnabled: autoDismissEnabled,
   );
 
@@ -1129,23 +1122,9 @@ class PhonePolicies {
     defaultConfirm: defaultConfirm,
     confirmMode: confirmMode,
     unlocks: on ? {...unlocks, unlock} : ({...unlocks}..remove(unlock)),
-    localOcrEnabled: localOcrEnabled,
     autoDismissEnabled: autoDismissEnabled,
   );
 
-  PhonePolicies withLocalOcrEnabled(bool? enabled) => PhonePolicies(
-    denyPackages: denyPackages,
-    confirmEveryWritePackages: confirmEveryWritePackages,
-    alwaysAllowEnabled: alwaysAllowEnabled,
-    alwaysAllowPackages: alwaysAllowPackages,
-    labels: labels,
-    defaultDeny: defaultDeny,
-    defaultConfirm: defaultConfirm,
-    confirmMode: confirmMode,
-    unlocks: unlocks,
-    localOcrEnabled: enabled,
-    autoDismissEnabled: autoDismissEnabled,
-  );
 
   PhonePolicies withAutoDismissEnabled(bool? enabled) => PhonePolicies(
     denyPackages: denyPackages,
@@ -1157,7 +1136,6 @@ class PhonePolicies {
     defaultConfirm: defaultConfirm,
     confirmMode: confirmMode,
     unlocks: unlocks,
-    localOcrEnabled: localOcrEnabled,
     autoDismissEnabled: enabled,
   );
 
@@ -1200,8 +1178,7 @@ class PhonePolicies {
       defaultConfirm: defaultConfirm,
       confirmMode: confirmMode,
       unlocks: unlocks,
-      localOcrEnabled: localOcrEnabled,
-      autoDismissEnabled: autoDismissEnabled,
+        autoDismissEnabled: autoDismissEnabled,
     );
   }
 
@@ -1216,7 +1193,6 @@ class PhonePolicies {
     defaultConfirm: defaultConfirm,
     confirmMode: confirmMode,
     unlocks: unlocks,
-    localOcrEnabled: localOcrEnabled,
     autoDismissEnabled: autoDismissEnabled,
   );
 }
@@ -1604,8 +1580,6 @@ class PhoneChannel {
 
   Future<bool> setPolicies(PhonePolicies policies) => _bool('setPolicies', policies.toWire());
 
-  Future<bool> setLocalOcrEnabled(bool enabled) =>
-      _bool('setPolicies', {'localOcrEnabled': enabled});
 
   Future<bool> setAutoDismissEnabled(bool enabled) =>
       _bool('setPolicies', {'autoDismissEnabled': enabled});

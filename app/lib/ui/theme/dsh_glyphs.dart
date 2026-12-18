@@ -61,7 +61,6 @@ abstract final class DshGlyphs {
   static const chatCenteredDots = IconData(0xe0b3, fontFamily: family);
   static const chatCircle = IconData(0xe0ca, fontFamily: family);
   static const chatCircleFill = IconData(0xe0e0, fontFamily: family);
-  static const chatTeardropText = IconData(0xe0d7, fontFamily: family);
   static const chats = IconData(0xe0c5, fontFamily: family);
   static const check = IconData(0xe02f, fontFamily: family);
   static const checkCircle = IconData(0xe042, fontFamily: family);
@@ -85,15 +84,11 @@ abstract final class DshGlyphs {
   static const cursorText = IconData(0xe04b, fontFamily: family);
   static const deviceMobile = IconData(0xe07a, fontFamily: family);
   static const devices = IconData(0xe07b, fontFamily: family);
-  static const doorOpen = IconData(0xe0ef, fontFamily: family);
-  static const doorOpenFill = IconData(0xe0f0, fontFamily: family);
   static const dotsNine = IconData(0xe00c, fontFamily: family);
   static const dotsSixVertical = IconData(0xe010, fontFamily: family);
   static const dotsThree = IconData(0xe004, fontFamily: family);
   static const dotsThreeVertical = IconData(0xe005, fontFamily: family);
   static const downloadSimple = IconData(0xe02d, fontFamily: family);
-  static const ear = IconData(0xe0ec, fontFamily: family);
-  static const envelopeOpen = IconData(0xe0f1, fontFamily: family);
   static const envelopeSimple = IconData(0xe0db, fontFamily: family);
   static const exclamationMark = IconData(0xe064, fontFamily: family);
   static const export = IconData(0xe020, fontFamily: family);
@@ -165,7 +160,6 @@ abstract final class DshGlyphs {
   static const medal = IconData(0xe0d9, fontFamily: family);
   static const megaphone = IconData(0xe0cb, fontFamily: family);
   static const microphone = IconData(0xe016, fontFamily: family);
-  static const microphoneSlash = IconData(0xe0eb, fontFamily: family);
   static const minus = IconData(0xe032, fontFamily: family);
   static const minusCircle = IconData(0xe033, fontFamily: family);
   static const musicNote = IconData(0xe096, fontFamily: family);
@@ -180,8 +174,6 @@ abstract final class DshGlyphs {
   static const pauseFill = IconData(0xe04a, fontFamily: family);
   static const pencilSimple = IconData(0xe025, fontFamily: family);
   static const pencilSimpleLine = IconData(0xe034, fontFamily: family);
-  static const phone = IconData(0xe0e9, fontFamily: family);
-  static const phoneDisconnect = IconData(0xe0ea, fontFamily: family);
   static const play = IconData(0xe0e5, fontFamily: family);
   static const playCircle = IconData(0xe0da, fontFamily: family);
   static const playFill = IconData(0xe049, fontFamily: family);
@@ -301,7 +293,6 @@ abstract final class DshGlyphs {
     'chatCenteredDots': chatCenteredDots,
     'chatCircle': chatCircle,
     'chatCircleFill': chatCircleFill,
-    'chatTeardropText': chatTeardropText,
     'chats': chats,
     'check': check,
     'checkCircle': checkCircle,
@@ -325,15 +316,11 @@ abstract final class DshGlyphs {
     'cursorText': cursorText,
     'deviceMobile': deviceMobile,
     'devices': devices,
-    'doorOpen': doorOpen,
-    'doorOpenFill': doorOpenFill,
     'dotsNine': dotsNine,
     'dotsSixVertical': dotsSixVertical,
     'dotsThree': dotsThree,
     'dotsThreeVertical': dotsThreeVertical,
     'downloadSimple': downloadSimple,
-    'ear': ear,
-    'envelopeOpen': envelopeOpen,
     'envelopeSimple': envelopeSimple,
     'exclamationMark': exclamationMark,
     'export': export,
@@ -405,7 +392,6 @@ abstract final class DshGlyphs {
     'medal': medal,
     'megaphone': megaphone,
     'microphone': microphone,
-    'microphoneSlash': microphoneSlash,
     'minus': minus,
     'minusCircle': minusCircle,
     'musicNote': musicNote,
@@ -420,8 +406,6 @@ abstract final class DshGlyphs {
     'pauseFill': pauseFill,
     'pencilSimple': pencilSimple,
     'pencilSimpleLine': pencilSimpleLine,
-    'phone': phone,
-    'phoneDisconnect': phoneDisconnect,
     'play': play,
     'playCircle': playCircle,
     'playFill': playFill,

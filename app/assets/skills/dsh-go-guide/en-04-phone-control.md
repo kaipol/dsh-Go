@@ -29,8 +29,8 @@ After a system force-stop, reopen DSH Go before it can recover. Repeated failure
 
 ## Android Shell (separate authorization)
 
-<!-- nav: commonSettings,hubSettingsPhoneControl,phoneControlAdvanced,androidShellTitle -->
-`Settings › Phone control › More settings › Android Shell`
+<!-- nav: commonSettings,hubSettingsPhoneControl,androidShellTitle -->
+`Settings › Phone control › Android Shell`
 
 Android Shell is off by default. Enable Phone control, then read and accept the separate Shell warning. Commands run in Android `sh` on this phone. Accessibility, the background display and Android 14 are optional for this feature.
 
@@ -45,8 +45,8 @@ The default command deadline is 30 seconds, with a 60-second maximum. Commands a
 
 ## Root Shell
 
-<!-- nav: commonSettings,hubSettingsPhoneControl,phoneControlAdvanced,rootShellTitle -->
-`Settings › Phone control › More settings › Root shell` · [Open](dshgo://open/phone-root-shell)
+<!-- nav: commonSettings,hubSettingsPhoneControl,rootShellTitle -->
+`Settings › Phone control › Root shell` · [Open](dshgo://open/phone-root-shell)
 
 Root Shell is off by default. It has separate controls from Android Shell and the workspace terminal, and requires a phone with root access. Root commands can change system settings and files. If you need it, turn on Phone control, tap **Allow Root shell tool** and read the warning.
 
@@ -185,13 +185,11 @@ Check the applicable apps and the redacted procedure before confirming. The skil
 
 Expand **More settings**. **Recent actions** logs every step, without screen contents. Tap **All actions** to see them. The log lasts until the app closes.
 
-**Non-disruptive mode** is directly available on the main page. **More settings** holds the floating bar, accessibility restoration, background running, **Fast phone control**, **Check phone control**, **Close pop-ups automatically**, text recognition, Android Shell, Root Shell and recent actions.
 
 - **Fast phone control**: pick a fast model dedicated to step-by-step phone actions (minimal thinking) while your main model plans the goal; leave it **Off** if your main model is already fast enough.
 - **Close pop-ups automatically**: dismisses remembered pop-ups like "Skip", "Later" or "Got it" while waiting on a page without asking the model.
 - **Check phone control**: shows check status and start/cancel/cleanup controls; detailed coverage, per-item results, refresh and report export live under **Technical details**. This is a partial check: untested items never count as passed, and opening the page doesn't start a check.
 
-**Text recognition** shows a switch and a short data notice. Recognition is on-device, results may go to your configured model, and the SDK collects usage statistics. **Privacy details** contains the full Google SDK disclosure, what turning it off does, and the separate shared-SDK use by Remote pairing. Turning it off does not uninstall the SDK or promise to erase or stop sending accumulated statistics.
 
 **Non-disruptive mode**:
 

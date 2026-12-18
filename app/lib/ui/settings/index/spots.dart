@@ -609,6 +609,16 @@ abstract final class Spots {
     condition: SpotCondition.nativeUi,
   );
 
+  // The agents the Host can run (AgentsPage); a row of the hub, not an
+  // indexed page: its rows are whatever the Host has.
+  static final agents = SettingSpot(
+    'agents',
+    page: SettingsPageId.hub,
+    group: _ai,
+    title: (l) => l.agentsTitle,
+    keywords: (l) => l.searchKwAgents,
+  );
+
   // 模型.
   static final addProvider = SettingSpot(
     'add-provider',
@@ -959,21 +969,17 @@ abstract final class Spots {
     title: (l) => l.pluginsQuestions,
     keywords: (l) => l.searchKwNotifyQuestion,
   );
+  static final notifyLive = SettingSpot(
+    'notify-live',
+    page: SettingsPageId.notifications,
+    title: (l) => l.liveSettingsSwitch,
+    keywords: (l) => l.searchKwNotifyLive,
+  );
   static final notifySystem = SettingSpot(
     'notify-system',
     page: SettingsPageId.notifications,
     title: (l) => l.pluginsSoundBannerLockScreen,
     keywords: (l) => l.searchKwNotifySystem,
-  );
-
-  // 隐私.
-  static final chatLogUpload = SettingSpot(
-    'chat-log-upload',
-    page: SettingsPageId.privacy,
-    title: (l) => l.engineChatLogUpload,
-    keywords: (l) => l.searchKwChatLogUpload,
-    field: const SpotField(['session-log-deepseek'], 'enabled'),
-    condition: SpotCondition.engineField,
   );
 
   // 本机引擎.
@@ -1035,6 +1041,12 @@ abstract final class Spots {
   );
 
   // 远程主机.
+  static final pairComputer = SettingSpot(
+    'pair-computer',
+    page: SettingsPageId.remote,
+    title: (l) => l.computerPairEntry,
+    keywords: (l) => l.searchKwPairComputer,
+  );
   static final addSshHost = SettingSpot(
     'add-ssh-host',
     page: SettingsPageId.remote,
@@ -1120,6 +1132,7 @@ final _rows = <SettingSpot>[
   Spots.foldTurns,
   Spots.language,
   Spots.askAi,
+  Spots.agents,
   Spots.addProvider,
   Spots.permissionCurrent,
   Spots.permissionDefault,
@@ -1170,8 +1183,8 @@ final _rows = <SettingSpot>[
   Spots.notifyFailed,
   Spots.notifyApproval,
   Spots.notifyQuestion,
+  Spots.notifyLive,
   Spots.notifySystem,
-  Spots.chatLogUpload,
   Spots.autoStart,
   Spots.autoSafe,
   Spots.safeMode,
@@ -1181,6 +1194,7 @@ final _rows = <SettingSpot>[
   Spots.openDocumentsUi,
   Spots.engineReset,
   Spots.engineUninstall,
+  Spots.pairComputer,
   Spots.addSshHost,
   Spots.remoteAutoConnect,
   Spots.remoteCompactHistory,

@@ -12,6 +12,7 @@
   "files": [
     "lib/index.js",
     "lib/client.js",
+    "lib/agents",
     "lib/plugin-config.js",
     "lib/web-promise.js",
     "lib/web-array.js",
@@ -21,6 +22,9 @@
     "lib/request-admission.js",
     "lib/native/*.js",
     "lib/exec-hosts/*.js",
+    "lib/terminals",
+    "lib/hive",
+    "lib/usage.js",
     "cordis.patch.yml"
   ],
   "dsh": {

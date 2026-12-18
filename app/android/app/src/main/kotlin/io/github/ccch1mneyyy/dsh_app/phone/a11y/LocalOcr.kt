@@ -6,6 +6,9 @@ import android.graphics.Bitmap
  * An asynchronous adapter will need its own bounded ownership contract before it can be installed. */
 internal interface LocalOcr {
     val unavailableReason: LocalOcrResult.Reason?
+    val enabled: Boolean
+        get() = false
+    fun enabledEpoch(): Long? = null
     fun recognize(bitmap: Bitmap, deadlineUptimeMs: Long, cancelled: () -> Boolean): LocalOcrResult
 }
 

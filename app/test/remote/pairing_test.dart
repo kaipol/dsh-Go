@@ -39,8 +39,8 @@ class _Backend extends UnavailableRelayBackend implements RelayPairingBackend {
   Future<bool> supportsPairing() async => true;
 
   @override
-  Future<RelayPairingOffer> resolvePairing(String scanned) async {
-    resolved.add(scanned);
+  Future<RelayPairingOffer> resolvePairing(String submitted) async {
+    resolved.add(submitted);
     if (resolveError case final e?) throw e;
     return const RelayPairingOffer(
       server: 'https://dsh.r2049.cn',
@@ -92,8 +92,8 @@ void main() {
       container.listen(remotePairingProvider, (_, _) {}, fireImmediately: true);
     });
 
-    test('scan, confirm, code, approved, done', () async {
-      await flow().scanned(_code);
+    test('submit, confirm, code, approved, done', () async {
+      await flow().submitCode(_code);
       expect(state().step, PairingStep.confirming);
       expect(state().offer!.hostName, 'Studio Mac');
       expect(backend.claims, isEmpty, reason: 'nothing is claimed before the person confirms');
@@ -120,7 +120,7 @@ void main() {
     });
 
     test('a code claimed while the app is in the background starts paused', () async {
-      await flow().scanned(_code);
+      await flow().submitCode(_code);
       flow().setPaused(true);
       unawaited(flow().confirm());
       await pumpEventQueue();
@@ -131,14 +131,14 @@ void main() {
     });
 
     test('a second code while one is being read is ignored', () async {
-      final first = flow().scanned(_code);
-      await flow().scanned('$_code#again');
+      final first = flow().submitCode(_code);
+      await flow().submitCode('$_code#again');
       await first;
       expect(backend.resolved, [_code]);
     });
 
     test('a wrong code on the computer ends in a failure that needs a new code', () async {
-      await flow().scanned(_code);
+      await flow().submitCode(_code);
       unawaited(flow().confirm());
       await pumpEventQueue();
       backend.completed.completeError(const RelayPairingError(RelayPairingErrorKind.codeRejected, '电脑上输入的验证码不对'));
@@ -148,23 +148,23 @@ void main() {
       expect(state().session, isNull);
     });
 
-    test('scanning again gives up a shown code and tells the Server', () async {
-      await flow().scanned(_code);
+    test('entering a new link gives up a shown code and tells the Server', () async {
+      await flow().submitCode(_code);
       unawaited(flow().confirm());
       await pumpEventQueue();
       flow().restart();
       await pumpEventQueue();
       expect(backend.cancels, 1);
-      expect(state().step, PairingStep.scanning);
+      expect(state().step, PairingStep.awaitingLink);
     });
 
-    test('a code for another Server switches only when asked, then reads the same code there', () async {
+    test('a code for another Server switches only when asked, then submits the same code there', () async {
       backend.resolveError = const RelayPairingError(
         RelayPairingErrorKind.otherServer,
         'other',
         server: 'https://relay.example.com',
       );
-      await flow().scanned(_code);
+      await flow().submitCode(_code);
       expect(state().step, PairingStep.failed);
       expect(state().error!.server, 'https://relay.example.com');
       expect(container.read(relayServerProvider), isNull, reason: 'nothing switched yet');
@@ -179,7 +179,7 @@ void main() {
     test('leaving the page gives up a shown code', () async {
       final scoped = ProviderContainer(overrides: [relayBackendProvider.overrideWithValue(backend)]);
       final sub = scoped.listen(remotePairingProvider, (_, _) {});
-      await scoped.read(remotePairingProvider.notifier).scanned(_code);
+      await scoped.read(remotePairingProvider.notifier).submitCode(_code);
       unawaited(scoped.read(remotePairingProvider.notifier).confirm());
       await pumpEventQueue();
       sub.close();
@@ -195,20 +195,15 @@ void main() {
       overrides: [
         relayBackendProvider.overrideWithValue(backend),
         accountProvider.overrideWith(() => FixedAccount(account)),
-        pairingScannerProvider.overrideWithValue(
-          (context, onCode) => Center(
-            child: TextButton(onPressed: () => onCode(_code), child: const Text('stand-in camera')),
-          ),
-        ),
       ],
     );
 
-    testWidgets('without a DeepSeek sign-in the camera stays closed', (tester) async {
+    testWidgets('requires a DeepSeek sign-in before showing the pairing input', (tester) async {
       usePhoneView(tester);
       await tester.pumpWidget(app(_Backend(), account: const AccountState(phase: AccountPhase.signedOut)));
       await tester.pumpAndSettle();
       expect(find.text('先登录 DeepSeek 账号'), findsOneWidget);
-      expect(find.text('stand-in camera'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -217,13 +212,15 @@ void main() {
       final semantics = tester.ensureSemantics();
       final clipboard = <MethodCall>[];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method.startsWith('Clipboard.')) clipboard.add(call);
+        if (call.method == 'Clipboard.setData') clipboard.add(call);
         return null;
       });
       final backend = _Backend();
       await tester.pumpWidget(app(backend));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('stand-in camera'));
+      await tester.enterText(find.byType(TextField), _code);
+      await tester.pump();
+      await tester.tap(find.text('继续'));
       await tester.pumpAndSettle();
 
       expect(find.text('要连接这台电脑吗？'), findsOneWidget);
@@ -269,11 +266,13 @@ void main() {
         );
       await tester.pumpWidget(app(backend));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('stand-in camera'));
+      await tester.enterText(find.byType(TextField), _code);
+      await tester.pump();
+      await tester.tap(find.text('继续'));
       await tester.pumpAndSettle();
       expect(find.textContaining('https://relay.example.com'), findsOneWidget);
       expect(find.text('切换服务器并继续'), findsOneWidget);
-      expect(find.text('重新扫码'), findsOneWidget);
+      expect(find.text('重新粘贴配对链接'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

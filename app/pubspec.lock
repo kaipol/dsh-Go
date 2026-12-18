@@ -160,6 +160,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.8.0"
+  dsh_agent_host:
+    dependency: "direct main"
+    description:
+      path: "../runtime/agent-host"
+      relative: true
+    source: path
+    version: "0.0.0"
   dsh_client:
     dependency: "direct main"
     description:
@@ -642,14 +649,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.0"
-  mobile_scanner:
-    dependency: "direct main"
-    description:
-      name: mobile_scanner
-      sha256: "175c62fc813c2bd762757359a2088f8cbdb72020cf85d4cd27fc4d3fe59be058"
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.5.0"
   native_toolchain_c:
     dependency: transitive
     description:

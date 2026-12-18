@@ -23,7 +23,7 @@ part 'remote_endpoints.dart';
 part 'workspace_download.dart';
 
 /// Omit binary results from diagnostics, including base64 on older Hosts.
-const Set<String> base64ResultEndpoints = {'workspaceFiles/readBytes', 'officeToPdf/render', 'officeKit/render'};
+const Set<String> base64ResultEndpoints = {'workspaceFiles/readBytes', 'officeToPdf/render', 'officeKit/render', agentBackendsImageEndpoint};
 
 String _hostEndpoint(String endpoint, String? version) {
   final relocation = switch (endpoint) {

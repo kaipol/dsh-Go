@@ -315,8 +315,7 @@ void main() {
     await tester.longPress(find.byType(MarkdownImage));
     await pumpFrames(tester, 4);
     expect(find.text('保存到相册'), findsOneWidget);
-    expect(find.text('分享'), findsOneWidget);
-    Navigator.of(tester.element(find.text('分享'))).pop();
+    Navigator.of(tester.element(find.text('保存到相册'))).pop();
     await pumpFrames(tester, 4);
     await tester.tap(find.byType(MarkdownImage));
     await pumpFrames(tester, 4);

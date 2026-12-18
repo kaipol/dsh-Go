@@ -18,7 +18,7 @@ import 'package:dsh_app/state/chat_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/model_sheet.dart' show ModelChip;
-import 'package:dsh_app/ui/chat/usage_sheet.dart' show ContextRing;
+import 'package:dsh_app/ui/chat/widgets/attachments.dart' show AttachButton;
 import 'package:dsh_app/ui/cordis/cordis_page.dart';
 import 'package:dsh_app/ui/engine/engine_screen.dart';
 import 'package:dsh_app/ui/features/all_features_page.dart';
@@ -182,8 +182,12 @@ void main() {
     'usage_sheet',
     (_) => homeApp(),
     before: (tester, _) async {
-      await tester.tap(find.byType(ContextRing));
-      await pumpFrames(tester, 10);
+      await tester.tap(find.byType(AttachButton));
+      await pumpFrames(tester, 8);
+      await tester.ensureVisible(find.byKey(const ValueKey('plus-context')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('plus-context')));
+      await pumpFrames(tester, 12);
     },
   );
 

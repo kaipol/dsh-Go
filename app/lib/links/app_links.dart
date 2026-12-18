@@ -36,7 +36,6 @@
 // - After that window, unhandled links get the toast right away.
 // - A handler that throws counts as `false`.
 
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -51,7 +50,10 @@ export 'link_router.dart';
 /// notification host). It draws nothing: it gives the router its context and
 /// shows the toast for links nobody takes.
 class LinkHost extends ConsumerStatefulWidget {
-  const LinkHost({super.key});
+  const LinkHost({super.key, this.registerAdditionalLinks});
+
+  // UI-owned handlers are passed in so this links layer stays independent.
+  final VoidCallback Function(LinkRouter router)? registerAdditionalLinks;
 
   @override
   ConsumerState<LinkHost> createState() => _LinkHostState();
@@ -61,6 +63,7 @@ class _LinkHostState extends ConsumerState<LinkHost> {
   late final LinkRouter _router;
   late final VoidCallback _offPlugins;
   late final VoidCallback _offPages;
+  late final VoidCallback? _offAdditional;
 
   @override
   void initState() {
@@ -74,6 +77,7 @@ class _LinkHostState extends ConsumerState<LinkHost> {
       session: () => ref.read(currentSessionProvider),
       page: ref.read(pageLinkResolverProvider),
     );
+    _offAdditional = widget.registerAdditionalLinks?.call(_router);
     // After the first frame: the home route is laid out before a sheet opens.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _router.attach(context, toast: _toast);
@@ -89,6 +93,7 @@ class _LinkHostState extends ConsumerState<LinkHost> {
   void dispose() {
     _offPlugins();
     _offPages();
+    _offAdditional?.call();
     _router.detach(context);
     super.dispose();
   }

@@ -29,9 +29,7 @@ Future<ProviderContainer> startPolicies(FakePhoneNative native) async {
   return container;
 }
 
-FakePhoneNative dismissNative() => FakePhoneNative(
-  policies: {...defaultPolicies(), 'localOcrEnabled': false, 'autoDismissEnabled': true},
-);
+FakePhoneNative dismissNative() => FakePhoneNative(policies: {...defaultPolicies(), 'autoDismissEnabled': true});
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -51,7 +49,6 @@ void main() {
         policies.withUnlock(PhoneUnlock.ownApp, true),
         policies.withRule('example.app', AppRule.deny),
         policies.withAlwaysAllow(enabled: true, packages: ['allowed.app']),
-        policies.withLocalOcrEnabled(false),
       ]) {
         expect(copy.autoDismissEnabled, enabled);
         expect(copy.toWire().containsKey('autoDismissEnabled'), isFalse);
@@ -72,7 +69,6 @@ void main() {
       defaultConfirm: ['default.confirmed'],
       confirmMode: PhoneConfirmMode.task,
       unlocks: {PhoneUnlock.ownApp},
-      localOcrEnabled: false,
       autoDismissEnabled: true,
     );
     final copy = policies.withAutoDismissEnabled(false);
@@ -82,7 +78,6 @@ void main() {
     expect(copy.defaultDeny, policies.defaultDeny);
     expect(copy.defaultConfirm, policies.defaultConfirm);
     expect(copy.unlocks, policies.unlocks);
-    expect(copy.localOcrEnabled, isFalse);
   });
 
   for (final enabled in [false, true]) {
@@ -109,7 +104,6 @@ void main() {
         expect(result, accepted);
         final policies = container.read(phoneProvider).policies!;
         expect(policies.autoDismissEnabled, readable ? isFalse : isNull);
-        expect(policies.localOcrEnabled, isFalse);
         expect(native.methods, ['setPolicies', 'getPolicies']);
       });
     }
@@ -158,7 +152,6 @@ void main() {
     await container.read(phoneProvider.notifier).refreshPolicies();
     final after = container.read(phoneProvider).policies!;
     expect(after.autoDismissEnabled, isNull);
-    expect(after.localOcrEnabled, isNull);
     expect(after.toWire(), before.toWire());
     expect(after.unlocks, before.unlocks);
   });

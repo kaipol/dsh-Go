@@ -73,13 +73,18 @@ class _Resources {
     if (originals.containsKey(label)) throw StateError('duplicate first resource: $label');
     originals[label] = future;
     debugPrintSynchronously('[WATCH_CONTROL_CLEANUP] start=$label');
-    settled.add(future.then<void>((_) {
-      completed.add(label);
-      debugPrintSynchronously('[WATCH_CONTROL_CLEANUP] done=$label');
-    }, onError: (Object error, StackTrace stack) {
-      completed.add(label);
-      failures.resource(label, error, stack);
-    }));
+    settled.add(
+      future.then<void>(
+        (_) {
+          completed.add(label);
+          debugPrintSynchronously('[WATCH_CONTROL_CLEANUP] done=$label');
+        },
+        onError: (Object error, StackTrace stack) {
+          completed.add(label);
+          failures.resource(label, error, stack);
+        },
+      ),
+    );
   }
 
   void release(String label, void Function() action) {
@@ -99,13 +104,16 @@ class _Resources {
 // Futures to await from runAsync or from a later package:test tearDown.
 class _RouteCompletion {
   _RouteCompletion(this.label, this.original, _Failures failures) {
-    observed = original.then<void>((_) {
-      settled = true;
-      succeeded = true;
-    }, onError: (Object error, StackTrace stack) {
-      settled = true;
-      failures.resource(label, error, stack);
-    });
+    observed = original.then<void>(
+      (_) {
+        settled = true;
+        succeeded = true;
+      },
+      onError: (Object error, StackTrace stack) {
+        settled = true;
+        failures.resource(label, error, stack);
+      },
+    );
   }
 
   final String label;
@@ -184,11 +192,13 @@ class _Wire implements DshMuxLink {
   void open(String id, String endpoint, Map<String, Object?> payload) {
     opened.add((id, endpoint, Map.of(payload)));
     if (endpoint == r'$events') {
-      scheduleMicrotask(() => item(id, {
-        'type': 'ready',
-        'clientId': 'preview-wire',
-        'host': {'home': '/work'},
-      }));
+      scheduleMicrotask(
+        () => item(id, {
+          'type': 'ready',
+          'clientId': 'preview-wire',
+          'host': {'home': '/work'},
+        }),
+      );
     } else if (endpoint == _changes) {
       scheduleMicrotask(() => item(id, {'kind': 'ready'}));
     } else {
@@ -281,10 +291,16 @@ Future<T> _ready<T>(WidgetTester tester, Future<T> future, String stage) async {
   var done = false;
   T? value;
   (Object, StackTrace)? failure;
-  future.then<void>((result) { value = result; done = true; }, onError: (Object error, StackTrace stack) {
-    failure = (error, stack);
-    done = true;
-  });
+  future.then<void>(
+    (result) {
+      value = result;
+      done = true;
+    },
+    onError: (Object error, StackTrace stack) {
+      failure = (error, stack);
+      done = true;
+    },
+  );
   for (var i = 0; i < 20 && !done; i++) {
     await tester.pump(Duration.zero);
   }
@@ -295,7 +311,9 @@ Future<T> _ready<T>(WidgetTester tester, Future<T> future, String stage) async {
 
 void _watchScope(_Wire wire) {
   expect(wire.watches, hasLength(1));
-  expect(wire.watches.single.$3, {'args': {'workspaceFileScopeId': _session, 'path': _path}});
+  expect(wire.watches.single.$3, {
+    'args': {'workspaceFileScopeId': _session, 'path': _path},
+  });
 }
 
 void _readScope((String, Map<String, Object?>) call) {
@@ -339,11 +357,13 @@ class _Scenario {
 
   Future<void> prepare() async {
     usePhoneView(tester);
-    container = ProviderContainer(overrides: [
-      secretStoreProvider.overrideWithValue(MemorySecretStore()),
-      accountWalletBalanceProvider.overrideWithValue(null),
-      hostLinkProvider(_host).overrideWithValue(link),
-    ]);
+    container = ProviderContainer(
+      overrides: [
+        secretStoreProvider.overrideWithValue(MemorySecretStore()),
+        accountWalletBalanceProvider.overrideWithValue(null),
+        hostLinkProvider(_host).overrideWithValue(link),
+      ],
+    );
     await _ready(tester, c.read(hostsProvider.notifier).ready, 'hosts');
     expect(await _ready(tester, c.read(hostsProvider.notifier).saveSsh(_config), 'save host'), isTrue);
     await _ready(tester, c.read(activeHostProvider.notifier).ready, 'active host');
@@ -356,17 +376,19 @@ class _Scenario {
     expect(c.read(hostsProvider).sshById(_config.id), _config);
     expectCurrent(a);
     mounted = true;
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: c,
-      child: MaterialApp(
-        theme: testTheme(Brightness.light),
-        locale: const Locale('zh', 'CN'),
-        supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        builder: (context, child) => MirroredSideInsets(child: child!),
-        home: const FilePreviewPage(sessionId: _session, path: _path),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          theme: testTheme(Brightness.light),
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          builder: (context, child) => MirroredSideInsets(child: child!),
+          home: const FilePreviewPage(sessionId: _session, path: _path),
+        ),
       ),
-    ));
+    );
     await _pumps(tester);
     page = tester.element(find.byType(ArtifactPreviewPage));
     _watchScope(a.wire.links.single);
@@ -417,19 +439,16 @@ class _Scenario {
     expect(page!.mounted, isTrue);
   }
 
-  Finder action(String tooltip) => find.byWidgetPredicate(
-    (widget) => widget is GlassIconButton && widget.tooltip == tooltip,
-  );
+  Finder action(String tooltip) =>
+      find.byWidgetPredicate((widget) => widget is GlassIconButton && widget.tooltip == tooltip);
 
   Finder get more => action(page!.l10n.viewArtifactMore);
 
   void expectActionsEnabled(bool enabled) {
-    for (final tooltip in [page!.l10n.commonShare, page!.l10n.viewArtifactMore]) {
-      final finder = action(tooltip);
-      expect(finder, findsOneWidget);
-      final button = tester.widget<GlassIconButton>(finder);
-      expect(button.onPressed, enabled ? isNotNull : isNull, reason: tooltip);
-    }
+    final finder = action(page!.l10n.viewArtifactMore);
+    expect(finder, findsOneWidget);
+    final button = tester.widget<GlassIconButton>(finder);
+    expect(button.onPressed, enabled ? isNotNull : isNull, reason: page!.l10n.viewArtifactMore);
   }
 
   Future<void> copyThroughMenu(_ClipboardGate clipboard) async {
@@ -446,8 +465,10 @@ class _Scenario {
     expect(route, isA<ModalBottomSheetRoute<Object?>>());
     final sheet = route!;
     final animation = sheet.animation!;
-    debugPrintSynchronously('[WATCH_COPY_FRONT] before-scroll current=${sheet.isCurrent} '
-        'status=${animation.status.name} value=${animation.value} requests=$before');
+    debugPrintSynchronously(
+      '[WATCH_COPY_FRONT] before-scroll current=${sheet.isCurrent} '
+      'status=${animation.status.name} value=${animation.value} requests=$before',
+    );
     expect(sheet.isCurrent, isTrue);
     expect(animation.status, AnimationStatus.completed);
     final exitDuration = sheet.reverseTransitionDuration;
@@ -456,9 +477,7 @@ class _Scenario {
     // our observation after tapping; Navigator may already have disposed it.
     final originalCompletion = sheet.completed;
     expect(copyTransitions.any((item) => identical(item.original, originalCompletion)), isFalse);
-    final completion = _RouteCompletion(
-      'copy transition ${copyTransitions.length + 1}', originalCompletion, failures,
-    );
+    final completion = _RouteCompletion('copy transition ${copyTransitions.length + 1}', originalCompletion, failures);
     copyTransitions.add(completion);
     await tester.ensureVisible(copy);
     // ensureVisible changes scroll position; render that new layout before
@@ -468,24 +487,32 @@ class _Scenario {
     expect(hit, findsOneWidget, reason: 'COPY FRONT: actual menu label must be hit-testable');
     await tester.tap(hit);
     await _pumps(tester);
-    debugPrintSynchronously('[WATCH_COPY_FRONT] after-tap completed=${completion.succeeded} '
-        'requests=${clipboard.requests.length} returned=${clipboard.returned}');
-    expect(clipboard.requests, hasLength(before + 1),
-        reason: 'COPY FRONT: the real menu action must reach the platform clipboard');
+    debugPrintSynchronously(
+      '[WATCH_COPY_FRONT] after-tap completed=${completion.succeeded} '
+      'requests=${clipboard.requests.length} returned=${clipboard.returned}',
+    );
+    expect(
+      clipboard.requests,
+      hasLength(before + 1),
+      reason: 'COPY FRONT: the real menu action must reach the platform clipboard',
+    );
     // Flutter 3.47.7 _InterpolationSimulation.isDone uses t > duration.
     // At equality the value can be zero while status remains reverse. Keep
     // the product token, then cross that strict endpoint by the smallest
     // representable Duration, without polling or changing Clipboard's gate.
     await tester.pump(exitDuration);
     await _pumps(tester);
-    debugPrintSynchronously('[WATCH_COPY_FRONT] at-exit-duration completed=${completion.succeeded} '
-        'menu=${copy.evaluate().length}');
+    debugPrintSynchronously(
+      '[WATCH_COPY_FRONT] at-exit-duration completed=${completion.succeeded} '
+      'menu=${copy.evaluate().length}',
+    );
     await tester.pump(const Duration(microseconds: 1));
     await _pumps(tester);
-    debugPrintSynchronously('[WATCH_COPY_FRONT] after-exit-endpoint completed=${completion.succeeded} '
-        'menu=${copy.evaluate().length}');
-    expect(completion.succeeded, isTrue,
-        reason: 'COPY FRONT: the public transition completion must settle');
+    debugPrintSynchronously(
+      '[WATCH_COPY_FRONT] after-exit-endpoint completed=${completion.succeeded} '
+      'menu=${copy.evaluate().length}',
+    );
+    expect(completion.succeeded, isTrue, reason: 'COPY FRONT: the public transition completion must settle');
     expect(copy, findsNothing);
   }
 
@@ -502,8 +529,10 @@ class _Scenario {
     // never await a still-pending route Future outside the pumping body.
     for (final transition in copyTransitions) {
       try {
-        debugPrintSynchronously('[WATCH_ROUTE_CLEANUP] ${transition.label} '
-            'settled=${transition.settled} succeeded=${transition.succeeded}');
+        debugPrintSynchronously(
+          '[WATCH_ROUTE_CLEANUP] ${transition.label} '
+          'settled=${transition.settled} succeeded=${transition.succeeded}',
+        );
         expect(transition.settled, isTrue, reason: transition.label);
         await transition.observed;
       } catch (error, stack) {
@@ -556,11 +585,7 @@ class _ClipboardGate {
   }
 }
 
-Future<void> _run(
-  WidgetTester tester,
-  Future<void> Function(_Scenario) body, {
-  _ClipboardGate? clipboard,
-}) async {
+Future<void> _run(WidgetTester tester, Future<void> Function(_Scenario) body, {_ClipboardGate? clipboard}) async {
   final scenario = _Scenario(tester);
   if (clipboard != null) {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, clipboard.call);
@@ -647,7 +672,9 @@ void main() {
         await _run(tester, (scenario) async {
           final current = replace ? await scenario.prepareB() : scenario.a;
           await scenario.copyThroughMenu(clipboard);
-          expect(clipboard.requests, [{'text': _path}]);
+          expect(clipboard.requests, [
+            {'text': _path},
+          ]);
           expect(clipboard.returned, 0);
           expect(clipboard.first.isCompleted, isFalse);
           scenario.expectActionsEnabled(false);
@@ -666,7 +693,10 @@ void main() {
           scenario.expectSamePage();
           // A second real menu action proves the enabled callback is usable.
           await scenario.copyThroughMenu(clipboard);
-          expect(clipboard.requests, [{'text': _path}, {'text': _path}]);
+          expect(clipboard.requests, [
+            {'text': _path},
+            {'text': _path},
+          ]);
           expect(clipboard.returned, 2);
           scenario.expectActionsEnabled(true);
           scenario.expectSamePage();

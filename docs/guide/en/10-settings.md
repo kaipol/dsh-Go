@@ -47,7 +47,6 @@ The top card shows your DeepSeek account or API key and balance; tap it to open 
 - **Performance** ([Open](dshgo://open/performance)): choose **Auto**, **Full** or **Light**, adjust glass blur, interface motion, fluid motion and **Motion details** (when animations are on, toggle **Progressive edge blur**, **Thinking text shimmer**, **Text scramble reveal** and **Dynamic toolbar motion** individually), plus **Refresh rate** (Auto / Max / System).
 - **Background running** ([Open](dshgo://open/background)): see [Troubleshooting](11-faq.md). Shows when setup is still needed.
 - **System permissions** ([Open](dshgo://open/system-permissions)): review the system permissions each feature uses.
-- [Privacy and sharing](dshgo://open/privacy) explains how **Text recognition** handles data. If the current host supports it, you can also set **Upload chat logs to DeepSeek**. See [Troubleshooting](11-faq.md).
 
 ## Hosts
 

@@ -82,7 +82,7 @@
   "searchKwParallelCalls": "parallel,concurrent calls",
   "searchKwCommandTimeout": "timeout,time limit",
   "searchKwWebSearchKey": "search key,web search key",
-  "searchKwChatLogUpload": "privacy,logs,upload logs,telemetry",
+  "searchKwPairComputer": "computer,desktop,link,pair,lan",
   "searchKwAddSshHost": "ssh,add host,connect computer",
   "searchKwRemoteAutoConnect": "auto connect,on launch",
   "searchKwPermissionCurrent": "allow for this chat,this chat",
@@ -113,5 +113,7 @@
   "searchKwWebCollapse": "work steps,collapse,web",
   "searchKwWebBusySend": "send,queue,while AI works",
   "searchKwPluginsMarket": "plugin market,install plugins,marketplace",
-  "searchKwQuickPanel": "swipe,left swipe,shortcuts,gesture,quick panel,quick access"
+  "searchKwQuickPanel": "swipe,left swipe,shortcuts,gesture,quick panel,quick access",
+  "searchKwAgents": "agents,Claude,Codex,Antigravity,agy,external agent,agent sign-in,permission mode",
+  "searchKwNotifyLive": "dynamic island,live update,live activity,status bar chip,now bar,live alerts,lock screen progress"
 }

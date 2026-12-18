@@ -88,8 +88,8 @@ Future<T?> showAppSheet<T>(
   // to its content up to there. Width: Material's 640, centred between the
   // (mirrored) side insets.
   final short = MediaQuery.sizeOf(context).height < WindowClass.compactHeight;
-  final navigator = Navigator.of(context);
   final localizations = MaterialLocalizations.of(context);
+  final navigator = Navigator.of(context);
   final route = _AppSheetRoute<T>(
     onRouteChanged: onRouteChanged,
     capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),

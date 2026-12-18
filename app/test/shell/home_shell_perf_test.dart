@@ -104,6 +104,7 @@ void main() {
     expect(inits, 1, reason: 'toggling motion mode must not unmount and recreate ChatScreen');
     expect(disposes, 0);
   });
+
 }
 
 class _StatefulChatProbe extends StatefulWidget {

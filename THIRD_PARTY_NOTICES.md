@@ -65,7 +65,7 @@ used under the MIT License with the author's permission.
 
 均在 `app/lib/ui/` 下：
 
-- `chat/`：`chat_header.dart`、`chat_list.dart`、`chat_screen.dart`、`composer.dart`、`model_sheet.dart`
+- `chat/`：`chat_chrome.dart`、`chat_header.dart`、`chat_list.dart`、`chat_screen.dart`、`composer.dart`、`model_sheet.dart`
 - `chat/render/`：`ansi_text.dart`、`code_block.dart`、`diff_view.dart`、`markdown_body.dart`
 - `chat/widgets/`：`approval_card.dart`、`assistant_message.dart`、`question_card.dart`、`thinking_pill.dart`、`tool_row.dart`、`user_bubble.dart`
 - `common/`：`app_sheet.dart`、`overscroll_forwarder.dart`、`sheet_navigator.dart`、`status_dot.dart`、`streaming_cursor.dart`、`tool_glyph.dart`
@@ -261,9 +261,6 @@ Libraries.dev metal-fx, translated to Flutter GLSL.
 | flutter_webrtc（pub 包，含 Android 插件代码） | 1.6.3 | MIT；其 NOTICE 另含 react-native-webrtc（MIT，Copyright (c) 2015 Howard Yang）与 `SimulcastVideoEncoderFactoryWrapper.kt`（Apache-2.0，Copyright 2017, Lyo Kato；Copyright 2017-2021, Shiguredo Inc.），原文见文末 | Copyright (c) 2018 湖北捷智云技术有限公司 | DSH Remote 直连（P2P / TURN）的 DataChannel；只用数据通道，不碰麦克风、摄像头和音频会话 |
 | WebRTC Android SDK（`io.github.webrtc-sdk:android`，libwebrtc m150） | 150.7871.04 | BSD-3-Clause，另附 Google 的专利授权（PATENTS） | Copyright (c) 2011, The WebRTC project authors | flutter_webrtc 的原生 WebRTC（`libjingle_peerconnection_so.so`，每个 ABI 一份） |
 | AudioSwitch（`com.github.davidliu:audioswitch`，twilio/audioswitch 的分支） | `039a35aefab7747c557242fa216c9ea11743b604` | Apache-2.0 | Copyright 2020 Twilio, inc. | flutter_webrtc 的音频路由依赖；DSH Go 不建音频轨，不会启用 |
-| mobile_scanner（pub 包，含 Android 插件代码） | 7.5.0 | BSD-3-Clause | Copyright (c) 2022, Julian Steenbakker | Remote「扫码配对电脑」的相机扫码和相册识图 |
-| ML Kit Barcode Scanning（`com.google.mlkit:barcode-scanning`，模型随 APK 打包） | 17.3.0 | [ML Kit 服务条款](https://developers.google.com/ml-kit/terms)（Google 免费分发的二进制，非开源） | Google LLC | mobile_scanner 的二维码识别，在手机本地运行，不需要 Google Play 服务 |
-| CameraX（`androidx.camera:*`，mobile_scanner 的依赖） | 随 mobile_scanner 7.5.0 | Apache-2.0 | The Android Open Source Project | 扫码时的相机预览 |
 
 ### tawcroot（tawc，MIT）
 
@@ -346,21 +343,21 @@ APK 内置的 Linux 运行时由 `runtime/build-runtime.sh` 构建，以下组�
 | Node.js | 24.22.3 | https://nodejs.org | MIT 及其捆绑组件的许可 |
 | CPython | 3.12.15 | astral-sh/python-build-standalone | PSF-2.0 及其捆绑组件的许可 |
 | pnpm | 11.28.5 | npm | MIT |
-| DeepSeek Harness 主包（`@deepseek-ai/dsh`） | 0.3.0-rc.1 | npm | MIT；构建补丁集合由 `runtime/patches/pins.json` 决定 |
+| DeepSeek Harness 主包（`@deepseek-ai/dsh`） | 0.3.0-rc.2 | npm | MIT；构建补丁集合由 `runtime/patches/pins.json` 决定 |
 
 GPL / LGPL 组件的对应源码：proot、libtalloc、libandroid-shmem 的二进制取自 Termux 官方 apt 仓库（https://packages.termux.dev/apt/termux-main ），`runtime/build-runtime.sh` 固定了每个 .deb 的 SHA-256。源码分别在 https://github.com/termux/proot （tag `v5.1.107.105`，构建时一并下载并核对哈希）、https://www.samba.org/ftp/talloc/ （2.5.0）、https://github.com/termux/libandroid-shmem （0.7）；Termux 的构建配方在 https://github.com/termux/termux-packages 。本项目对这三个二进制的修改只有上面说的 DT_NEEDED / DT_SONAME 改名。
 
 ### npm 传递依赖与发行核验
 
-主包的 MIT 许可不覆盖所有传递依赖。当前默认依赖由 [`runtime/locks/dsh-0.3.0-rc.1/package-lock.json`](runtime/locks/dsh-0.3.0-rc.1/package-lock.json) 固定。以下版本和许可对应这份 lock；可选平台包是否分发，以目标 ABI 的实际 rootfs 文件清单为准。
+主包的 MIT 许可不覆盖所有传递依赖。当前默认依赖由 [`runtime/locks/dsh-0.3.0-rc.2/package-lock.json`](runtime/locks/dsh-0.3.0-rc.2/package-lock.json) 固定。以下版本和许可对应这份 lock；可选平台包是否分发，以目标 ABI 的实际 rootfs 文件清单为准。
 
 | 组件 | 固定版本 | 许可声明与随包条款 | 发行边界 |
 |---|---|---|---|
-| DeepSeek Harness 功能包（`@deepseek-ai/dsh-*`，包括对话导入、设备管理、SessionData、SQLite 存储及工具 registry） | 0.3.0-rc.1 | MIT | 保留各包 LICENSE；该范围不包括下面单列的 LibreOffice 与原生系统包 |
+| DeepSeek Harness 功能包（`@deepseek-ai/dsh-*`，包括对话导入、设备管理、SessionData、SQLite 存储及工具 registry） | 0.3.0-rc.2 | MIT | 保留各包 LICENSE；该范围不包括下面单列的 LibreOffice 与原生系统包 |
 | `@deepseek-ai/libreoffice-kit` | 0.2.5 | MPL-2.0，另附组件通知 | 保留 LICENSE、NOTICE 与 `frame-forwarding/LICENSE`；字体数据和 Windows delay-load 的独立通知也随对应文件保留 |
 | `@deepseek-ai/libreoffice-kit-linux-arm64-glibc`、`@deepseek-ai/libreoffice-kit-linux-x64-glibc` | 0.2.4 | MPL-2.0；捆绑库另有各自许可 | 按 ABI 保留平台包的 LICENSE、`licenses/` 与 `sources/`；对应源码和第三方通知由具体引擎发行物确定 |
 | `@deepseek-ai/node-addon-system` 及 Linux 原生平台包 | 0.1.2 | 包声明 BSD-3-Clause；入口包另附 DeepSeek MIT 通知 | 保留原生平台包的 BSD 三条款及 node-addon-landlock-run contributors 版权声明，同时保留入口包通知 |
-| `@earendil-works/pi-ai` | 1.9.1 | MIT | 版权所有 © 2026 Earendil Inc.；来源为[上游 v1.9.1 许可](https://github.com/earendil-works/pi/blob/v1.9.1/LICENSE)，版权行与 MIT 全文见下文 |
+| `@earendil-works/pi-ai` | 1.10.0 | MIT | 版权所有 © 2026 Earendil Inc.；来源为[上游 v1.10.0 许可](https://github.com/earendil-works/pi/blob/v1.10.0/LICENSE)，版权行与 MIT 全文见下文 |
 | `@modelcontextprotocol/core`、`@modelcontextprotocol/client`、`@modelcontextprotocol/server` | 2.2.0 | 包声明 MIT；实际 LICENSE 同时包含 Apache-2.0 与 MIT 文本 | 保留完整迁移说明与许可全文，按各贡献适用的条款分发，见下文 |
 | `@img/sharp-libvips-linux-arm64`、`@img/sharp-libvips-linux-x64` | 1.3.4 | LGPL-3.0-or-later | 按目标 ABI 的实际安装结果核对 libvips 及其捆绑组件许可与对应源码 |
 | `@isaacs/fs-minipass` | 4.0.1 | ISC | 保留 Isaac Z. Schlueter and Contributors 的版权与 ISC 许可 |
@@ -413,6 +410,7 @@ Copyright (c) 2026 DSH Remote contributors                     (ds-harness-remot
 Copyright (c) 2026 qiannianhuanxiang                           (DSHA)
 Copyright (c) 2026 Jakub Antalik                               (Libraries.dev)
 Copyright (c) 2023 Phosphor Icons                              (Phosphor Icons)
+Copyright (c) 2023 LobeHub                                     (Lobe Icons)
 Copyright (c) 2021 RikkaW                                      (Shizuku-API)
 Copyright (c) 2018 湖北捷智云技术有限公司                        (flutter_webrtc)
 Copyright (c) 2015 Howard Yang                                 (react-native-webrtc)
@@ -928,26 +926,3 @@ of the date such litigation is filed.
 - CC0 1.0 Universal（KayKit: Furniture Bits (1.0)）：https://creativecommons.org/publicdomain/zero/1.0/ ；上游原始声明全文随 App 资产存放于 `app/assets/licenses/kaykit-furniture-bits.txt`
 - GNU LGPL-3.0（spake2-android、libtalloc）：https://www.gnu.org/licenses/lgpl-3.0.txt ；它以 GNU GPL-3.0 为基础，两份全文一并附在 App 内许可页的 spake2-android 条目里：https://www.gnu.org/licenses/gpl-3.0.txt
 - GNU GPL-2.0（proot）：随 APK 附带于 `assets/runtime/licenses/proot-COPYING.txt`
-
-## Google ML Kit Text Recognition (Chinese)
-
-Google ML Kit Text Recognition (Chinese)
-com.google.mlkit:text-recognition-chinese:16.0.1
-
-This bundled Google SDK is subject to the Google ML Kit terms:
-https://developers.google.com/ml-kit/terms
-Android SDK data disclosure:
-https://developers.google.com/ml-kit/android-data-disclosure
-
-Recognition runs on-device. Screenshots and recognized text are not sent to
-Google by this SDK. The SDK collects usage statistics such as device model,
-app version and processing time. Phone control may send screenshots and
-recognized text to the user's configured model.
-
-Local recognition is enabled by default. While off, recognition requests do not
-trigger SDK loading or initialization. Turning it off prevents new recognition,
-but does not uninstall
-the SDK or promise to clear or stop sending previously accumulated SDK statistics.
-The dsh-go anonymous usage statistics switch does not control this SDK.
-The Apache 2.0 license for documentation sample code is not the license for
-this SDK binary. This notice does not replace Google's SDK terms.

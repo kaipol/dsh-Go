@@ -189,10 +189,7 @@ class ProgressiveBlur extends StatelessWidget {
           ),
       ],
     );
-    return ClipRect(
-      clipper: trim > 0 ? _OccludedEdgeClipper(direction, trim) : null,
-      child: stack,
-    );
+    return ClipRect(clipper: trim > 0 ? _OccludedEdgeClipper(direction, trim) : null, child: stack);
   }
 
   Widget _positionLayer({required double extent, required Widget child}) => switch (direction) {

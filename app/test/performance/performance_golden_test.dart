@@ -1,5 +1,6 @@
 import 'package:dsh_app/app.dart';
 import 'package:dsh_app/performance/performance_state.dart';
+import 'package:dsh_app/state/connection_state.dart' show localConnectionProvider;
 import 'package:dsh_app/state/locale_state.dart';
 import 'package:dsh_app/ui/settings/performance_page.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support.dart';
+import '../shell/golden_harness.dart' show FakeConnection;
 
 class _Language extends AppLanguageController {
   _Language(this.language);
@@ -31,6 +33,7 @@ void main() {
           ProviderScope(
             overrides: [
               performanceChannelProvider.overrideWithValue(channel),
+              localConnectionProvider.overrideWith(FakeConnection.new),
               appLanguageProvider.overrideWith(() => _Language(language)),
               noUiJson,
             ],

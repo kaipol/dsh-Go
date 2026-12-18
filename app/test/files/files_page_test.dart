@@ -146,12 +146,12 @@ void main() {
     expect(find.textContaining('login_demo'), findsWidgets);
   });
 
-  testWidgets('long press: open, share, save, copy path', (tester) async {
+  testWidgets('long press: open, save, copy path', (tester) async {
     await _pump(tester);
     final copied = _clipboard(tester);
     await tester.longPress(find.text('pubspec.yaml'));
     await pumpFrames(tester, 10);
-    for (final label in ['预览', '打开', '用其他应用打开', '分享', '存到「下载」', '复制路径']) {
+    for (final label in ['预览', '打开', '用其他应用打开', '存到「下载」', '复制路径']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
     await tester.tap(find.text('复制路径'));

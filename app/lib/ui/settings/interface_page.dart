@@ -49,7 +49,6 @@ class InterfacePage extends ConsumerWidget {
     final tableTint = ref.watch(tableTintProvider);
     final engine = ref.watch(engineSettingsProvider).value;
     final quickPanel = ref.watch(quickPanelProvider);
-    const sounds = true;
     return AppPage.list(
       title: l10n.hubSettingsInterface,
       children: [
@@ -140,26 +139,22 @@ class InterfacePage extends ConsumerWidget {
                   onChanged: feel.haptics && fine ? (v) => unawaited(Feel.set(feel.copyWith(streamHaptics: v))) : null,
                 ),
               ),
-              // HarmonyOS has no player for them yet.
-              if (sounds) ...[
-                SettingsSwitchTile(
-                  spot: Spots.feelSounds,
-                  // Android plays them on the media stream.
-                  subtitle: l10n.feelSoundsHint,
-                  value: feel.sounds,
-                  onChanged: (v) {
-                    unawaited(Feel.set(feel.copyWith(sounds: v)));
-                    // The tile's own sound came while they were still off (heard if they are loaded).
-                    if (v) Feel.cue(Cue.on);
-                  },
-                ),
-                SettingsSwitchTile(
-                  spot: Spots.feelLaunchSound,
-                  subtitle: l10n.feelLaunchSoundHint,
-                  value: feel.sounds && feel.launchSound,
-                  onChanged: feel.sounds ? (v) => unawaited(Feel.set(feel.copyWith(launchSound: v))) : null,
-                ),
-              ],
+              SettingsSwitchTile(
+                spot: Spots.feelSounds,
+                subtitle: l10n.feelSoundsHint,
+                value: feel.sounds,
+                onChanged: (v) {
+                  unawaited(Feel.set(feel.copyWith(sounds: v)));
+                  // The tile's own sound came while they were still off (heard if they are loaded).
+                  if (v) Feel.cue(Cue.on);
+                },
+              ),
+              SettingsSwitchTile(
+                spot: Spots.feelLaunchSound,
+                subtitle: l10n.feelLaunchSoundHint,
+                value: feel.sounds && feel.launchSound,
+                onChanged: feel.sounds ? (v) => unawaited(Feel.set(feel.copyWith(launchSound: v))) : null,
+              ),
             ],
           ),
         ),

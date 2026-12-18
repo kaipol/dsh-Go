@@ -21,7 +21,10 @@ class ChatSuggestion {
       _prompt = prompt,
       _defaultIndex = null;
 
-  const ChatSuggestion._default(this.icon, this._defaultIndex, this.tint) : _label = null, _prompt = null, _detail = null;
+  const ChatSuggestion._default(this.icon, this._defaultIndex, this.tint)
+    : _label = null,
+      _prompt = null,
+      _detail = null;
 
   final IconData icon;
   final SuggestionTint tint;
@@ -157,6 +160,9 @@ class ChatEmptyState extends StatelessWidget {
     this.options,
     this.tips,
     this.tipStart,
+    this.hero,
+    this.title,
+    this.subtitle,
   });
 
   final bool connected;
@@ -193,6 +199,18 @@ class ChatEmptyState extends StatelessWidget {
 
   /// The first tip shown (tests); defaults to a random one.
   final int? tipStart;
+
+  /// Another page's own head (an external agent's mark) in place of the
+  /// theme's: shown whatever the theme's hero style, and kept while the pet
+  /// is drawn. Null: the theme's whale tail, badge or glyph.
+  final Widget? hero;
+
+  /// In place of the greeting (an agent's name).
+  final String? title;
+
+  /// In place of the subtitle in every state, shown even where the theme
+  /// hides the connected one; empty shows none.
+  final String? subtitle;
 
   /// 测试注入;默认取当前时间。
   final DateTime? now;
@@ -235,26 +253,28 @@ class ChatEmptyState extends StatelessWidget {
       color: theme.colorScheme.onSurface,
     );
     final greetingStyle = emptySpec.useReadingFontForGreeting
-        ? themeStyle.readingTextStyle(baseGreeting).copyWith(
-            fontSize: (compact ? 24 : 32) * themeStyle.typography.headingScale,
-          )
+        ? themeStyle
+              .readingTextStyle(baseGreeting)
+              .copyWith(fontSize: (compact ? 24 : 32) * themeStyle.typography.headingScale)
         : baseGreeting;
     final effectiveSlotGap = compact ? 10.0 : slotGap;
     final effectiveOptionsGap = compact ? 8.0 : optionsGap;
     final effectiveSuggestionsGap = compact ? 14.0 : suggestionsGap;
     final retry = connected ? null : onReconnect;
     final idle = connected || retry != null ? null : this.idle;
-    final subtitle = connected
-        ? themeStyle.localized(emptySpec.subtitle) ?? l10n.viewEmptySubtitle
-        : retry != null
-        ? l10n.commonEngineUnreachable
-        : idle != null
-        ? idle.message
-        : starting
-        ? (tidying ? l10n.phoneEngineTidyingFilesEllipsis : l10n.viewEmptyStarting)
-        : connecting
-        ? l10n.viewEmptyConnecting
-        : l10n.viewEmptyDisconnected;
+    final subtitle =
+        this.subtitle ??
+        (connected
+            ? themeStyle.localized(emptySpec.subtitle) ?? l10n.viewEmptySubtitle
+            : retry != null
+            ? l10n.commonEngineUnreachable
+            : idle != null
+            ? idle.message
+            : starting
+            ? (tidying ? l10n.phoneEngineTidyingFilesEllipsis : l10n.viewEmptyStarting)
+            : connecting
+            ? l10n.viewEmptyConnecting
+            : l10n.viewEmptyDisconnected);
 
     var order = 0;
     Widget enter(Widget child) => FadeSlideIn(index: order++, child: child);
@@ -320,13 +340,13 @@ class ChatEmptyState extends StatelessWidget {
               enter(
                 onLine(
                   Text(
-                    themeStyle.localized(emptySpec.greeting) ?? greetingFor(now ?? chatClock()),
+                    title ?? themeStyle.localized(emptySpec.greeting) ?? greetingFor(now ?? chatClock()),
                     textAlign: textAlign,
                     style: greetingStyle,
                   ),
                 ),
               ),
-              if (emptySpec.showConnectedSubtitle || !connected) ...[
+              if (subtitle.isNotEmpty && (emptySpec.showConnectedSubtitle || !connected || this.subtitle != null)) ...[
                 const SizedBox(height: 4),
                 enter(
                   onLine(
@@ -464,14 +484,9 @@ class ChatEmptyState extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       if (suggestions.isNotEmpty)
-        SuggestionCards(
-          suggestions: suggestions,
-          enabled: connected,
-          onSuggestion: onSuggestion,
-          firstIndex: order,
-        ),
+        SuggestionCards(suggestions: suggestions, enabled: connected, onSuggestion: onSuggestion, firstIndex: order),
       if (connected && tipList.isNotEmpty) ...[
-        const SizedBox(height: tipGap),
+        SizedBox(height: tipGap),
         FadeSlideIn(
           index: order + suggestions.length,
           // The tip's bulb sits 10 inside its tap area.
@@ -518,6 +533,7 @@ class _CollapsibleSuggestionsState extends State<_CollapsibleSuggestions> {
       Feel.tick();
       setState(() => _open = !_open);
     }
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

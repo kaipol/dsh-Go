@@ -109,7 +109,9 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
     final has = _selected.isNotEmpty;
     // 选词的那一下给个轻触觉:手柄弹出来的动画对不上手指,震动对得上。
     if (!had && has) Feel.tick();
-    if (had != has) updateKeepAlive();
+    if (had != has) {
+      updateKeepAlive();
+    }
   }
 
   @override
@@ -188,21 +190,21 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
           return Semantics(
             // A screen reader's activation sends no pointer: the same tap.
             onTap: onTap == null ? null : () => _selected.isEmpty ? onTap() : null,
-            child: Listener(
-              onPointerDown: (event) {
-                _down = event;
-                _hadSelection = _selected.isNotEmpty;
-                _tapUp = false;
-              },
-              onPointerUp: _onPointerUp,
-              onPointerCancel: (_) => _down = null,
-              child: widget.child,
-            ),
+              child: Listener(
+                onPointerDown: (event) {
+                  _down = event;
+                  _hadSelection = _selected.isNotEmpty;
+                  _tapUp = false;
+                },
+                onPointerUp: _onPointerUp,
+                onPointerCancel: (_) => _down = null,
+                child: widget.child,
+              ),
           );
         },
       ),
     );
-    return SelectionArea(
+    final area = SelectionArea(
       selectionControls: glassSelectionControls,
       onSelectionChanged: _onSelectionChanged,
       contextMenuBuilder: _toolbar,
@@ -217,6 +219,8 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
               },
             ),
     );
+    // Prevent RightClickAsLongPress from double-firing the message menu on top of SelectionArea.
+    return area;
   }
 }
 

@@ -82,13 +82,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     }
 
-    testWidgets('on a phone the title has the room, the model under it', (tester) async {
+    testWidgets('on a phone the title has the room, with no model chip', (tester) async {
       await screen(tester, const Size(390, 844));
       expect(find.byType(ModelChip), findsNothing);
       expect(find.descendant(of: find.byType(ChatHeader), matching: find.textContaining('V4 Pro')), findsNothing);
       final title = tester.getRect(find.byKey(const ValueKey('chat-title-pill')));
-      final call = tester.getRect(find.byKey(const ValueKey('chat-call')));
-      expect(call.left - title.right, lessThan(12), reason: 'a long title reaches the keys');
+      final menu = tester.getRect(find.byKey(const ValueKey('chat-menu')));
+      expect(title.left - menu.right, lessThan(12), reason: 'the title reaches the menu key');
       expect(tester.takeException(), isNull);
     });
 

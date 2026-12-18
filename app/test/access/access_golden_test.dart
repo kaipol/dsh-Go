@@ -31,7 +31,9 @@ Widget _beside(Widget page) => OnboardingProgress(step: 3, steps: 4, runtime: tr
 /// Overrides built inside each test (fakes made at load time would live
 /// outside the test's zone).
 List<Override> Function() _with(AccessReadings readings, {Answer? answer, Set<String> visited = const {}}) => () {
-  SharedPreferences.setMockInitialValues({if (visited.isNotEmpty) AccessVisitedController.prefsKey: [...visited]});
+  SharedPreferences.setMockInitialValues({
+    if (visited.isNotEmpty) AccessVisitedController.prefsKey: [...visited],
+  });
   return [
     localRuntimeProvider.overrideWith(() => UnpackingRuntime(unpackingState(0.55))),
     settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
@@ -87,11 +89,7 @@ void main() {
   goldenBoth('access_pick', _pick, overrides: _with(offPhone));
   _light('access_pick', _pick, _with(offPhone), english: true);
 
-  goldenBoth(
-    'access_walk',
-    () => _walk(_vivoWalk),
-    overrides: _with(readingsWith(offPhone, notifications: true)),
-  );
+  goldenBoth('access_walk', () => _walk(_vivoWalk), overrides: _with(readingsWith(offPhone, notifications: true)));
   _light(
     'access_walk_retry',
     () => _walk(_vivoWalk),
@@ -141,9 +139,14 @@ void main() {
     before: (tester) async {
       final c = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
       await c.read(accessSetupProvider.notifier).choose({AccessFeature.phone});
-      for (var i = 0; i < 20 && find.byKey(const ValueKey('access-summary-done')).evaluate().isEmpty; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
+      for (
+        var i = 0;
+        i < AccessItem.values.length && find.byKey(const ValueKey('access-summary-done')).evaluate().isEmpty;
+        i++
+      ) {
+        await _tap(tester, find.text('跳过'));
       }
+      expect(find.byKey(const ValueKey('access-summary-done')), findsOneWidget);
       flaky.failures = 1;
       await _tap(tester, find.byKey(const ValueKey('access-summary-done')));
     },

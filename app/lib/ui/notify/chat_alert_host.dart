@@ -12,6 +12,7 @@ import '../../feel/feel.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
 import '../../state/notify_state.dart';
+import '../../state/live_activity_state.dart';
 import '../bots/bot_alerts.dart';
 import '../common/discard_guard.dart';
 import '../theme/app_icons.dart';
@@ -43,14 +44,19 @@ class _ChatAlertHostState extends ConsumerState<ChatAlertHost> {
   static bool _onScreen(AppLifecycleState? state) =>
       state == null || state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
 
+  void _applyLifecycle(AppLifecycleState? state) {
+    // Update foreground before inactive so inactive -> paused migrates buffered
+    // terminal alerts before inactive clears, while inactive -> resumed drops them.
+    ref.read(appForegroundProvider.notifier).set(_onScreen(state));
+    ref.read(appInactiveProvider.notifier).set(state == AppLifecycleState.inactive);
+  }
+
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(
-      onStateChange: (state) => ref.read(appForegroundProvider.notifier).set(_onScreen(state)),
-    );
+    _lifecycle = AppLifecycleListener(onStateChange: _applyLifecycle);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(appForegroundProvider.notifier).set(_onScreen(WidgetsBinding.instance.lifecycleState));
+      if (mounted) _applyLifecycle(WidgetsBinding.instance.lifecycleState);
     });
   }
 
@@ -85,6 +91,7 @@ class _ChatAlertHostState extends ConsumerState<ChatAlertHost> {
   }
 
   Future<void> _onTap(NotifyTap tap) async {
+    if (tap.kind == 'test') return;
     if (!mounted || !await DiscardGuard.confirmLeave(context) || !mounted) return;
     widget.onReveal?.call(false);
     // A Bot or group chat notification opens that chat.
@@ -101,6 +108,7 @@ class _ChatAlertHostState extends ConsumerState<ChatAlertHost> {
     if (native) {
       // Keeps the controller (and its host subscriptions) alive with the shell.
       ref.watch(chatAlertsProvider.select((_) => null));
+      ref.watch(liveActivityBridgeProvider);
       _activate();
     }
     return widget.child ?? const SizedBox.shrink();
@@ -124,14 +132,16 @@ class _AlertBannerLayerState extends ConsumerState<AlertBannerLayer> {
   Timer? _timer;
   bool _accessibleNavigation = false;
 
-  /// Requests stay longer: they wait on the person. With a screen reader the
-  /// banner stays long enough to reach, and a request stays until handled.
-  Duration? _shownFor(ChatAlert alert) => switch ((_accessibleNavigation, alert.kind.attention)) {
-    (true, true) => null,
-    (true, false) => const Duration(seconds: 12),
-    (false, true) => const Duration(seconds: 6),
-    (false, false) => const Duration(seconds: 4),
-  };
+  /// Requests and errors stay longer so they aren't missed. With a screen
+  /// reader the banner stays long enough to reach, and a request stays until handled.
+  Duration? _shownFor(ChatAlert alert) =>
+      switch ((_accessibleNavigation, alert.kind.attention, alert.kind == AlertKind.failed)) {
+        (true, true, _) => null,
+        (true, false, _) => const Duration(seconds: 12),
+        (false, true, _) => const Duration(seconds: 6),
+        (false, false, true) => const Duration(seconds: 6),
+        (false, false, false) => const Duration(seconds: 4),
+      };
 
   @override
   void dispose() {

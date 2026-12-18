@@ -198,8 +198,7 @@ internal class ScriptedPhoneDriver(
         val localText = published.frame.localText ?: return snapshot(published)
         check(published.formatted.poorTree)
         ocrCalls++
-        // Synthetic recognizer results and a declared admitted viewport; this does not execute
-        // MainScreenDriver.ocrAllowed/ScreenShooter/MlKitLocalOcr or mint visual action evidence.
+        // Synthetic text exercises formatting only, not device OCR or visual action evidence.
         val result = LocalOcrBoundary.read(true, true, 400, 800, clock.now + 1_000,
             { clock.now }, { false }) { localText }
         val text = LocalOcrVisual.format(result, 400, 800, VisualBounds(0, 0, 400, 800),

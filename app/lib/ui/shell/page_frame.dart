@@ -14,12 +14,7 @@ import '../theme/theme.dart';
 /// Supplies a custom backdrop to descendant [AppPage] widgets in place of the
 /// default [AppBackdrop] (e.g. 伙伴小屋's scene or custom image behind subpages).
 class AppPageBackdrop extends InheritedWidget {
-  const AppPageBackdrop({
-    super.key,
-    required this.token,
-    required this.builder,
-    required super.child,
-  });
+  const AppPageBackdrop({super.key, required this.token, required this.builder, required super.child});
 
   /// Equality key used to rebuild descendant pages when backdrop inputs change.
   final Object? token;
@@ -262,9 +257,8 @@ class _AppPageState extends State<AppPage> {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: featherFade(
-                              color: DshSurfaces.of(context).backdropTop.withValues(
-                                alpha: theme.brightness == Brightness.dark ? 0.86 : 0.88,
-                              ),
+                              color: DshSurfaces.of(context).backdropTop
+                                  .withValues(alpha: theme.brightness == Brightness.dark ? 0.86 : 0.88),
                               height: top + 12,
                               solidUntil: top - 4,
                             ),

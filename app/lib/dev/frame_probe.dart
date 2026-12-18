@@ -94,6 +94,7 @@ class _ProbeBinding extends WidgetsFlutterBinding {
   _ProbeBinding(this.probe);
 
   final _Probe probe;
+
   final Map<int, _Source> _pending = {};
   FrameCallback? _executingCallback;
 

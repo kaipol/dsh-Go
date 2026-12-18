@@ -218,7 +218,10 @@ class GlassSurface extends StatelessWidget {
     if (shape is RoundedSuperellipseBorder) {
       return ClipRSuperellipse(borderRadius: shape.borderRadius, child: child);
     }
-    return ClipPath(clipper: ShapeBorderClipper(shape: shape), child: child);
+    return ClipPath(
+      clipper: ShapeBorderClipper(shape: shape),
+      child: child,
+    );
   }
 
   static final _filters = <(double, double), ImageFilterConfig>{};
@@ -231,10 +234,7 @@ class GlassSurface extends StatelessWidget {
     final blur = ImageFilterConfig.blur(sigmaX: sigma, sigmaY: sigma, bounded: true);
     final config = saturation == 1
         ? blur
-        : ImageFilterConfig.compose(
-            outer: ImageFilterConfig(ColorFilter.matrix(_saturate(saturation))),
-            inner: blur,
-          );
+        : ImageFilterConfig.compose(outer: ImageFilterConfig(ColorFilter.matrix(_saturate(saturation))), inner: blur);
     return _filters[key] = config;
   }
 
@@ -253,6 +253,7 @@ class GlassSurface extends StatelessWidget {
 }
 
 final _glassPaths = <(ShapeBorder, Rect, TextDirection?), Path>{};
+final _glassShadowClips = <(ShapeBorder, Rect, int, TextDirection?), Path>{};
 const _glassPathCacheLimit = 64;
 
 Path _cachedOuterPath(ShapeBorder shape, Rect rect, TextDirection? textDirection) {
@@ -265,6 +266,24 @@ Path _cachedOuterPath(ShapeBorder shape, Rect rect, TextDirection? textDirection
   final path = shape.getOuterPath(rect, textDirection: textDirection);
   if (_glassPaths.length >= _glassPathCacheLimit) _glassPaths.remove(_glassPaths.keys.first);
   _glassPaths[key] = path;
+  return path;
+}
+
+Path _cachedShadowClipPath(ShapeBorder shape, Rect rect, double extent, TextDirection? textDirection) {
+  final extentKey = (extent * 4).ceil();
+  final key = (shape, rect, extentKey, textDirection);
+  final cached = _glassShadowClips.remove(key);
+  if (cached != null) {
+    _glassShadowClips[key] = cached;
+    return cached;
+  }
+  final outer = rect.inflate(extentKey / 4 + 2);
+  final path = Path()
+    ..fillType = PathFillType.evenOdd
+    ..addRect(outer);
+  path.addPath(_cachedOuterPath(shape, rect, textDirection), Offset.zero);
+  if (_glassShadowClips.length >= _glassPathCacheLimit) _glassShadowClips.remove(_glassShadowClips.keys.first);
+  _glassShadowClips[key] = path;
   return path;
 }
 
@@ -289,15 +308,14 @@ class _GlassEdgePainter extends CustomPainter {
     if (size.isEmpty) return;
     final rect = Offset.zero & size;
     final width = math.max(hairlineWidth, 0.5);
-    final path = _cachedOuterPath(shape, rect.deflate(width / 2), textDirection);
+    final insetRect = rect.deflate(width / 2);
+    final path = _cachedOuterPath(shape, insetRect, textDirection);
     if (hairline.a > 0) {
-      canvas.drawPath(
-        path,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = width
-          ..color = hairline,
-      );
+      final stroke = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..color = hairline;
+      canvas.drawPath(path, stroke);
     }
     if (rim.a > 0) {
       final highlight = Paint()
@@ -338,17 +356,12 @@ class _GlassShadowPainter extends CustomPainter {
     for (final s in shadows) {
       extent = math.max(extent, s.blurRadius * 2 + s.spreadRadius.abs() + s.offset.distance);
     }
-    final outside = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRect(rect.inflate(extent + 2))
-      ..addPath(_cachedOuterPath(shape, rect, textDirection), Offset.zero);
+    final outside = _cachedShadowClipPath(shape, rect, extent, textDirection);
     canvas.save();
     canvas.clipPath(outside);
     for (final s in shadows) {
-      canvas.drawPath(
-        _cachedOuterPath(shape, rect.shift(s.offset).inflate(s.spreadRadius), textDirection),
-        s.toPaint(),
-      );
+      final shadowRect = rect.shift(s.offset).inflate(s.spreadRadius);
+      canvas.drawPath(_cachedOuterPath(shape, shadowRect, textDirection), s.toPaint());
     }
     canvas.restore();
   }
@@ -403,9 +416,7 @@ class _SlidingGlassState extends State<SlidingGlass> with SingleTickerProviderSt
   );
 
   bool get _atRest =>
-      widget.motion.value == 1 &&
-      widget.motion.status != AnimationStatus.reverse &&
-      (widget.held?.value ?? 0) == 0;
+      widget.motion.value == 1 && widget.motion.status != AnimationStatus.reverse && (widget.held?.value ?? 0) == 0;
 
   bool _instant(BuildContext context) =>
       AppMotion.reduced(context) ||

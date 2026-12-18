@@ -87,12 +87,13 @@ void main() {
     expect(request, isNull);
   });
 
-  testWidgets('Android retains its existing new-chat payload contract', (tester) async {
+  testWidgets('Android launcher text reaches the web composer', (tester) async {
     final container = await pumpEntry(tester, 'android');
-    await sendEntry(tester, {'kind': 'new', 'text': 'ordinary text'});
+    const text = 'ordinary text';
+    await sendEntry(tester, {'kind': 'new', 'text': text});
     final request = container.read(webOpenProvider);
-    final observed = (request?.target.newSession, request?.compose);
+    final observed = (request?.target.newSession, request?.compose?.text);
     await unmount(tester);
-    expect(observed, (true, null));
+    expect(observed, (true, text));
   });
 }

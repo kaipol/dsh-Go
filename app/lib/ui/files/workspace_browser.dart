@@ -838,8 +838,7 @@ class _SearchSliver extends ConsumerWidget {
 
 // ── Menus ───────────────────────────────────────────────────────────────────
 
-/// Long press on a file: preview, open (with…), share, save to the phone,
-/// copy the path. [path] is what the Host knows the file by.
+/// Long press on a file: preview, open (with…), save to the phone, copy the path. [path] is what the Host knows the file by.
 Future<void> showWorkspaceFileMenu(
   BuildContext context,
   WidgetRef ref, {

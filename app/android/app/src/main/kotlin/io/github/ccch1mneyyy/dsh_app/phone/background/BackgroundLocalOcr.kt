@@ -72,7 +72,7 @@ internal object BackgroundLocalOcr {
                 } finally { if (writable !== bitmap) writable.recycle() }
             } catch (_: Exception) { Read(result, null) }
         } finally {
-            // The synchronous LocalOcr contract borrows this frame; ML Kit owns a separate clone.
+            // The synchronous LocalOcr contract borrows this frame.
             bitmap.recycle()
         }
     }

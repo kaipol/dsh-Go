@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../../phone/root_shell_channel.dart';
 import '../shell/page_frame.dart';
+import '../theme/app_icons.dart';
 
 /// Standalone Root shell permissions; central settings routing is owned elsewhere.
 class RootShellPage extends StatefulWidget {
@@ -97,7 +98,10 @@ class _RootShellPageState extends State<RootShellPage> {
     if (needsConfirmation && !await _confirmEnable(mode)) return;
     if (!mounted) return;
     final operation = ++_operation;
-    setState(() { _busy = true; _errorCode = null; });
+    setState(() {
+      _busy = true;
+      _errorCode = null;
+    });
     try {
       final result = await _channel.configure(enabled: enabled, mode: mode);
       if (!mounted || operation != _operation) return;
@@ -109,9 +113,9 @@ class _RootShellPageState extends State<RootShellPage> {
   }
 
   Future<void> _toggleEnabled(bool enabled) => _configure(
-        enabled: enabled,
-        mode: enabled && _status.mode == RootShellMode.original ? RootShellMode.guarded : _status.mode,
-      );
+    enabled: enabled,
+    mode: enabled && _status.mode == RootShellMode.original ? RootShellMode.guarded : _status.mode,
+  );
 
   Future<void> _savePolicy({Set<String>? safe, Set<String>? full, bool? sdcard}) async {
     if (_busy || !_status.supported) return;
@@ -168,7 +172,10 @@ class _RootShellPageState extends State<RootShellPage> {
 
   Future<void> _clearHistory() async {
     if (_busy || _status.history.isEmpty) return;
-    setState(() { _busy = true; _errorCode = null; });
+    setState(() {
+      _busy = true;
+      _errorCode = null;
+    });
     try {
       if (!await _channel.clearHistory() && mounted) setState(() => _errorCode = 'storageFailed');
       await _refresh();
@@ -179,7 +186,10 @@ class _RootShellPageState extends State<RootShellPage> {
 
   Future<void> _stop() async {
     if (_busy) return;
-    setState(() { _busy = true; _errorCode = null; });
+    setState(() {
+      _busy = true;
+      _errorCode = null;
+    });
     try {
       if (!await _channel.stop() && mounted) setState(() => _errorCode = 'stopFailed');
       await _refresh();
@@ -233,32 +243,32 @@ class _RootShellPageState extends State<RootShellPage> {
         if (_status.mode != RootShellMode.original && _status.supported) ...[
           Card(
             margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Column(children: [
-              SwitchListTile(
-                title: Text(l10n.rootShellShowCatalog),
-                subtitle: Text(l10n.rootShellCatalogDisclosure),
-                value: _showCatalog,
-                onChanged: (value) => setState(() => _showCatalog = value),
-              ),
-              if (_status.mode == RootShellMode.guarded)
+            child: Column(
+              children: [
                 SwitchListTile(
-                  key: const ValueKey('root-shell-sdcard'),
-                  title: Text(l10n.rootShellSdcardTitle),
-                  subtitle: Text(sdcard ? l10n.rootShellSdcardAllowed : l10n.rootShellSdcardReadOnly),
-                  value: sdcard,
-                  onChanged: _busy ? null : _toggleSdcard,
+                  title: Text(l10n.rootShellShowCatalog),
+                  subtitle: Text(l10n.rootShellCatalogDisclosure),
+                  value: _showCatalog,
+                  onChanged: (value) => setState(() => _showCatalog = value),
                 ),
-            ]),
+                if (_status.mode == RootShellMode.guarded)
+                  SwitchListTile(
+                    key: const ValueKey('root-shell-sdcard'),
+                    title: Text(l10n.rootShellSdcardTitle),
+                    subtitle: Text(sdcard ? l10n.rootShellSdcardAllowed : l10n.rootShellSdcardReadOnly),
+                    value: sdcard,
+                    onChanged: _busy ? null : _toggleSdcard,
+                  ),
+              ],
+            ),
           ),
-          if (_showCatalog) ...[
-            for (final group in _status.groups) _groupCard(context, group, safe, full),
-          ],
+          if (_showCatalog) ...[for (final group in _status.groups) _groupCard(context, group, safe, full)],
           _historyCard(context),
         ],
         Card(
           margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: ListTile(
-            leading: const Icon(Icons.stop_circle_outlined),
+            leading: const Icon(AppIcons.stop),
             title: Text(l10n.rootShellStop),
             subtitle: Text(l10n.rootShellStopHint),
             onTap: _busy ? null : () => unawaited(_stop()),
@@ -283,34 +293,55 @@ class _RootShellPageState extends State<RootShellPage> {
     };
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Column(children: [
-        SwitchListTile(
-          key: const ValueKey('root-shell-enabled'),
-          title: Text(l10n.rootShellEnableTitle),
-          subtitle: Text(_loading ? l10n.rootShellLoading : !_status.rootAvailable ? l10n.rootShellNoSu
-              : _status.effective ? l10n.rootShellEnabledMode(_status.mode.wire) : l10n.rootShellDisabledMode),
-          value: _status.enabled,
-          onChanged: canEnable || (_status.supported && !_busy && _status.enabled) ? _toggleEnabled : null,
-        ),
-        const Divider(height: 1),
-        ListTile(
-          title: Text(l10n.rootShellMode),
-          subtitle: Text('$modeLabel · $modeDescription'),
-          trailing: DropdownButton<RootShellMode>(
-            value: _status.mode,
-            onChanged: _loading || _busy || !_status.supported ? null : (mode) {
-              if (mode == null || mode == _status.mode) return;
-              unawaited(_configure(enabled: _status.enabled, mode: mode));
-            },
-            items: [for (final mode in RootShellMode.values) DropdownMenuItem(value: mode, child: Text(mode.wire))],
+      child: Column(
+        children: [
+          SwitchListTile(
+            key: const ValueKey('root-shell-enabled'),
+            title: Text(l10n.rootShellEnableTitle),
+            subtitle: Text(
+              _loading
+                  ? l10n.rootShellLoading
+                  : !_status.rootAvailable
+                  ? l10n.rootShellNoSu
+                  : _status.effective
+                  ? l10n.rootShellEnabledMode(_status.mode.wire)
+                  : l10n.rootShellDisabledMode,
+            ),
+            value: _status.enabled,
+            onChanged: canEnable || (_status.supported && !_busy && _status.enabled) ? _toggleEnabled : null,
           ),
-        ),
-        ListTile(
-          title: Text(l10n.rootShellSuStatus),
-          subtitle: Text(_loading ? l10n.rootShellLoading : _status.rootAvailable ? l10n.rootShellSuFound : _error(context, _status.reasonCode ?? 'rootUnavailable')),
-        ),
-        TextButton.icon(onPressed: _loading || _busy ? null : () => unawaited(_refresh()), icon: const Icon(Icons.refresh), label: Text(l10n.rootShellRefresh)),
-      ]),
+          const Divider(height: 1),
+          ListTile(
+            title: Text(l10n.rootShellMode),
+            subtitle: Text('$modeLabel · $modeDescription'),
+            trailing: DropdownButton<RootShellMode>(
+              value: _status.mode,
+              onChanged: _loading || _busy || !_status.supported
+                  ? null
+                  : (mode) {
+                      if (mode == null || mode == _status.mode) return;
+                      unawaited(_configure(enabled: _status.enabled, mode: mode));
+                    },
+              items: [for (final mode in RootShellMode.values) DropdownMenuItem(value: mode, child: Text(mode.wire))],
+            ),
+          ),
+          ListTile(
+            title: Text(l10n.rootShellSuStatus),
+            subtitle: Text(
+              _loading
+                  ? l10n.rootShellLoading
+                  : _status.rootAvailable
+                  ? l10n.rootShellSuFound
+                  : _error(context, _status.reasonCode ?? 'rootUnavailable'),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: _loading || _busy ? null : () => unawaited(_refresh()),
+            icon: const Icon(AppIcons.refresh),
+            label: Text(l10n.rootShellRefresh),
+          ),
+        ],
+      ),
     );
   }
 
@@ -326,46 +357,68 @@ class _RootShellPageState extends State<RootShellPage> {
     final safeLocked = ShellUiPolicy.safeLockedGroups.contains(group.id);
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-      child: Column(children: [
-        ListTile(
-          title: Text(group.title),
-          subtitle: Text(group.description),
-          trailing: IconButton(
-            key: ValueKey('root-shell-group-expand-${group.id}'),
-            onPressed: () => setState(() { expanded ? _expanded.remove(group.id) : _expanded.add(group.id); }),
-            icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
-          ),
-        ),
-        if (expanded) ...[
-          SwitchListTile(
-            dense: true,
-            title: Text(l10n.rootShellGroupToggleSafe),
-            value: safeLocked ? false : safeAll,
-            onChanged: _busy || safeLocked ? null : (value) => _toggleGroup(group.id, value, safe: true),
-          ),
-          SwitchListTile(
-            dense: true,
-            title: Text(l10n.rootShellGroupToggleFull),
-            value: fullAll,
-            onChanged: _busy ? null : (value) => _toggleGroup(group.id, value, safe: false),
-          ),
-          for (final command in commands)
-            ListTile(
-              dense: true,
-              title: Text(command.id),
-              subtitle: Localizations.localeOf(context).languageCode == 'zh' ? Text(command.description) : null,
-              trailing: Wrap(spacing: 8, children: [
-                _miniSwitch(l10n.rootShellToggleSafe, safe.contains(command.id), safeLocked || !command.safe ? null : (value) => _toggleCommand(command.id, value, safe: true), key: ValueKey('root-shell-safe-${command.id}')),
-                _miniSwitch(l10n.rootShellToggleFull, full.contains(command.id), (value) => _toggleCommand(command.id, value, safe: false), key: ValueKey('root-shell-full-${command.id}')),
-              ]),
+      child: Column(
+        children: [
+          ListTile(
+            title: Text(group.title),
+            subtitle: Text(group.description),
+            trailing: IconButton(
+              key: ValueKey('root-shell-group-expand-${group.id}'),
+              onPressed: () => setState(() {
+                expanded ? _expanded.remove(group.id) : _expanded.add(group.id);
+              }),
+              icon: Icon(expanded ? AppIcons.collapse : AppIcons.expand),
             ),
+          ),
+          if (expanded) ...[
+            SwitchListTile(
+              dense: true,
+              title: Text(l10n.rootShellGroupToggleSafe),
+              value: safeLocked ? false : safeAll,
+              onChanged: _busy || safeLocked ? null : (value) => _toggleGroup(group.id, value, safe: true),
+            ),
+            SwitchListTile(
+              dense: true,
+              title: Text(l10n.rootShellGroupToggleFull),
+              value: fullAll,
+              onChanged: _busy ? null : (value) => _toggleGroup(group.id, value, safe: false),
+            ),
+            for (final command in commands)
+              ListTile(
+                dense: true,
+                title: Text(command.id),
+                subtitle: Localizations.localeOf(context).languageCode == 'zh' ? Text(command.description) : null,
+                trailing: Wrap(
+                  spacing: 8,
+                  children: [
+                    _miniSwitch(
+                      l10n.rootShellToggleSafe,
+                      safe.contains(command.id),
+                      safeLocked || !command.safe ? null : (value) => _toggleCommand(command.id, value, safe: true),
+                      key: ValueKey('root-shell-safe-${command.id}'),
+                    ),
+                    _miniSwitch(
+                      l10n.rootShellToggleFull,
+                      full.contains(command.id),
+                      (value) => _toggleCommand(command.id, value, safe: false),
+                      key: ValueKey('root-shell-full-${command.id}'),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 
-  Widget _miniSwitch(String label, bool value, ValueChanged<bool>? onChanged, {Key? key}) =>
-      Row(mainAxisSize: MainAxisSize.min, children: [Text(label), Switch(key: key, value: value, onChanged: _busy ? null : onChanged)]);
+  Widget _miniSwitch(String label, bool value, ValueChanged<bool>? onChanged, {Key? key}) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(label),
+      Switch(key: key, value: value, onChanged: _busy ? null : onChanged),
+    ],
+  );
 
   Future<void> _toggleCommand(String id, bool on, {required bool safe}) async {
     final safeSet = Set<String>.of(_safeCommands ?? _status.safeCommands);
@@ -390,35 +443,52 @@ class _RootShellPageState extends State<RootShellPage> {
     final l10n = context.l10n;
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Column(children: [
-        ListTile(
-          title: Text(l10n.rootShellRecent),
-          subtitle: Text('${l10n.rootShellRecentCount(_status.history.length)} ${l10n.rootShellHistorySecretWarning}'),
-          trailing: TextButton(onPressed: _busy || _status.history.isEmpty ? null : () => unawaited(_clearHistory()), child: Text(l10n.rootShellClearHistory)),
-        ),
-        SwitchListTile(title: Text(l10n.rootShellShowHistory), value: _showHistory, onChanged: (value) => setState(() => _showHistory = value)),
-        if (_showHistory)
-          for (final entry in _status.history.take(100))
+      child: Column(
+        children: [
+          ListTile(
+            title: Text(l10n.rootShellRecent),
+            subtitle: Text(
+              '${l10n.rootShellRecentCount(_status.history.length)} ${l10n.rootShellHistorySecretWarning}',
+            ),
+            trailing: TextButton(
+              onPressed: _busy || _status.history.isEmpty ? null : () => unawaited(_clearHistory()),
+              child: Text(l10n.rootShellClearHistory),
+            ),
+          ),
+          SwitchListTile(
+            title: Text(l10n.rootShellShowHistory),
+            value: _showHistory,
+            onChanged: (value) => setState(() => _showHistory = value),
+          ),
+          if (_showHistory)
+            for (final entry in _status.history.take(100))
               ListTile(dense: true, title: Text(entry.commandId), subtitle: Text(_historyStatus(context, entry))),
-      ]),
+        ],
+      ),
     );
   }
 
   String _historyStatus(BuildContext context, RootShellHistoryEntry entry) {
     final l10n = context.l10n;
-    final state = entry.finishedAt == null ? l10n.rootShellHistoryRunning : entry.errorCode ?? (entry.exitCode == 0 ? 'OK' : 'exit ${entry.exitCode ?? '?'}');
+    final state = entry.finishedAt == null
+        ? l10n.rootShellHistoryRunning
+        : entry.errorCode ?? (entry.exitCode == 0 ? 'OK' : 'exit ${entry.exitCode ?? '?'}');
     final time = DateTime.fromMillisecondsSinceEpoch(entry.startedAt).toLocal();
-    final stamp = '${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    final stamp =
+        '${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
     return l10n.rootShellTaskHistory(entry.taskId, '$state · $stamp');
   }
 
   Widget _notice(BuildContext context, String text) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-        child: Card(color: Theme.of(context).colorScheme.errorContainer, child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Text(text, style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer)),
-        )),
-      );
+    padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+    child: Card(
+      color: Theme.of(context).colorScheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Text(text, style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer)),
+      ),
+    ),
+  );
 }
 
 class ShellUiPolicy {

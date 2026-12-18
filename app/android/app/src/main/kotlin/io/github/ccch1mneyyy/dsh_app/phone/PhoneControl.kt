@@ -26,7 +26,6 @@ import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.R
 import io.github.ccch1mneyyy.dsh_app.notify.LiveActivity
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.A11yKeeper
-import io.github.ccch1mneyyy.dsh_app.phone.a11y.MlKitLocalOcr
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.PhoneA11yService
 import io.github.ccch1mneyyy.dsh_app.phone.background.HandoffMoveState
 import io.github.ccch1mneyyy.dsh_app.phone.background.BackgroundControl
@@ -425,10 +424,6 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
             // Never enter registry from a BackgroundControl callback's ownership monitor.
             bg.onStatusChanged = { ticker.execute { sessions.backgroundCapacityChanged() } }
             bg.onPreviewChanged = { main.post { if (previewLazy.isInitialized()) preview.refresh() } }
-            bg.localOcrAllowed = { target ->
-                isEnabled() && !isLocked() && target.packageName != app.packageName &&
-                    target.packageName !in policies().denyPackages
-            }
         }
     }
     val background: BackgroundControl by backgroundLazy
@@ -607,13 +602,8 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
     }
 
     fun setPolicies(map: Map<*, *>?): Boolean {
-        applyLocalOcrPolicyUpdate(map,
-            publish = { MlKitLocalOcr.get(app).setEnabled(it) },
-            commit = { app.getSharedPreferences(MlKitLocalOcr.PREFS, Context.MODE_PRIVATE)
-                .edit().putBoolean(MlKitLocalOcr.KEY, it).commit() },
-        )?.let { return it }
         // Partial updates keep what they don't mention (the 免确认 switch sends only its flag).
-        // 解除限制 is refused while any task, selected or not, may still act; restoring never is.
+        // 解除限制 is refused while any task, selected or not, may still act; restoring never.
         val p = sessions.updatePolicies(map, { policiesCache }, { policiesCache = it }) ?: return false
         // The plugin serializes setters on its IO executor; never hold admission over preferences IO.
         prefs.edit().putString(K_POLICIES, Json.write(p.toMap())).apply()
@@ -628,8 +618,7 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
                 PhonePolicies().denyPackages + PhonePolicies().confirmEveryWritePackages).distinct()) {
             label(pkg)?.let { labels[pkg] = it }
         }
-        return p.toMap() + mapOf("labels" to labels, "defaults" to PhonePolicies().toMap(),
-            LOCAL_OCR_POLICY_FIELD to MlKitLocalOcr.get(app).enabled)
+        return p.toMap() + mapOf("labels" to labels, "defaults" to PhonePolicies().toMap())
     }
 
     internal fun label(pkg: String): String? = try {
@@ -1626,22 +1615,6 @@ class PhoneControl private constructor(private val app: Context) : PhoneEnv, Con
         fun switchedOn(context: Context): Boolean =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(K_ENABLED, false)
     }
-}
-
-private const val LOCAL_OCR_POLICY_FIELD = "localOcrEnabled"
-
-/** Null leaves the existing policy update untouched. OCR uses its own single-key transaction. */
-internal fun applyLocalOcrPolicyUpdate(map: Map<*, *>?, publish: (Boolean) -> Unit,
-    commit: (Boolean) -> Boolean): Boolean? {
-    if (map?.containsKey(LOCAL_OCR_POLICY_FIELD) != true) return null
-    if (map.size != 1) return false
-    val enabled = map[LOCAL_OCR_POLICY_FIELD] as? Boolean ?: return false
-    // OFF revokes admission even if storage fails. ON waits for a confirmed save.
-    if (!enabled) publish(false)
-    val saved = try { commit(enabled) } catch (_: Exception) { false }
-    if (!saved) return false
-    if (enabled) publish(true)
-    return true
 }
 
 internal fun phoneNeedsPeriodicTick(

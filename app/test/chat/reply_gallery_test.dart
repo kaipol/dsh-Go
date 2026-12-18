@@ -204,8 +204,9 @@ void main() {
           ),
         ),
         overrides: [
-          sessionImageProvider.overrideWith((ref, key) =>
-              key.$2.attachmentId == 'image-1' ? pending.future : Future.value(tinyPng)),
+          sessionImageProvider.overrideWith(
+            (ref, key) => key.$2.attachmentId == 'image-1' ? pending.future : Future.value(tinyPng),
+          ),
         ],
       ),
     );
@@ -281,7 +282,9 @@ void main() {
           ),
         ),
         overrides: [
-          artifactFilesProvider.overrideWithValue(ArtifactFiles(connection: fakeConnection, channel: const FilesChannel())),
+          artifactFilesProvider.overrideWithValue(
+            ArtifactFiles(connection: fakeConnection, channel: const FilesChannel()),
+          ),
           engineImageReaderProvider.overrideWithValue(CachedImageReader(engine)),
           workspaceImageReaderProvider.overrideWithValue(CachedImageReader(workspace)),
         ],
@@ -329,7 +332,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(workspace.watching('a.png'), 1);
     expect(files.reads, ['/root/work/a.png']);
-    expect(find.byTooltip(appL10n.commonShare), findsOneWidget);
     expect(find.byTooltip(appL10n.viewArtifactMore), findsOneWidget);
     await _next(tester);
     expect(workspace.watching('a.png'), 0);

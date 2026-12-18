@@ -25,7 +25,8 @@ import io.github.ccch1mneyyy.dsh_app.phone.a11y.ImageObservation
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.LocalOcrBoundary
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.LocalOcrResult
 import io.github.ccch1mneyyy.dsh_app.phone.a11y.LocalOcrVisual
-import io.github.ccch1mneyyy.dsh_app.phone.a11y.MlKitLocalOcr
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.LocalOcr
+import io.github.ccch1mneyyy.dsh_app.phone.a11y.NoLocalOcr
 import io.github.ccch1mneyyy.dsh_app.phone.VisualTarget
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeDispatch
 import io.github.ccch1mneyyy.dsh_app.phone.runtime.RuntimeDriverResult
@@ -48,7 +49,7 @@ class BackgroundDisplay internal constructor(
     private val admitUse: ((() -> Unit) -> Boolean),
     private val viewport: BackgroundPolicy.Viewport = BackgroundPolicy.Viewport.PORTRAIT,
     private val onResourceReady: (PrivilegedChannel) -> Unit = {},
-    private val localOcr: MlKitLocalOcr? = null,
+    private val localOcr: LocalOcr = NoLocalOcr,
     private val localOcrAllowed: (PhoneAppIdentity) -> Boolean = { false },
     private val installedPackage: String = SafetyRules.OWN_PACKAGE,
     private val elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
@@ -337,7 +338,7 @@ class BackgroundDisplay internal constructor(
                              checkRead: ((PhoneAppIdentity) -> Unit)? = null): ScreenSnapshot {
         coordinateImage.clear()
         val started = SystemClock.uptimeMillis()
-        val ocrEpoch = if (requestLocalText) localOcr?.enabledEpoch() else null
+        val ocrEpoch = if (requestLocalText) localOcr.enabledEpoch() else null
         val target = referenceTarget ?: currentTarget ?: return idleSnapshot()
         val pixels = image || automaticImage || (ocrEpoch != null && coordinateSupported && localReadAllowed(target))
         val request = Bundle().apply {
@@ -368,10 +369,10 @@ class BackgroundDisplay internal constructor(
     private fun ocrSnapshot(response: Bundle, target: PhoneAppIdentity, markNew: Boolean, image: Boolean,
                             result: LocalOcrVisual.Output?, ocrEpoch: Long?, runtimeAfter: Boolean = false): ScreenSnapshot {
         var local = result
-        val epochCurrent = ocrEpoch == null || localOcr?.enabledEpoch() == ocrEpoch
+        val epochCurrent = ocrEpoch == null || localOcr.enabledEpoch() == ocrEpoch
         if (!epochCurrent && local != null) local = LocalOcrVisual.Output(
             LocalOcrBoundary.message(LocalOcrResult.Unavailable(
-                if (localOcr?.enabled == false) LocalOcrResult.Reason.DISABLED else LocalOcrResult.Reason.CANCELLED)),
+                if (localOcr.enabled == false) LocalOcrResult.Reason.DISABLED else LocalOcrResult.Reason.CANCELLED)),
             local.sensitiveText, false, redactedBounds = local.redactedBounds, secretBounds = local.secretBounds,
             redactedImage = local.redactedImage)
         // Public images retain their original eligibility. The OCR-only token is committed
@@ -392,7 +393,7 @@ class BackgroundDisplay internal constructor(
         fun diagnostic(reason: LocalOcrResult.Reason) = LocalOcrVisual.Output(
             LocalOcrBoundary.message(LocalOcrResult.Unavailable(reason)), false, false)
         if (!localReadAllowed(target)) return diagnostic(LocalOcrResult.Reason.PRIVACY_UNVERIFIED)
-        val host = localOcr ?: return diagnostic(LocalOcrResult.Reason.NOT_INSTALLED)
+        val host = localOcr
         if (expectedEpoch == null || host.enabledEpoch() != expectedEpoch)
             return diagnostic(if (!host.enabled) LocalOcrResult.Reason.DISABLED else LocalOcrResult.Reason.CANCELLED)
         val receipt = if (coordinateSupported && response.get(Proto.OK) == true &&
@@ -432,7 +433,7 @@ class BackgroundDisplay internal constructor(
 
     private fun coordinateEpochCurrent(): Boolean {
         val token = coordinateOcrEpoch ?: return true
-        if (localOcr?.enabledEpoch() == token) return true
+        if (localOcr.enabledEpoch() == token) return true
         coordinateImage.clear()
         return false
     }
@@ -716,7 +717,7 @@ class BackgroundDisplay internal constructor(
         // Capture on the invocation thread, including collect's internal scrolls.
         val deadlineElapsedMs = runtimeWaits.current()?.request?.deadlineElapsedMs
         val started = if (afterVisualSupported) SystemClock.uptimeMillis() else 0L
-        val epoch = localOcr?.enabledEpoch()
+        val epoch = localOcr.enabledEpoch()
         val reference = runtimeWaits.current()?.request?.nativeReference
         val activeAllowed = { allowed() && referenceAllowed(reference) }
         val elementId = when (action) {
@@ -1188,7 +1189,7 @@ class BackgroundDisplay internal constructor(
             return ocrSnapshot(observed, shown, true, false, local, read.epoch, runtimeAfter = true)
         }
         // Legacy text remains readable; missing/unknown attachment never grants new coordinates.
-        val reason = if (localOcr?.enabled == false) LocalOcrResult.Reason.DISABLED
+        val reason = if (localOcr.enabled == false) LocalOcrResult.Reason.DISABLED
             else LocalOcrResult.Reason.PRIVACY_UNVERIFIED
         val diagnostic = LocalOcrVisual.Output(LocalOcrBoundary.message(LocalOcrResult.Unavailable(reason)), false, false)
         val legacyShown = shownApp(response) ?: return null

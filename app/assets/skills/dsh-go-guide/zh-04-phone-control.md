@@ -29,8 +29,8 @@
 
 ## Android Shell（独立授权）
 
-<!-- nav: commonSettings,hubSettingsPhoneControl,phoneControlAdvanced,androidShellTitle -->
-`设置 › 手机操控 › 更多设置 › Android Shell`。默认关闭；先开启手机操控，再阅读风险说明并单独允许。它运行的是这台手机的 Android `sh`，不是 Ubuntu bash，不要求无障碍、后台屏幕或 Android 14。
+<!-- nav: commonSettings,hubSettingsPhoneControl,androidShellTitle -->
+`设置 › 手机操控 › Android Shell`。默认关闭；先开启手机操控，再阅读风险说明并单独允许。它运行的是这台手机的 Android `sh`，不是 Ubuntu bash，不要求无障碍、后台屏幕或 Android 14。
 
 - Shizuku：自行安装、启动 Shizuku，在本页明确请求授权并连接。服务实际可能是 shell（UID 2000）或 root（UID 0）；以页面和每次确认显示的身份为准。
 - **自连 ADB**：在系统开发者选项开启无线调试，打开配对码对话框，在本页填写六位码和配对端口（或发现端口）。配对后连接；连接端口与配对端口不同，留空时尝试发现本机端口。配对码不保存、不写日志；本功能不连接其他设备。
@@ -43,8 +43,8 @@
 
 ## Root Shell
 
-<!-- nav: commonSettings,hubSettingsPhoneControl,phoneControlAdvanced,rootShellTitle -->
-`设置 › 手机操控 › 更多设置 › Root shell` · [打开](dshgo://open/phone-root-shell)
+<!-- nav: commonSettings,hubSettingsPhoneControl,rootShellTitle -->
+`设置 › 手机操控 › Root shell` · [打开](dshgo://open/phone-root-shell)
 
 Root Shell 默认关闭，与 Android Shell 和工作区终端分别管理。它需要手机已有可用的 Root 权限。Root 命令可能更改系统或文件。只有确实需要时，才先打开手机操控，再点**允许 Root shell 工具**并阅读风险提示。
 
@@ -183,13 +183,11 @@ Root Shell 默认关闭，与 Android Shell 和工作区终端分别管理。它
 
 展开**更多设置**，**最近操作**记下每一步，不含屏幕内容；点**全部记录**查看。记录只保存到 App 关闭为止。
 
-主页面直接提供**不打扰模式**入口；**更多设置**里收纳悬浮条、自动恢复无障碍、后台运行、**快速操控**、**检查手机操控**、**自动点掉弹窗**、文字识别、Android Shell、Root Shell 和最近操作。
 
 - **快速操控**：可选一个响应更快的模型专职拆解每步屏幕操作（低思考档），主模型只负责目标规划；主模型本身够快时保持**关闭**更省时间。
 - **自动点掉弹窗**：等待页面时自动点掉已记住的「跳过」「以后再说」「我知道了」等弹窗，省去反复问模型。
 - **检查手机操控**：点开显示检查状态与开始、取消／清理按钮，详细检查范围、逐项结果、刷新和报告导出收在**技术详情**里。这是部分检查，未运行的项目不计为通过；仅打开页面不会开始检查。
 
-**文字识别**只显示开关和一句数据说明。识别在本机进行，结果可能发给你配置的模型，SDK 会收集使用统计。点**隐私详情**查看完整 Google SDK 说明、关闭后的行为及 Remote 扫码共用 SDK 的边界；关闭不会卸载 SDK，也不承诺清除或停止发送已积累的统计。
 
 **不打扰模式**：
 

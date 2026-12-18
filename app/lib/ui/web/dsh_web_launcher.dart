@@ -60,6 +60,8 @@ final dshWebAccessProvider = Provider.autoDispose<DshWebAccess>((ref) {
   switch (host.kind) {
     case HostKind.local:
       return const LocalDshWeb();
+    case HostKind.computer:
+      return NoDshWeb(appL10n.webConnectHostFirst(ref.watch(hostNameProvider(host)) ?? appL10n.commonRemoteHost));
     case HostKind.relay:
       if (!ref.watch(androidSystemFeaturesProvider)) return NoDshWeb(appL10n.webRelayUnavailable);
       // Rebuild on session replacement and link changes; the answer itself is

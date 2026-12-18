@@ -30,6 +30,7 @@ class SlashCommand {
     this.hint,
     this.kind = SlashCommandKind.host,
     this.acceptsAttachments = false,
+    this.group,
   });
 
   /// Registered name without the slash (`compact`); what gets executed.
@@ -43,6 +44,9 @@ class SlashCommand {
   final String? hint;
   final SlashCommandKind kind;
   final bool acceptsAttachments;
+
+  /// The heading the bare "/" list shows it under; null for one plain list.
+  final String? group;
 
   /// Commands without an input descriptor run as soon as they are picked.
   bool get takesInput => hint != null;
@@ -66,6 +70,12 @@ List<SlashCommand> appSlashCommands() => [
     name: 'export',
     label: appL10n.stateCommandExportLabel,
     description: appL10n.stateCommandExportDescription,
+    kind: SlashCommandKind.app,
+  ),
+  SlashCommand(
+    name: 'terminal',
+    label: appL10n.botsTerminal,
+    description: appL10n.terminalCommandHint,
     kind: SlashCommandKind.app,
   ),
   SlashCommand(
@@ -118,7 +128,7 @@ const _hiddenCommands = {'export'};
 
 /// Palette order: app commands, then the first-party ones in this order,
 /// then anything else in catalog order.
-const _order = ['new', 'model', 'compact', 'permission', 'plan', 'goal', 'feedback', 'export', 'features'];
+const _order = ['new', 'model', 'compact', 'permission', 'plan', 'goal', 'feedback', 'export', 'terminal', 'features'];
 
 /// Parses one `CommandDescriptor` (`commands/list` item); null when unusable.
 SlashCommand? slashCommandFromJson(Object? json) {

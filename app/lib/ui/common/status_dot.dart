@@ -73,11 +73,9 @@ class _StatusDotState extends State<StatusDot> with SingleTickerProviderStateMix
 
   void _sync() {
     final tickersEnabled = TickerMode.valuesOf(context).enabled;
-    if (widget.tone == StatusTone.busy && !AppMotion.reduced(context)) {
-      final pulse = _pulse ??= AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 1200),
-      );
+    final shouldPulse = widget.tone == StatusTone.busy && !AppMotion.reduced(context);
+    if (shouldPulse) {
+      final pulse = _pulse ??= AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
       _opacity ??= pulse.drive(Tween(begin: 1.0, end: 0.35).chain(CurveTween(curve: AppMotion.std)));
       if (!pulse.isAnimating) pulse.repeat(reverse: true);
       _passive.setActive(tickersEnabled);
@@ -107,7 +105,11 @@ class _StatusDotState extends State<StatusDot> with SingleTickerProviderStateMix
         child: SizedBox.square(dimension: widget.size),
       );
       final opacity = _opacity;
-      return opacity == null ? circle : FadeTransition(opacity: opacity, child: circle);
+      return opacity == null
+          ? circle
+          : RepaintBoundary(
+              child: FadeTransition(opacity: opacity, child: circle),
+            );
     }
 
     if (!widget.animateColor) return dotFor(color);

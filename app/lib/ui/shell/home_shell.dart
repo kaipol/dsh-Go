@@ -14,19 +14,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../links/app_links.dart';
 import '../../state/adaptive_layout_state.dart';
 import '../../state/drawer_view_state.dart' show drawerSelectionProvider;
+import '../../state/hive_state.dart' show hiveAcrossBridgeProvider;
 import '../../state/quick_panel_state.dart';
+import '../../state/agent_backend_state.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
+import '../chat/agent_chat_screen.dart';
 import '../chat/chat_screen.dart';
 import '../chat/composer_toast.dart' show composerToastGap;
+import '../common/fluid_bits.dart' show FluidFadeIn;
 import '../engine/engine_screen.dart';
 import '../features/all_features_page.dart';
 import '../notify/background_net_host.dart';
 import '../notify/chat_alert_host.dart';
 import '../phone/phone_stop_watcher.dart';
 import '../plugins/plugins_screen.dart';
+import '../remote/computer_links.dart' show registerComputerLinks;
 import '../remote/host_switcher.dart' show showHostSheet;
 import '../remote/remote_screen.dart';
 import '../safe_mode/safe_mode_notice_listener.dart';
+import '../session/agent_conversation_panel.dart' show AgentDetailPanel;
 import '../session/session_detail_page.dart';
 import '../settings/search/settings_search_page.dart';
 import '../settings/settings_screen.dart';
@@ -89,6 +95,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
   /// The same for [_quickPanel].
   final _quickPanelOpen = ValueNotifier<bool>(false);
 
+  late final _openSignals = Listenable.merge([_drawerOpen, _quickPanelOpen]);
+
   /// The pulled-over drawer's identity bar height: its notices stand above it.
   final _identityBar = ValueNotifier<double>(0);
 
@@ -116,9 +124,12 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     MediaQuery.sizeOf(context).width - 56,
   );
 
-  /// [QuickPanel.width], plus what it covers on a phone on its side.
+  /// [QuickPanel.width], plus what it covers on a phone on its side. An external
+  /// agent's chat always has a conversation for it to show.
   double _quickPanelWidth(BuildContext context) => math.min(
-    (ref.read(currentSessionProvider) == null ? QuickPanel.width : QuickPanel.conversationWidth) +
+    (ref.read(currentSessionProvider) == null && ref.read(activeAgentBackendProvider) == null
+            ? QuickPanel.width
+            : QuickPanel.conversationWidth) +
         MediaQuery.paddingOf(context).right,
     MediaQuery.sizeOf(context).width - 56,
   );
@@ -269,8 +280,31 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
-    final width = _drawerWidth(context);
     final sessionId = ref.watch(currentSessionProvider);
+    // An external agent engine (Claude Code, Codex…) has its own chat, and the
+    // panels show its conversation, new or not, instead of the DSH one behind it;
+    // opening a DSH conversation from the drawer goes back to DSH.
+    final engine = ref.watch(activeAgentBackendProvider);
+    final external = engine != null;
+    ref.listen(currentSessionProvider, (previous, next) {
+      if (next != null && next != previous && ref.read(activeAgentBackendProvider) != null) {
+        unawaited(ref.read(agentBackendChoiceProvider.notifier).select(null));
+      }
+    });
+    // Another engine is another page: an agent's eases in rather than
+    // swapping under the finger that picked it.
+    final chat =
+        widget.chatBuilder?.call(_onMenu) ??
+        KeyedSubtree(
+          key: ValueKey(engine ?? ''),
+          child: external
+              ? FluidFadeIn(child: AgentChatScreen(onOpenDrawer: _onMenu))
+              : ChatScreen(onOpenDrawer: _onMenu, backdrop: false),
+        );
+    // Keep the phone's cross-device HiveNode mesh link alive while connected to a paired computer.
+    ref.listen<void>(hiveAcrossBridgeProvider, (_, _) {});
+
+    final width = _drawerWidth(context);
     final prefs = ref.watch(layoutPrefsProvider);
     // Multi-select in a list on screen (the open drawer, or the sidebar):
     // back ends it before anything else.
@@ -278,7 +312,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     final layout = _layout = AdaptiveLayout.resolve(
       window: MediaQuery.sizeOf(context),
       padding: MediaQuery.paddingOf(context),
-      hasSession: sessionId != null,
+      hasSession: sessionId != null || external,
       sidebarOpen: prefs.sidebarOpen,
       panelOpen: prefs.panelOpen,
     );
@@ -287,18 +321,17 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
     final sidebar = layout.left == LeftPane.sidebar;
     // With a conversation open the panel has that to show, whatever shortcuts it lists.
     final quickPanelOn =
-        !sidebar && ref.watch(quickPanelProvider.select((p) => p.available || (p.swipe && sessionId != null)));
+        !sidebar &&
+        ref.watch(quickPanelProvider.select((p) => p.available || (p.swipe && (sessionId != null || external))));
     if (!quickPanelOn && _quickPanel.value > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _quickPanel.value = 0;
       });
     }
-    final chat = widget.chatBuilder?.call(_onMenu) ?? ChatScreen(onOpenDrawer: _onMenu, backdrop: false);
-    final openSignals = Listenable.merge([_drawerOpen, _quickPanelOpen]);
     return SafeModeNoticeListener(
       child: PhoneStopWatcher(
         child: ListenableBuilder(
-          listenable: openSignals,
+          listenable: _openSignals,
           builder: (context, child) => PopScope(
             canPop: !_drawerOpen.value && !_quickPanelOpen.value && !(selecting && sidebar),
             onPopInvokedWithResult: (didPop, _) {
@@ -334,14 +367,12 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                       // Keep the local engine's network monitor active while the app is backgrounded.
                       const BackgroundNetHost(),
                       const UpdateLaunchCheck(),
-                      const LinkHost(),
+                      LinkHost(registerAdditionalLinks: registerComputerLinks),
                       SystemEntryHost(onReveal: _revealChat),
                       ListenableBuilder(
-                        listenable: openSignals,
-                        builder: (context, child) => ExcludeSemantics(
-                          excluding: _drawerOpen.value || _quickPanelOpen.value,
-                          child: child!,
-                        ),
+                        listenable: _openSignals,
+                        builder: (context, child) =>
+                            ExcludeSemantics(excluding: _drawerOpen.value || _quickPanelOpen.value, child: child!),
                         child: _SideParallax(
                           drawer: _drawer,
                           drawerWidth: width,
@@ -375,9 +406,13 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                               onWeb: () => _openDestination(DrawerDestination.web),
                               onSettings: () => _openDestination(DrawerDestination.settings),
                             ),
-                            panel: layout.panelAvailable && sessionId != null
-                                ? SessionDetailPage.panel(key: ValueKey(sessionId), sessionId: sessionId)
-                                : null,
+                            panel: !layout.panelAvailable
+                                ? null
+                                : external
+                                ? const AgentDetailPanel(key: ValueKey('agent-detail-panel'))
+                                : sessionId == null
+                                ? null
+                                : SessionDetailPage.panel(key: ValueKey(sessionId), sessionId: sessionId),
                           ),
                         ),
                       ),
@@ -414,7 +449,8 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
                                 motion: _quickPanel,
                                 onOpen: _openDestination,
                                 onClose: _closeQuickPanel,
-                                sessionId: open ? sessionId : null,
+                                sessionId: open && !external ? sessionId : null,
+                                agent: open && external,
                               ),
                             ),
                             onClose: _closeQuickPanel,

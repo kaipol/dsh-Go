@@ -85,6 +85,7 @@ class ChatAlert {
         this.canApprove = false,
         this.fullText,
         this.turnEndKind,
+    this.cancelCause,
         this.reply,
         this.endSeq,
         this.turn,
@@ -115,6 +116,7 @@ class ChatAlert {
 
   /// Wire reason for turn-end alerts; keeps turn-end handling independent of UI text.
   final String? turnEndKind;
+  final String? cancelCause;
 
   /// A finished turn's reply, masked, on one line: asked for a result.
   final String? reply;
@@ -186,6 +188,25 @@ class TurnOutcome {
         if (code == 'MISSING_CREDENTIAL') return appL10n.stateAlertMissingKey;
         final text = turnFailureText(code, message: reason.error?.message);
         return text == turnFailureText(null) ? appL10n.stateAlertTurnFailed : appL10n.stateAlertErrorDetail(text);
+    }
+  }
+
+  /// Expanded notification text: up to ~360-char masked reply preview for
+  /// `done`, or human error summary (plus masked detail when useful) for `failed`.
+  String? _fullTextWithFlatReply(String? flatReply) {
+    switch (reason.kind) {
+      case 'completed':
+        final preview = _clipSnippet(flatReply, 360);
+        return preview == null ? null : appL10n.stateAlertCompletedReply(preview);
+      case 'error':
+        final base = _textWithFlatReply(null);
+        final detail = snippet(reason.error?.message, max: 240);
+        if (detail == null || base.contains(detail)) return base;
+        return '$base\n$detail';
+      case 'blocked' || 'interrupted':
+        return _textWithFlatReply(null);
+      default:
+        return null;
     }
   }
 }
@@ -350,7 +371,11 @@ class DshAlertSource implements AlertSource {
     // One message back from the cut: the final reply (or the prompt, when
     // the turn failed before answering) and everything after it.
     final page = await client.history(sessionId, throughSeq: projections.asOfSeq, maxMessages: 1);
-    return outcomeFromEvents(page.events, title: projections.title);
+    final outcome = outcomeFromEvents(page.events, title: projections.title);
+    if (outcome != null || page.events.isEmpty) return outcome;
+    // Non-message bookkeeping/error frames can sit at the tail: widen once.
+    final wider = await client.history(sessionId, throughSeq: projections.asOfSeq, maxMessages: 4);
+    return outcomeFromEvents(wider.events, title: projections.title);
   }
 }
 
@@ -404,6 +429,11 @@ class HostAlertTracker {
     this.onRequestEpochChanged,
     this.announceDelay = const Duration(milliseconds: 800),
     this.reconcileDelay = const Duration(seconds: 3),
+    this.retryDelays = const [
+      Duration(milliseconds: 250),
+      Duration(milliseconds: 1500),
+      Duration(milliseconds: 4000),
+    ],
   });
 
   final HostRef host;
@@ -431,12 +461,19 @@ class HostAlertTracker {
   /// redelivered within this window were settled while we were away.
   final Duration reconcileDelay;
 
+  /// Bounded retry backoff for transient `lastTurn` failures (e.g. cellular handoff).
+  final List<Duration> retryDelays;
+
   StreamSubscription<HostEvent>? _sub;
   Timer? _reconcile;
   bool _disposed = false;
 
   final Map<String, _AlertSession> _sessions = {};
   final Map<String, bool> _running = {};
+  final Map<String, DateTime> _lastUpdatedAt = {};
+  bool _seeded = false;
+  final Set<String> _awaitingTurn = {};
+  final Map<Timer, Completer<bool>> _retryTimers = {};
   MuxEventProvenance? _readyProvenance;
   final Map<String, int> _statusRevision = {};
   final Set<String> _pendingIdle = {};
@@ -490,9 +527,36 @@ class HostAlertTracker {
     if (source.connected) unawaited(_resync(seedOnly: true));
   }
 
+  /// Notes that a prompt was just submitted on [sessionId], so even a fast-fail
+  /// turn whose `running=true` edge was missed still probes `lastTurn` on idle.
+  void markPromptActivity(String sessionId) {
+    if (_disposed) return;
+    _awaitingTurn.add(sessionId);
+  }
+
+  void _cancelRetryTimers() {
+    for (final MapEntry(key: timer, value: completer) in [..._retryTimers.entries]) {
+      timer.cancel();
+      if (!completer.isCompleted) completer.complete(false);
+    }
+    _retryTimers.clear();
+  }
+
+  Future<bool> _waitRetry(Duration delay, bool Function() stillCurrent) {
+    final completer = Completer<bool>();
+    late final Timer timer;
+    timer = Timer(delay, () {
+      _retryTimers.remove(timer);
+      if (!completer.isCompleted) completer.complete(stillCurrent());
+    });
+    _retryTimers[timer] = completer;
+    return completer.future;
+  }
+
   Future<void> dispose() async {
     _disposed = true;
     _reconcile?.cancel();
+    _cancelRetryTimers();
     await _sub?.cancel();
   }
 
@@ -503,6 +567,7 @@ class HostAlertTracker {
     if (actual is DshAlertSource && (provenance == null || !provenance.current)) return;
     switch (event) {
       case HostReadyEvent():
+        _cancelRetryTimers();
         _generation++;
         _readyProvenance = provenance;
         _requestScopes.clear();
@@ -547,17 +612,24 @@ class HostAlertTracker {
       case SessionStatusEvent(:final sessionId, :final running):
         final was = _running[sessionId];
         _running[sessionId] = running;
-        if (running || was != false) _statusRevision[sessionId] = ++_revision;
+        final awaiting = !running && _awaitingTurn.remove(sessionId);
+        if (running) {
+          _awaitingTurn.remove(sessionId);
+        }
+        if (running || was != false || awaiting) _statusRevision[sessionId] = ++_revision;
         if (running) _pendingIdle.remove(sessionId);
-        if (!running && was != false) {
+        if (!running && (was != false || awaiting)) {
           _pendingIdle.add(sessionId);
           unawaited(_onIdle(sessionId, provenance: provenance));
         }
       case SessionAddedEvent(:final summary):
         _sessions[summary.sessionId] = _alertSession(summary);
+        _lastUpdatedAt[summary.sessionId] = summary.updatedAt;
       case SessionRemovedEvent(:final sessionId):
         _sessions.remove(sessionId);
         _running.remove(sessionId);
+        _lastUpdatedAt.remove(sessionId);
+        _awaitingTurn.remove(sessionId);
         _statusRevision[sessionId] = ++_revision;
         _pendingIdle.remove(sessionId);
         _requests.removeWhere((_, s) => s == sessionId);
@@ -661,7 +733,7 @@ class HostAlertTracker {
       return;
     }
     TurnOutcome? outcome;
-    for (var attempt = 0; attempt < 2; attempt++) {
+    for (var attempt = 0; attempt <= retryDelays.length; attempt++) {
       if (!current()) return;
       try {
         outcome = await source.lastTurn(sessionId).timeout(const Duration(seconds: 3));
@@ -676,8 +748,13 @@ class HostAlertTracker {
             error is DshProtocolException ||
             error is DshHttpException && (error.statusCode >= 500 || error.statusCode == 408 || error.statusCode == 429) ||
             error is DshRemoteException && (error.code == 'gateway/internal' || error.details['retryable'] == true);
-        if (!current() || !retryable || attempt == 1) return;
-        await Future<void>.delayed(const Duration(milliseconds: 250));
+        if (!current()) return;
+        if (!retryable) {
+          _pendingIdle.remove(sessionId);
+          return;
+        }
+        if (attempt == retryDelays.length) return;
+        if (!await _waitRetry(retryDelays[attempt], current)) return;
       }
     }
     // History and reconnect snapshots are asynchronous. A newer running edge
@@ -695,7 +772,9 @@ class HostAlertTracker {
       key: turnKey,
       title: title,
       text: outcome._textWithFlatReply(reply),
+      fullText: outcome._fullTextWithFlatReply(reply),
       turnEndKind: outcome.reason.kind,
+      cancelCause: outcome.reason.cancelCause,
       reply: _clipSnippet(reply, 200),
       endSeq: outcome.seq,
       turn: outcome.turn,
@@ -722,14 +801,29 @@ class HostAlertTracker {
     for (final s in list) {
       // Live events received while listing are newer than this snapshot.
       if ((_statusRevision[s.sessionId] ?? 0) > revision) continue;
+      final prevUpdatedAt = _lastUpdatedAt[s.sessionId];
+      _lastUpdatedAt[s.sessionId] = s.updatedAt;
       _sessions[s.sessionId] = _alertSession(s);
-      if (!seedOnly && !s.running && (_running[s.sessionId] == true || _pendingIdle.contains(s.sessionId))) {
+      final updatedWhileAway =
+          !seedOnly &&
+          !s.running &&
+          !s.isSubagent &&
+          !s.blank &&
+          (prevUpdatedAt != null ? s.updatedAt.isAfter(prevUpdatedAt) : _seeded);
+      final awaiting = !seedOnly && !s.running && _awaitingTurn.remove(s.sessionId);
+      if (!seedOnly &&
+          !s.running &&
+          (_running[s.sessionId] == true || _pendingIdle.contains(s.sessionId) || awaiting || updatedWhileAway)) {
         missed.add(s.sessionId);
       }
       _running[s.sessionId] = s.running;
       _statusRevision[s.sessionId] = ++_revision;
-      if (s.running) _pendingIdle.remove(s.sessionId);
+      if (s.running) {
+        _pendingIdle.remove(s.sessionId);
+        _awaitingTurn.remove(s.sessionId);
+      }
     }
+    _seeded = true;
     for (final id in missed) {
       _pendingIdle.add(id);
       unawaited(_onIdle(id, provenance: provenance));
@@ -744,6 +838,7 @@ class HostAlertTracker {
       try {
         for (final s in await source.listSessions()) {
           _sessions[s.sessionId] = _alertSession(s);
+          _lastUpdatedAt.putIfAbsent(s.sessionId, () => s.updatedAt);
           _running.putIfAbsent(s.sessionId, () => s.running);
         }
       } catch (_) {

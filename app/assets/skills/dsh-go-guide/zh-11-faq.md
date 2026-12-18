@@ -76,17 +76,6 @@
 `设置 › 隐私与分享` · [打开](dshgo://open/privacy)
 
 - 在手机上运行引擎时，模型请求仍会发送到所选服务商。使用手机操控时，相关屏幕内容和识别出的文字也可能发送给模型。提交前请检查提示词和附件。
-- 当前主机支持时，可以在这里查看或更改**向 DeepSeek 上传对话日志**的设置。切换主机后，请核对新主机上的选项。
-
-## 本机文字识别与 Google ML Kit
-
-<!-- nav: commonSettings,hubSettingsPhoneControl -->
-`设置 › 手机操控`
-
-- Android 手机操控默认使用内置 Google ML Kit 中文文字识别（`com.google.mlkit:text-recognition-chinese:16.0.1`），可在**更多设置**的**文字识别**中关闭。识别在本机完成，截图与文字不发给 Google（但可能发给你配置的模型）；Google SDK 会自行收集机型、版本、耗时等使用统计。
-- 关闭本机文字识别后不再触发新的识别或 SDK 初始化（进行中的可能收尾），但不会卸载 SDK 或清除历史统计。
-- DSH Remote「扫码配对电脑」也会在打开扫码页时按需初始化共用 ML Kit SDK，不受手机操控开关影响；不想使用扫码时可改用账号登录配对。
-- 详见 [Google ML Kit 条款](https://developers.google.com/ml-kit/terms) 与 [Android SDK 数据披露](https://developers.google.com/ml-kit/android-data-disclosure)。
 
 ## 手册里的入口和屏幕上不一样
 

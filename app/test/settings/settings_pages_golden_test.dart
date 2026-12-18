@@ -4,6 +4,8 @@
 //
 //   flutter test --update-goldens test/settings
 
+import 'dart:async';
+
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/account_state.dart';
@@ -19,6 +21,11 @@ import 'package:flutter_test/flutter_test.dart';
 import '../account/support.dart' show FixedAccount, sampleBalance, sampleProfile;
 import '../shell/golden_harness.dart';
 import '../support/english_preview.dart';
+
+class _SilentRuntimeBridge extends RuntimeBridge {
+  @override
+  Stream<RuntimeEvent> get events => const Stream.empty();
+}
 
 void main() {
   // English smoke golden (i18n): the settings hub, light.
@@ -39,6 +46,7 @@ void main() {
           localRuntimeProvider.overrideWith(
             () => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus)),
           ),
+          runtimeBridgeProvider.overrideWithValue(_SilentRuntimeBridge()),
           settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
           accountProvider.overrideWith(
             () =>
@@ -67,7 +75,11 @@ void main() {
   goldenBoth(
     'background_guide',
     () => const BackgroundGuidePage(),
-    overrides: () => [batteryExemptProvider.overrideWith((ref) async => false)],
+    overrides: () => [
+      runtimeBridgeProvider.overrideWithValue(_SilentRuntimeBridge()),
+      backgroundProtectionProvider.overrideWith((ref) async => null),
+      batteryExemptProvider.overrideWith((ref) async => false),
+    ],
     before: (tester) async {
       await tester.tap(find.text('小米 / Redmi（HyperOS、MIUI）'));
       await tester.pump(const Duration(milliseconds: 600));
@@ -86,6 +98,7 @@ void main() {
       localRuntimeProvider.overrideWith(
         () => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus)),
       ),
+      runtimeBridgeProvider.overrideWithValue(_SilentRuntimeBridge()),
       settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
       accountProvider.overrideWith(
         () => FixedAccount(const AccountState(phase: AccountPhase.signedIn, connected: true, profile: sampleProfile)),

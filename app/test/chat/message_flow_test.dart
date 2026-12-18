@@ -150,16 +150,20 @@ void main() {
     });
 
     testWidgets('an independent screen line keeps the version and resend on the human reply', (tester) async {
-      const screen = AssistantChatItem(
-        id: 'a7', seq: 7, text: '赛道旁的灯亮了。', reasoning: '', screenLine: true,
-      );
+      const screen = AssistantChatItem(id: 'a7', seq: 7, text: '赛道旁的灯亮了。', reasoning: '', screenLine: true);
       final time = DateTime.utc(2026, 11, 30);
       TurnTrace turn(int id, int start, int end) => TurnTrace(
-        turn: id, startSeq: start, endSeq: end, start: time, end: time,
-        spans: const [], endReason: const TurnEndReason('completed'),
+        turn: id,
+        startSeq: start,
+        endSeq: end,
+        start: time,
+        end: time,
+        spans: const [],
+        endReason: const TurnEndReason('completed'),
       );
       final state = ChatState(
-        loading: false, items: [_user(1, _question), _assistant(2, _answer), screen],
+        loading: false,
+        items: [_user(1, _question), _assistant(2, _answer), screen],
         turns: [turn(1, 0, 4), turn(2, 5, 9)],
       );
       final harness = await _pump(tester, state: state);
@@ -350,10 +354,9 @@ void main() {
     await _pump(tester);
     await tester.tap(find.byTooltip('更多'));
     await pumpFrames(tester);
-    for (final label in ['复制', '选择文字', '引用', '分享', '重新回答', '从这里分叉']) {
+    for (final label in ['复制', '选择文字', '引用', '重新回答', '从这里分叉']) {
       expect(find.widgetWithText(SettingsTile, label), findsOneWidget);
     }
-    expect(find.widgetWithText(SettingsTile, '分享图片'), findsNothing, reason: 'one 分享 for every form');
   });
 
   group('引用', () {

@@ -52,7 +52,6 @@ void main() {
         defaultConfirm: ['com.tencent.mm'],
         confirmMode: PhoneConfirmMode.always,
         unlocks: {PhoneUnlock.secretFields},
-        localOcrEnabled: false,
       );
       final next = p.withAlwaysAllow(enabled: true, packages: ['com.taobao.taobao']);
       expect(next.alwaysAllowEnabled, isTrue);
@@ -64,7 +63,6 @@ void main() {
       expect(next.defaultConfirm, p.defaultConfirm);
       expect(next.confirmMode, p.confirmMode);
       expect(next.unlocks, p.unlocks);
-      expect(next.localOcrEnabled, p.localOcrEnabled);
     });
 
     test('the existing with* keep both 始终允许 fields', () {
@@ -73,7 +71,6 @@ void main() {
         p.withRule('com.taobao.taobao', AppRule.deny),
         p.withConfirmMode(PhoneConfirmMode.task),
         p.withUnlock(PhoneUnlock.ownApp, true),
-        p.withLocalOcrEnabled(false),
       ]) {
         expect(next.alwaysAllowEnabled, isTrue);
         expect(next.alwaysAllowPackages, ['com.taobao.taobao']);

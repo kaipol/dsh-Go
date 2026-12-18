@@ -75,6 +75,7 @@ void main() {
         'goal',
         'feedback',
         'export',
+        'terminal',
         'features',
         'deploy',
       ]);

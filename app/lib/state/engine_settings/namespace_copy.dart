@@ -25,7 +25,6 @@ Map<String, String> get namespaceTitles => <String, String>{
   'web': appL10n.engineSearchTitle,
   'web-search-deepseek': appL10n.engineSearchTitle,
   'web-deepseek-api': appL10n.engineSearchTitle,
-  'session-log-deepseek': appL10n.engineChatLogTitle,
   'cot-translation': appL10n.engineThinkingTranslationTitle,
   'plugin-market': appL10n.enginePluginIndexesTitle,
   'permission': appL10n.enginePermissionTitle,
@@ -103,7 +102,6 @@ Map<String, Map<String, FieldCopy>> get namespaceCopy => <String, Map<String, Fi
     ),
     'sendOriginalQuestion': FieldCopy(label: appL10n.engineSearchSendOriginalQuestion),
   },
-  'session-log-deepseek': {'enabled': FieldCopy(label: appL10n.engineChatLogUpload)},
   'cot-translation': {
     'provider': FieldCopy(
       label: appL10n.engineTranslationProvider,
@@ -169,6 +167,7 @@ Map<String, Map<String, FieldCopy>> get namespaceCopy => <String, Map<String, Fi
   'ui-conversation': {
     'busyEnter': FieldCopy(
       label: appL10n.engineGeneralBusySend,
+      hint: appL10n.engineGeneralBusySendHint,
       choices: {'queue': appL10n.engineGeneralQueueSend, 'steer': appL10n.engineGeneralSteerSend},
     ),
     'maxConcurrentFileUploads': FieldCopy(

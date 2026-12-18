@@ -25,6 +25,8 @@ class AppSettings {
     this.chatTextScale = 1.0,
     this.foldCompletedTurns = true,
     this.visualReplies = true,
+    this.hiveAcross = true,
+    this.hiveSeen = false,
     this.customProviderIds = const {},
     this.loaded = false,
   });
@@ -70,6 +72,13 @@ class AppSettings {
   /// Off only drops the instructions; views that arrive are still drawn.
   final bool visualReplies;
 
+  /// Agents on the person's devices may talk to each other. They do it through this phone,
+  /// which is linked to all of them, so this is where it is decided.
+  final bool hiveAcross;
+
+  /// The person has been to the hive: from then on every conversation has the way back to it.
+  final bool hiveSeen;
+
   /// Custom providers created on the local engine whose key is kept on the
   /// phone ([ProviderKeyVault]). Known at launch, before the engine runs, so
   /// the first-run gate can tell "has a model to talk to" without it.
@@ -95,6 +104,8 @@ class AppSettings {
     double? chatTextScale,
     bool? foldCompletedTurns,
     bool? visualReplies,
+    bool? hiveAcross,
+    bool? hiveSeen,
     Set<String>? customProviderIds,
     bool? loaded,
   }) => AppSettings(
@@ -111,6 +122,8 @@ class AppSettings {
     chatTextScale: chatTextScale ?? this.chatTextScale,
     foldCompletedTurns: foldCompletedTurns ?? this.foldCompletedTurns,
     visualReplies: visualReplies ?? this.visualReplies,
+    hiveAcross: hiveAcross ?? this.hiveAcross,
+    hiveSeen: hiveSeen ?? this.hiveSeen,
     customProviderIds: customProviderIds ?? this.customProviderIds,
     loaded: loaded ?? this.loaded,
   );
@@ -125,6 +138,8 @@ abstract final class ChatTextSize {
   static bool isValidScale(double scale) => scale.isFinite && scale >= min / base && scale <= max / base;
 }
 
+typedef _Credentials = ({String apiKey, Set<String> providerIds});
+
 class SettingsController extends Notifier<AppSettings> {
   static const _apiKeyKey = 'deepseek_api_key';
   static const _themeKey = 'theme_mode';
@@ -138,6 +153,8 @@ class SettingsController extends Notifier<AppSettings> {
   static const _chatTextScaleKey = 'chat_text_scale';
   static const _foldTurnsKey = 'fold_completed_turns';
   static const _visualRepliesKey = 'visual_replies';
+  static const _hiveAcrossKey = 'hive_across';
+  static const _hiveSeenKey = 'hive_seen';
   static const _secure = AppSecureStorage();
   late Future<void> _loaded;
 
@@ -150,14 +167,12 @@ class SettingsController extends Notifier<AppSettings> {
     return const AppSettings(autoStartLocalExplicit: false);
   }
 
-  Future<({String apiKey, Set<String> providerIds})> _readCredentials(ProviderKeyVault vault) async {
+  Future<_Credentials> _readCredentials(ProviderKeyVault vault) async {
     if (vault is SecureProviderKeyVault && vault.sharesAppSecureStorage) {
       try {
         final all = await _secure.readAll();
-        return (
-          apiKey: all[_apiKeyKey] ?? '',
-          providerIds: SecureProviderKeyVault.extractProviderKeys(all).keys.toSet(),
-        );
+        final keys = SecureProviderKeyVault.extractProviderKeys(all);
+        return (apiKey: all[_apiKeyKey] ?? '', providerIds: keys.keys.toSet());
       } catch (_) {
         // Keystore `readAll` failed (e.g. a corrupted entry); still try the
         // primary API key alone so the user does not lose access unnecessarily.
@@ -170,11 +185,12 @@ class SettingsController extends Notifier<AppSettings> {
         return (apiKey: apiKey, providerIds: const <String>{});
       }
     }
-    final results = await Future.wait<Object?>([
-      _secure.read(key: _apiKeyKey).then<String>((v) => v ?? '', onError: (Object _) => ''),
-      vault.readAll().then<Set<String>>((m) => m.keys.toSet(), onError: (Object _) => const <String>{}),
-    ]);
-    return (apiKey: results[0]! as String, providerIds: results[1]! as Set<String>);
+    Future<String?> read(String key) => _secure.read(key: key).then<String?>((v) => v, onError: (Object _) => null);
+    final (apiKey, keys) = await (
+      read(_apiKeyKey),
+      vault.readAll().catchError((Object _) => const <String, String>{}),
+    ).wait;
+    return (apiKey: apiKey ?? '', providerIds: keys.keys.toSet());
   }
 
   Future<void> _load() async {
@@ -188,7 +204,7 @@ class SettingsController extends Notifier<AppSettings> {
     );
     final results = await Future.wait<Object?>([credsFuture, prefsFuture, perfFuture]);
     if (!ref.mounted) return;
-    final creds = results[0]! as ({String apiKey, Set<String> providerIds});
+    final creds = results[0]! as _Credentials;
     final prefs = results[1] as SharedPreferences?;
     final explicitAutoStart = prefs?.containsKey(_autoStartKey) ?? false;
     final scale = prefs?.get(_chatTextScaleKey);
@@ -209,6 +225,8 @@ class SettingsController extends Notifier<AppSettings> {
       chatTextScale: scale is double && ChatTextSize.isValidScale(scale) ? scale : 1.0,
       foldCompletedTurns: prefs?.getBool(_foldTurnsKey) ?? true,
       visualReplies: prefs?.getBool(_visualRepliesKey) ?? true,
+      hiveAcross: prefs?.getBool(_hiveAcrossKey) ?? true,
+      hiveSeen: prefs?.getBool(_hiveSeenKey) ?? false,
       customProviderIds: creds.providerIds,
       loaded: true,
     );
@@ -295,6 +313,18 @@ class SettingsController extends Notifier<AppSettings> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_visualRepliesKey, value);
     state = state.copyWith(visualReplies: value);
+  }
+
+  Future<void> setHiveAcross(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_hiveAcrossKey, value);
+    state = state.copyWith(hiveAcross: value);
+  }
+
+  Future<void> markHiveSeen() async {
+    if (state.hiveSeen) return;
+    state = state.copyWith(hiveSeen: true);
+    await (await SharedPreferences.getInstance()).setBool(_hiveSeenKey, true);
   }
 
   Future<void> setWebPhoneLayout(bool value) async {

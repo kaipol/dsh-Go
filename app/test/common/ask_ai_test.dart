@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
+import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/ask_ai.dart';
 import 'package:dsh_app/state/compose_inbox.dart';
 import 'package:dsh_app/state/connection_state.dart';
@@ -225,9 +226,9 @@ void main() {
 
     testWidgets('使用帮助 is not there in 网页模式', (tester) async {
       await pumpSettings(tester, overrides: [askAiAvailableProvider.overrideWithValue(false)]);
-      await tester.scrollUntilVisible(find.text('社区'), 300, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(find.text('诊断'), 300, scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(SettingsTile, '社区'), findsOneWidget);
+      expect(find.widgetWithText(SettingsTile, '诊断'), findsOneWidget);
       expect(find.widgetWithText(SettingsTile, '使用帮助'), findsNothing);
     });
   });
@@ -269,6 +270,7 @@ void main() {
           brightness: Brightness.light,
           overrides: [
             activeHostProvider.overrideWith(() => FixedActiveHost(HostRef.local)),
+            operatingSystemProvider.overrideWithValue('android'),
             activeConnectionProvider.overrideWithValue(AsyncData(fakeHost(client))),
             localRuntimeProvider.overrideWith(
               () => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus)),

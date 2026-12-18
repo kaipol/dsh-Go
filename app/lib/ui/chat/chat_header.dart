@@ -16,6 +16,7 @@ import '../../state/agents_state.dart' show headerAgentsProvider;
 import '../../state/header_schedule_state.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
 import '../agents/header_agents.dart';
+import '../hive/hive_key.dart';
 import '../common/fluid_bits.dart';
 import '../common/progressive_blur.dart';
 import '../common/smooth_size.dart';
@@ -65,6 +66,7 @@ class ChatHeader extends ConsumerStatefulWidget {
     this.onTitleTap,
     this.onNewChat,
     this.scrolledUnder,
+    this.dshSession = true,
   });
 
   final String title;
@@ -92,6 +94,10 @@ class ChatHeader extends ConsumerStatefulWidget {
   /// something to fade (same as every secondary page, see `AppPage`). Null
   /// when nothing scrolls (new chat): no fade.
   final ValueListenable<double>? scrolledUnder;
+
+  /// Over a DSH conversation: its schedules and its parent agent show. An
+  /// external agent's chat (Claude Code, Codex…) has neither.
+  final bool dshSession;
 
   /// 顶栏的高度(不含状态栏),与二级页面的返回键栏一致。列表顶部留白按它算。
   static const barHeight = 56.0;
@@ -149,7 +155,7 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
     final titleFloor = _titleFloor(context, statusStyle);
     // The schedule clock widens the pill by this much over its plain right
     // padding, while the bar can afford it (see [_HeaderRow]).
-    final scheduled = ref.watch(headerSchedulesProvider.select((s) => s.shown));
+    final scheduled = widget.dshSession && ref.watch(headerSchedulesProvider.select((s) => s.shown));
     final clockExtra = scheduled ? HeaderScheduleCap.extraFor(pillHeight) : 0.0;
     // Wide windows: next to the rail (it has its own ≡) the key goes, and ≡
     // says what it does there (fold or unfold the list).
@@ -169,8 +175,8 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                   valueListenable: widget.scrolledUnder!,
                   builder: (context, t, child) {
                     if (t <= 0) return const SizedBox.shrink();
-                    final fadeHeight = top + barHeight + 24;
-                    final feather = math.min(fadeHeight, 56.0);
+                    final feather = math.min(top + barHeight + 24, 56.0);
+                    final fadeHeight = top + barHeight + 24.0;
                     final blurOverlap = math.min(math.max(0.0, fadeHeight - feather), 6.0);
                     final blurHeight = math.min(fadeHeight, feather + blurOverlap);
                     final blurTop = fadeHeight - blurHeight;
@@ -204,11 +210,13 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                       ),
                     );
                   },
-                  child: TopFade(height: top + barHeight + 24, feather: math.min(top + barHeight + 24, 56.0)),
+                  child: TopFade(
+                    height: top + barHeight + 24.0,
+                    feather: math.min(top + barHeight + 24, 56.0),
+                  ),
                 ),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(12, top, 12, 0),
+        Padding(padding: EdgeInsets.fromLTRB(12,top,12,0),
           child: BackdropGroup(
             child: SizedBox(
               key: const ValueKey('chat-header-bar'),
@@ -271,7 +279,7 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    _ChatHeaderTitle(widget.title, style: titleStyle),
+                                    _ChatHeaderTitle(widget.title, style: titleStyle, parent: widget.dshSession),
                                     _StatusLine(
                                       status: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -313,7 +321,11 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                                   ],
                                 ),
                               ),
-                              end: HeaderScheduleCap(pillHeight: pillHeight),
+                              // Not a DSH session: no clock, only the pill's
+                              // own right padding, as the cap draws with none.
+                              end: widget.dshSession
+                                  ? HeaderScheduleCap(pillHeight: pillHeight)
+                                  : const SizedBox(width: HeaderScheduleCap.padding),
                             ),
                           ),
                         ),
@@ -334,6 +346,8 @@ class _ChatHeaderState extends ConsumerState<ChatHeader> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      // 蜂巢, always here once there is one: the way back to everybody from any conversation.
+                      HeaderHiveKey(style: headerButtonStyle, gap: HeaderTrailingSlot.gap),
                       SmoothSize(
                         duration: AppMotion.of(context, AppMotion.quick),
                         child: widget.onNewChat == null
@@ -401,6 +415,7 @@ class _ChipSlot extends SingleChildRenderObjectWidget {
 }
 
 class _RenderChipSlot extends RenderProxyBox {}
+
 
 /// The bar's pieces on one line: the left key (≡ or the breadcrumb), the
 /// title pill, the trailing pieces (agents capsule, model chip) and the
@@ -756,17 +771,20 @@ class _RenderStatusLine extends RenderBox
 
 /// 顶栏标题文字：开启 `AppMotion.textScramble` 时零抖动解码过渡，关闭时保持原 [HeaderTitleText]。
 class _ChatHeaderTitle extends ConsumerWidget {
-  const _ChatHeaderTitle(this.title, {this.style});
+  const _ChatHeaderTitle(this.title, {this.style, this.parent = true});
 
   final String title;
   final TextStyle? style;
+
+  /// A subagent's chat shows its parent's name ([ChatHeader.dshSession]).
+  final bool parent;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!AppMotion.textScramble(context)) {
       return HeaderTitleText(title, style: style);
     }
-    final sessionId = ref.watch(currentSessionProvider);
+    final sessionId = this.parent ? ref.watch(currentSessionProvider) : null;
     final parent = sessionId == null ? null : ref.watch(headerAgentsProvider(sessionId)).parent;
     final shown = parent?.label ?? title;
     return TextScramble(shown, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);

@@ -19,8 +19,9 @@ import '../../theme/theme.dart';
 class DrawerFilterBar extends ConsumerWidget {
   const DrawerFilterBar({super.key});
 
-  /// Gap between capsules.
+  /// Gap between capsules on mobile.
   static const gap = 8.0;
+
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -42,6 +43,7 @@ class DrawerFilterBar extends ConsumerWidget {
       _ => f.label,
     };
     final theme = Theme.of(context);
+    final spacing = gap;
     // On the drawer's glass the chips' opaque canvas would hide their faint
     // fill (the capsule clears it only in dark mode).
     return Theme(
@@ -53,18 +55,18 @@ class DrawerFilterBar extends ConsumerWidget {
           child: Row(
             children: [
               for (final (i, f) in DrawerFilter.values.indexed) ...[
-                if (i > 0) const SizedBox(width: gap),
+                if (i > 0) SizedBox(width: spacing),
                 Semantics(
                   label: l10n.shellFilterLabel(label(f)),
                   selected: f == filter,
                   excludeSemantics: true,
                   button: true,
                   onTap: () => ref.read(drawerFilterProvider.notifier).set(f),
-                  child: CapsuleChoiceChip(
-                    label: label(f),
-                    selected: f == filter,
-                    onSelected: () => ref.read(drawerFilterProvider.notifier).set(f),
-                  ),
+                      child: CapsuleChoiceChip(
+                          label: label(f),
+                          selected: f == filter,
+                          onSelected: () => ref.read(drawerFilterProvider.notifier).set(f),
+                        ),
                 ),
               ],
             ],

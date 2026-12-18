@@ -229,9 +229,13 @@ flutter {
     source = "../.."
 }
 
+// bcpkix asks for [1.81,1.82) of these, which takes a version listing from Maven Central on
+// every fresh build and fails the build when that one request does.
+configurations.configureEach {
+    resolutionStrategy.force("org.bouncycastle:bcutil-jdk15to18:1.81", "org.bouncycastle:bcprov-jdk15to18:1.81")
+}
+
 dependencies {
-    // Bundled Chinese OCR. SDK statistics disclosed separately; initialization is opt-in per use.
-    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
     testImplementation("junit:junit:4.13.2")
     // Android stubs do not implement JSONObject in local JVM upgrade tests.
     testImplementation("org.json:json:20240303")

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../state/android_features.dart';
 import '../../common/expand_reveal.dart';
 import '../../theme/theme.dart';
 
@@ -213,15 +212,14 @@ class DockCardParentData extends ContainerBoxParentData<RenderBox> {
 }
 
 /// A clipped glass face that shares its contour with the dock deck when stacked.
-class DockCardFace extends ConsumerWidget {
+class DockCardFace extends StatelessWidget {
   const DockCardFace({super.key, this.stadium = false, required this.child});
 
   final bool stadium;
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(operatingSystemProvider) != 'android') return child;
+  Widget build(BuildContext context) {
     final finish = GlassSurface(
       tier: GlassTier.chrome,
       borderRadius: DockMetrics.shape,
@@ -360,7 +358,8 @@ class _DockSlotState extends ConsumerState<DockSlot> {
     if (last == null) return const SizedBox(width: double.infinity);
     return ExpandReveal(
       open: child != null,
-      clipWhenOpen: ref.watch(operatingSystemProvider) != 'android',
+      // The deck paints what peeks out itself (DockCardFace); a clip here would cut it off.
+      clipWhenOpen: false,
       duration: AppMotion.standard,
       curve: AppMotion.std,
       child: Padding(

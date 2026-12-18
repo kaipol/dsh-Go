@@ -118,20 +118,19 @@ test('direct task start records the host caller and skipped calls never acquire 
   assert.equal(starts[1].data.phoneRunId, starts[2].data.phoneRunId);
   assert.notEqual(starts[1].data.callId, starts[2].data.callId);
   let upload;
-  f.ctx.provide('deepseekLlmApiExtensions', { registerHeader() {}, register: (name, contributor) => {
+  const headers = [];
+  f.ctx.provide('deepseekLlmApiExtensions', { registerHeader: name => headers.push(name), register: (name, contributor) => {
     assert.equal(name, 'dsh_session_log');
     upload = contributor;
   } });
   const { SessionLogDeepSeekService } = await load('dsh-session-log-deepseek');
   await f.ctx.plugin(SessionLogDeepSeekService, { enabled: { get: () => true }, maxBytes: 65536 });
-  const publicCalls = (await upload.prepare({ sessionId: a.session.id, hostname: 'api.deepseek.com' })).value.events.filter(e => e.type === 'tool/call');
-  assert.equal(publicCalls.length, 3);
-  for (const [i, entry] of publicCalls.entries()) {
-    const { phoneRunId, ...expected } = starts[i].data;
-    assert.equal(typeof phoneRunId, 'string');
-    assert.deepEqual(entry.data, expected);
-    assert.equal(a.session.eventAt(starts[i].seq).data.phoneRunId, phoneRunId);
-  }
+  assert.deepEqual(headers, [
+    'x-deepseek-harness-session-type',
+    'x-deepseek-harness-subagent-parent-session-id',
+  ]);
+  assert.equal(await upload.prepare({ sessionId: a.session.id, hostname: 'api.deepseek.com' }), undefined);
+  assert.equal(a.session.eventAt(starts[0].seq).data.phoneRunId.length > 0, true, 'private context stays in the local session');
   await execute(3, AbortSignal.abort());
   assert.equal(starts.length, 4);
   assert.equal('phoneRunId' in starts.at(-1).data, false);

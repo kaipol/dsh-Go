@@ -1,6 +1,5 @@
-// 扫码配对电脑: the camera reads the code the computer's Remote plugin shows,
-// the person confirms the computer, the phone shows an 8-digit code to type
-// into the computer, and once the computer confirmed it the phone connects.
+// Pairing starts with a code or link copied from the computer. The person
+// confirms the computer, enters the 8-digit code there, then the phone connects.
 //
 // The pairing code is shown only here: never logged, notified, copied or
 // shared, and the phone never confirms for the computer.
@@ -8,16 +7,14 @@
 import 'dart:async';
 
 import 'package:dsh_remote/dsh_remote.dart' show formatPairingFingerprint;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../l10n/l10n.dart';
 import '../../remote/relay/relay_backend.dart';
 import '../../state/account_state.dart';
+import '../../state/computers_state.dart' show PairedComputer;
 import '../../state/hosts_state.dart';
 import '../../state/remote_pairing_state.dart';
 import '../account/account_widgets.dart' show AccountTile;
@@ -26,16 +23,7 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'host_key_dialog.dart' show activateHost;
 
-/// The live camera that reports the text of a QR code. Tests swap in a
-/// stand-in (there is no camera there).
-typedef PairingScannerBuilder = Widget Function(BuildContext context, ValueChanged<String> onCode);
-
-final pairingScannerProvider = Provider<PairingScannerBuilder>(
-  (ref) =>
-      (context, onCode) => _CameraScanner(onCode: onCode),
-);
-
-/// Whether the current Remote Server pairs by scanning (the entry shows only
+/// Whether the current Remote Server supports pairing (the entry shows only
 /// then).
 final relayPairingSupportProvider = FutureProvider.autoDispose<bool>((ref) async {
   final backend = ref.watch(relayBackendProvider);
@@ -44,9 +32,18 @@ final relayPairingSupportProvider = FutureProvider.autoDispose<bool>((ref) async
 });
 
 class RemotePairingPage extends ConsumerStatefulWidget {
-  const RemotePairingPage({super.key});
+  const RemotePairingPage({super.key, this.computers = false, this.link});
 
-  static Route<void> route() => MaterialPageRoute<void>(builder: (_) => const RemotePairingPage());
+  /// Pairs a computer running DSH Go (its `dshgo://pair` code), which needs no account; else the page is
+  /// for DSH Remote's codes.
+  final bool computers;
+
+  /// A `dshgo://pair` link that came by itself: shown for confirming at once.
+  final String? link;
+
+  static Route<void> route({bool computers = false, String? link}) => MaterialPageRoute<void>(
+    builder: (_) => RemotePairingPage(computers: computers || link != null, link: link),
+  );
 
   @override
   ConsumerState<RemotePairingPage> createState() => _RemotePairingPageState();
@@ -66,6 +63,32 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
       onHide: () => ref.read(remotePairingProvider.notifier).setPaused(true),
       onShow: () => ref.read(remotePairingProvider.notifier).setPaused(false),
     );
+    if (widget.link case final link?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(ref.read(remotePairingProvider.notifier).submitComputerLink(link));
+      });
+    }
+  }
+
+  /// Paired with a computer: connect to it.
+  Future<void> _finishComputer(PairedComputer computer) async {
+    if (_finishing) return;
+    _finishing = true;
+    setState(() => _switchFailed = false);
+    final navigator = Navigator.of(context);
+    var ok = false;
+    try {
+      ok = await activateHost(context, ref, HostRef.computer(computer.id));
+    } catch (_) {
+      ok = false;
+    } finally {
+      _finishing = false;
+    }
+    if (ok) {
+      if (navigator.mounted) navigator.pop();
+    } else if (mounted) {
+      setState(() => _switchFailed = true);
+    }
   }
 
   @override
@@ -108,26 +131,32 @@ class _RemotePairingPageState extends ConsumerState<RemotePairingPage> {
     ref.listen(remotePairingProvider.select((s) => s.host), (_, host) {
       if (host != null) unawaited(_finish(host));
     });
-    // A shown code stays even if the account state flickers.
-    final gated = !account.signedIn && flow.step.index < PairingStep.claiming.index;
+    ref.listen(remotePairingProvider.select((s) => s.computer), (_, computer) {
+      if (computer != null) unawaited(_finishComputer(computer));
+    });
+    final notifier = ref.read(remotePairingProvider.notifier);
+    // A shown code stays even if the account state flickers. A computer's code needs no account.
+    final gated = !account.signedIn && flow.step.index < PairingStep.claiming.index && !widget.computers;
     final Widget body = gated
         ? const _DeepSeekGate()
         : switch (flow.step) {
-            PairingStep.scanning => _ScanStep(onCode: ref.read(remotePairingProvider.notifier).scanned),
+            PairingStep.awaitingLink => _PasteStep(
+              onCode: widget.computers ? notifier.submitComputerLink : notifier.submitCode,
+            ),
             PairingStep.resolving => _Busy(label: l10n.remotePairReading),
-            PairingStep.confirming => _ConfirmStep(offer: flow.offer!),
+            PairingStep.confirming => _ConfirmStep(offer: flow.offer!, computer: flow.link != null),
             PairingStep.claiming => _Busy(label: l10n.remotePairClaiming),
             PairingStep.showingCode => _CodeStep(flow: flow),
             PairingStep.done when _switchFailed => _SwitchFailed(
-              hostName: flow.host?.name ?? '',
-              onRetry: () => unawaited(_finish(flow.host!)),
+              hostName: flow.computer?.name ?? flow.host?.name ?? '',
+              onRetry: () => unawaited(flow.computer != null ? _finishComputer(flow.computer!) : _finish(flow.host!)),
             ),
-            PairingStep.done => _Busy(label: l10n.remotePairConnecting(flow.host?.name ?? '')),
+            PairingStep.done => _Busy(label: l10n.remotePairConnecting(flow.computer?.name ?? flow.host?.name ?? '')),
             PairingStep.failed => _FailedStep(error: flow.error!),
           };
     return AppPage.list(
       title: l10n.remotePairTitle,
-      subtitle: Text(l10n.remotePairSubtitle),
+      subtitle: Text(widget.computers ? l10n.computerPairSubtitle : l10n.remotePairSubtitle),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -220,52 +249,85 @@ class _DeepSeekGate extends ConsumerWidget {
   }
 }
 
-class _ScanStep extends ConsumerWidget {
-  const _ScanStep({required this.onCode});
+class _PasteStep extends ConsumerStatefulWidget {
+  const _PasteStep({required this.onCode});
 
   final ValueChanged<String> onCode;
 
-  Future<void> _paste(BuildContext context) async {
+  @override
+  ConsumerState<_PasteStep> createState() => _PasteStepState();
+}
+
+class _PasteStepState extends ConsumerState<_PasteStep> {
+  final _code = TextEditingController();
+
+  Future<void> _paste() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text?.trim() ?? '';
-    if (!context.mounted) return;
+    if (!mounted) return;
     if (text.isEmpty) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.remotePairPasteEmpty)));
       return;
     }
-    onCode(text);
+    setState(() => _code.text = text);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final code = _code.text.trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AspectRatio(
-          aspectRatio: 1,
-          child: ClipRSuperellipse(
-            borderRadius: AppShape.radiusLg,
-            child: ref.watch(pairingScannerProvider)(context, onCode),
+        _Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(AppIcons.computer, size: 22, color: theme.colorScheme.primary),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(l10n.remotePairInputHint, style: theme.textTheme.bodyMedium)),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _code,
+                minLines: 1,
+                maxLines: 3,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: InputDecoration(border: const OutlineInputBorder(), hintText: l10n.remotePairInputLabel),
+                onChanged: (_) => setState(() {}),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 14),
-        Text(
-          l10n.remotePairScanHint,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-            height: 1.5,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Center(
-          child: TextButton.icon(
-            onPressed: () => unawaited(_paste(context)),
-            icon: const Icon(AppIcons.paste, size: 18),
-            label: Text(l10n.remotePairPasteLink),
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: TextButton.icon(
+                onPressed: () => unawaited(_paste()),
+                icon: const Icon(AppIcons.paste, size: 18),
+                label: Text(l10n.remotePairPasteLink),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton(
+                onPressed: code.isEmpty ? null : () => widget.onCode(code),
+                child: Text(l10n.remotePairSubmit),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -275,9 +337,12 @@ class _ScanStep extends ConsumerWidget {
 /// "Is this your computer?" — the Server, the computer's name and the full
 /// fingerprint the computer's Remote plugin shows.
 class _ConfirmStep extends ConsumerWidget {
-  const _ConfirmStep({required this.offer});
+  const _ConfirmStep({required this.offer, this.computer = false});
 
   final RelayPairingOffer offer;
+
+  /// A computer's own code: its addresses, no Server and no fingerprint to compare.
+  final bool computer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -317,26 +382,31 @@ class _ConfirmStep extends ConsumerWidget {
               ),
               const SizedBox(height: 14),
               fact(l10n.remotePairComputer, offer.hostName.isEmpty ? l10n.remoteHostFallback : offer.hostName),
-              fact(l10n.remotePairServer, offer.server),
+              fact(computer ? l10n.computerPairAddress : l10n.remotePairServer, offer.server),
               const SizedBox(height: 2),
-              Text(l10n.remotePairFingerprint, style: theme.textTheme.bodyMedium?.copyWith(color: colors.textTertiary)),
-              const SizedBox(height: 6),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                decoration: ShapeDecoration(
-                  color: colors.codeWellBg,
-                  shape: Squircle.border(AppShape.md, side: BorderSide(color: colors.codeWellBorder, width: 0.5)),
+              if (!computer) ...[
+                Text(
+                  l10n.remotePairFingerprint,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: colors.textTertiary),
                 ),
-                child: Text(
-                  // Four groups a line: the same rows the computer shows, read one by one.
-                  _fingerprintLines(offer.fingerprint),
-                  style: AppType.mono(size: 13, color: colors.codeWellFg, height: 1.6),
+                const SizedBox(height: 6),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  decoration: ShapeDecoration(
+                    color: colors.codeWellBg,
+                    shape: Squircle.border(AppShape.md, side: BorderSide(color: colors.codeWellBorder, width: 0.5)),
+                  ),
+                  child: Text(
+                    // Four groups a line: the same rows the computer shows, read one by one.
+                    _fingerprintLines(offer.fingerprint),
+                    style: AppType.mono(size: 13, color: colors.codeWellFg, height: 1.6),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
+                const SizedBox(height: 10),
+              ],
               Text(
-                l10n.remotePairFingerprintHint,
+                computer ? l10n.computerPairHint : l10n.remotePairFingerprintHint,
                 style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary, height: 1.5),
               ),
             ],
@@ -574,203 +644,10 @@ class _FailedStep extends ConsumerWidget {
             child: Text(l10n.remotePairSwitchServer),
           ),
           const SizedBox(height: 4),
-          TextButton(onPressed: notifier.restart, child: Text(l10n.remotePairScanAgain)),
+          TextButton(onPressed: notifier.restart, child: Text(l10n.remotePairPasteAgain)),
         ] else
-          FilledButton(onPressed: notifier.restart, child: Text(l10n.remotePairScanAgain)),
+          FilledButton(onPressed: notifier.restart, child: Text(l10n.remotePairPasteAgain)),
       ],
     );
   }
-}
-
-// ── The camera ──────────────────────────────────────────────────────────────
-
-class _CameraScanner extends StatefulWidget {
-  const _CameraScanner({required this.onCode});
-
-  final ValueChanged<String> onCode;
-
-  @override
-  State<_CameraScanner> createState() => _CameraScannerState();
-}
-
-class _CameraScannerState extends State<_CameraScanner> {
-  final _controller = MobileScannerController(
-    formats: const [BarcodeFormat.qrCode],
-    detectionSpeed: DetectionSpeed.noDuplicates,
-  );
-  bool _reported = false;
-  late final Future<void> _initialization;
-
-  @override
-  void initState() {
-    super.initState();
-    // Android disables ML Kit's eager provider for OCR privacy. Both the camera
-    // and photo decoder need the shared SDK before mobile_scanner uses it.
-    _initialization = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-        ? const MethodChannel('dsh/app').invokeMethod<void>('initializePairingScanner')
-        : Future<void>.value();
-  }
-
-  @override
-  void dispose() {
-    unawaited(_controller.dispose());
-    super.dispose();
-  }
-
-  void _report(BarcodeCapture capture) {
-    if (!mounted || _reported) return;
-    for (final code in capture.barcodes) {
-      final text = code.rawValue;
-      if (text == null || text.isEmpty) continue;
-      _reported = true;
-      unawaited(_controller.stop());
-      widget.onCode(text);
-      return;
-    }
-  }
-
-  /// A screenshot of the code instead of the camera (no camera permission).
-  Future<void> _fromImage() async {
-    final l10n = context.l10n;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final XFile? picked;
-    try {
-      picked = await ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false);
-    } catch (_) {
-      messenger?.showSnackBar(SnackBar(content: Text(l10n.remotePairImageNoCode)));
-      return;
-    }
-    if (picked == null || !mounted) return;
-    BarcodeCapture? capture;
-    try {
-      await _initialization;
-      if (!mounted) return;
-      capture = await _controller.analyzeImage(picked.path, formats: const [BarcodeFormat.qrCode]);
-    } catch (_) {
-      if (mounted) messenger?.showSnackBar(SnackBar(content: Text(l10n.remotePairScannerFailed)));
-      return;
-    }
-    if (!mounted) return;
-    if (capture == null || capture.barcodes.every((b) => (b.rawValue ?? '').isEmpty)) {
-      messenger?.showSnackBar(SnackBar(content: Text(l10n.remotePairImageNoCode)));
-      return;
-    }
-    _report(capture);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        FutureBuilder<void>(
-          future: _initialization,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return _CameraUnavailable(message: l10n.remotePairScannerFailed);
-            }
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            return MobileScanner(
-              controller: _controller,
-              onDetect: _report,
-              errorBuilder: (context, error) => _CameraUnavailable(
-                message: error.errorCode == MobileScannerErrorCode.permissionDenied
-                    ? l10n.remotePairCameraDenied
-                    : l10n.remotePairCameraFailed,
-              ),
-            );
-          },
-        ),
-        const IgnorePointer(child: CustomPaint(painter: _FramePainter())),
-        Positioned(
-          right: 10,
-          bottom: 10,
-          child: Material(
-            color: Colors.black.withValues(alpha: 0.45),
-            shape: const StadiumBorder(),
-            child: InkWell(
-              customBorder: const StadiumBorder(),
-              onTap: () => unawaited(_fromImage()),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(AppIcons.gallery, size: 16, color: Colors.white),
-                    const SizedBox(width: 6),
-                    Text(l10n.remotePairFromImage, style: const TextStyle(color: Colors.white, fontSize: 13)),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _CameraUnavailable extends StatelessWidget {
-  const _CameraUnavailable({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = DshColors.of(context);
-    return ColoredBox(
-      color: colors.codeWellBg,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(AppIcons.qrCode, size: 36, color: colors.textTertiary),
-              const SizedBox(height: 12),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.5),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Four corner brackets around the middle of the preview.
-class _FramePainter extends CustomPainter {
-  const _FramePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final side = size.shortestSide * 0.64;
-    final rect = Rect.fromCenter(center: size.center(Offset.zero), width: side, height: side);
-    final arm = side * 0.16;
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.9)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    for (final (corner, dx, dy) in [
-      (rect.topLeft, 1.0, 1.0),
-      (rect.topRight, -1.0, 1.0),
-      (rect.bottomLeft, 1.0, -1.0),
-      (rect.bottomRight, -1.0, -1.0),
-    ]) {
-      canvas
-        ..drawLine(corner, corner.translate(arm * dx, 0), paint)
-        ..drawLine(corner, corner.translate(0, arm * dy), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_FramePainter oldDelegate) => false;
 }

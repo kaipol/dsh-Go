@@ -9,16 +9,27 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/services.dart';
 
 import '../state/hosts_state.dart';
+import 'live_activity.dart';
 
 /// Whether the system lets DSH's chat notifications through.
 class NotifySystemStatus {
-  const NotifySystemStatus({this.native = true, this.enabled = true, this.done = true, this.attention = true});
+  const NotifySystemStatus({
+    this.native = true,
+    this.enabled = true,
+    this.done = true,
+    this.failed = true,
+    this.attention = true,
+  });
 
   /// No native side (widget tests, desktop): nothing to post or listen to.
   const NotifySystemStatus.unavailable() : this(native: false);
 
-  factory NotifySystemStatus.fromMap(Map<Object?, Object?> m) =>
-      NotifySystemStatus(enabled: m['enabled'] != false, done: m['done'] != false, attention: m['attention'] != false);
+  factory NotifySystemStatus.fromMap(Map<Object?, Object?> m) => NotifySystemStatus(
+    enabled: m['enabled'] != false,
+    done: m['done'] != false,
+    failed: m['failed'] != false,
+    attention: m['attention'] != false,
+  );
 
   /// The native module answered.
   final bool native;
@@ -29,10 +40,13 @@ class NotifySystemStatus {
   /// 「一轮结束」 channel not blocked.
   final bool done;
 
+  /// 「出错提醒」 channel not blocked (defaults to true on older Android/iOS/OHOS).
+  final bool failed;
+
   /// 「等你确认」 channel not blocked.
   final bool attention;
 
-  bool get allOpen => enabled && done && attention;
+  bool get allOpen => enabled && done && failed && attention;
 
   @override
   bool operator ==(Object other) =>
@@ -40,10 +54,11 @@ class NotifySystemStatus {
       other.native == native &&
       other.enabled == enabled &&
       other.done == done &&
+      other.failed == failed &&
       other.attention == attention;
 
   @override
-  int get hashCode => Object.hash(native, enabled, done, attention);
+  int get hashCode => Object.hash(native, enabled, done, failed, attention);
 }
 
 /// One system notification, as [NotifyChannel.show] posts it.
@@ -61,6 +76,7 @@ class NotifyPost {
     this.eventId,
     this.canApprove = false,
     this.fullText,
+    this.reAlert,
   });
 
   /// One per conversation: `<host>|<sessionId>` (see [notifyGroup]).
@@ -80,6 +96,7 @@ class NotifyPost {
   final String? eventId;
   final bool canApprove;
   final String? fullText;
+  final bool? reAlert;
 
   Map<String, Object?> toMap() => {
     'group': group,
@@ -94,6 +111,7 @@ class NotifyPost {
     'eventId': ?eventId,
     if (canApprove) 'canApprove': true,
     'fullText': ?fullText,
+    'reAlert': ?reAlert,
   };
 }
 
@@ -145,6 +163,7 @@ class NotifyAction {
     required this.key,
     required this.eventId,
     required this.decision,
+    this.sessionId,
   });
 
   /// Null for anything that isn't a well-formed action of ours.
@@ -152,22 +171,34 @@ class NotifyAction {
     if (raw is! Map) return null;
     final group = raw['group'];
     final key = raw['key'];
-    final eventId = raw['eventId'];
+    final rawEventId = raw['eventId'];
+    final rawRequestId = raw['requestId'];
+    final eventId = (rawEventId is String && rawEventId.isNotEmpty)
+        ? rawEventId
+        : (rawRequestId is String && rawRequestId.isNotEmpty ? rawRequestId : null);
     final host = raw['host'];
     final decision = switch (raw['decision']) {
       'allowed-once' => ApprovalDecision.allowOnce,
       'rejected' => ApprovalDecision.reject,
       _ => null,
     };
-    if (group is! String ||
-        key is! String ||
-        eventId is! String ||
-        eventId.isEmpty ||
-        host is! String ||
-        decision == null) {
-      return null;
-    }
-    return NotifyAction(host: HostRef.decode(host), group: group, key: key, eventId: eventId, decision: decision);
+    if (eventId == null || host is! String || decision == null) return null;
+    final hostRef = HostRef.decode(host);
+    final session = raw['sessionId'];
+    final resolvedSession = session is String && session.isNotEmpty && session.length <= 200 ? session : null;
+    final resolvedGroup = group is String && group.isNotEmpty
+        ? group
+        : (resolvedSession != null ? notifyGroup(hostRef, resolvedSession) : null);
+    if (resolvedGroup == null) return null;
+    final resolvedKey = key is String && key.isNotEmpty ? key : eventId;
+    return NotifyAction(
+      host: hostRef,
+      group: resolvedGroup,
+      key: resolvedKey,
+      eventId: eventId,
+      decision: decision,
+      sessionId: resolvedSession,
+    );
   }
 
   final HostRef host;
@@ -175,6 +206,161 @@ class NotifyAction {
   final String key;
   final String eventId;
   final ApprovalDecision decision;
+  final String? sessionId;
+}
+
+/// What the phone offers the live activity.
+class LiveSystemStatus {
+  const LiveSystemStatus({
+    this.native = true,
+    this.supported = false,
+    this.allowed = false,
+    this.settings = false,
+    this.xiaomiFocus = false,
+    this.ordinaryFallback = false,
+    this.ordinaryAllowed = false,
+    this.backend = 'none',
+    this.readFailed = false,
+    this.channelBlocked = false,
+    this.canPromote = false,
+    this.focusAllowed = false,
+    this.focusNeedsEnable = false,
+    this.promotable,
+    this.vendor,
+    this.sdk,
+  });
+
+  const LiveSystemStatus.unavailable() : this(native: false);
+
+  static const _knownBackends = {'ordinary', 'activitykit', 'android16', 'xiaomi_focus', 'android16+xiaomi_focus'};
+
+  factory LiveSystemStatus.fromMap(Map<Object?, Object?> m) {
+    final rawBackend = m['backend'];
+    final rawVendor = m['vendor'];
+    final rawSdk = m['sdk'];
+    return LiveSystemStatus(
+      supported: m['supported'] == true,
+      allowed: m['allowed'] == true,
+      settings: m['settings'] == true,
+      xiaomiFocus: m['xiaomiFocus'] == true,
+      ordinaryFallback: m['ordinaryFallback'] == true,
+      ordinaryAllowed: m['ordinaryAllowed'] == true,
+      backend: rawBackend is String && _knownBackends.contains(rawBackend) ? rawBackend : 'none',
+      channelBlocked: m['channelBlocked'] == true,
+      canPromote: m['canPromote'] == true,
+      focusAllowed: m['focusAllowed'] == true,
+      focusNeedsEnable: m['focusNeedsEnable'] == true,
+      promotable: m['promotable'] is bool ? m['promotable']! as bool : null,
+      vendor: rawVendor is String && rawVendor.isNotEmpty ? rawVendor : null,
+      sdk: rawSdk is int ? rawSdk : null,
+    );
+  }
+
+  final bool native;
+
+  /// Android 16 promotion exists here (QPR1+), or HyperOS takes the focus template.
+  final bool supported;
+
+  /// And it is allowed for DSH Go: the live activity will be posted.
+  final bool allowed;
+
+  /// The system page with the per-app switch opens.
+  final bool settings;
+
+  /// HyperOS shows DSH Go's focus notifications.
+  final bool xiaomiFocus;
+
+  /// The native implementation offers ordinary status notifications, not a
+  /// system live activity. This is a capability, not proof of display.
+  final bool ordinaryFallback;
+
+  /// Ordinary notifications are currently allowed for this app.
+  final bool ordinaryAllowed;
+
+  /// Reported native backend ('android16', 'xiaomi_focus', 'android16+xiaomi_focus',
+  /// 'activitykit', 'ordinary', or 'none').
+  final String backend;
+
+  /// The native side is there but this read failed: nothing above is known.
+  final bool readFailed;
+
+  /// Android notifications are off or the `dsh-live` channel importance is <= MIN.
+  final bool channelBlocked;
+
+  /// Android 16 `canPostPromotedNotifications()` returned true.
+  final bool canPromote;
+
+  /// HyperOS `canShowFocus` returned true.
+  final bool focusAllowed;
+
+  /// HyperOS supports Focus (`protocol >= 1`) but neither Focus nor Android 16 promotion is enabled yet.
+  final bool focusNeedsEnable;
+
+  /// Last built Android 16 notification's `hasPromotableCharacteristics()`, if available.
+  final bool? promotable;
+
+  /// Normalized ROM vendor key (`xiaomi`, `oppo`, `honor`, `vivo`, `samsung`, etc.), if reported.
+  final String? vendor;
+
+  /// Android SDK_INT when reported by native.
+  final int? sdk;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LiveSystemStatus &&
+      other.native == native &&
+      other.supported == supported &&
+      other.allowed == allowed &&
+      other.settings == settings &&
+      other.xiaomiFocus == xiaomiFocus &&
+      other.ordinaryFallback == ordinaryFallback &&
+      other.ordinaryAllowed == ordinaryAllowed &&
+      other.backend == backend &&
+      other.readFailed == readFailed &&
+      other.channelBlocked == channelBlocked &&
+      other.canPromote == canPromote &&
+      other.focusAllowed == focusAllowed &&
+      other.focusNeedsEnable == focusNeedsEnable &&
+      other.promotable == promotable &&
+      other.vendor == vendor &&
+      other.sdk == sdk;
+
+  @override
+  int get hashCode => Object.hash(
+    native,
+    supported,
+    allowed,
+    settings,
+    xiaomiFocus,
+    ordinaryFallback,
+    ordinaryAllowed,
+    backend,
+    readFailed,
+    channelBlocked,
+    canPromote,
+    focusAllowed,
+    focusNeedsEnable,
+    promotable,
+    vendor,
+    sdk,
+  );
+}
+
+
+class LivePush {
+  const LivePush({required this.enabled, this.activity, required this.locale, required this.accentArgb});
+  final bool enabled;
+  final LiveActivity? activity;
+  final String locale;
+  final int accentArgb;
+
+  Map<String, Object?> toMap() => {
+    'enabled': enabled,
+    'activity': ?activity?.toMap(),
+    'hasActiveRuns': activity?.hasActiveRuns ?? false,
+    'accentArgb': accentArgb,
+    'locale': locale,
+  };
 }
 
 /// Notification group of one conversation on one host.
@@ -209,7 +395,7 @@ class NotifyChannel {
       if (stillCurrent?.call() == false) return false;
       final system = await status().timeout(const Duration(seconds: 2));
       if (stillCurrent?.call() == false) return false;
-      if (!system.native || !system.enabled || !(post.attention ? system.attention : system.done)) return false;
+      if (!system.native || !system.enabled || !(post.attention ? system.attention : post.kind == 'failed' ? system.failed : system.done)) return false;
       await _methods.invokeMethod<void>('show', post.toMap()).timeout(const Duration(seconds: 3));
       return true;
     } on MissingPluginException {
@@ -245,6 +431,39 @@ class NotifyChannel {
   Future<bool> openSettings({String? channel}) async {
     try {
       return await _methods.invokeMethod<bool>('openSettings', {'channel': ?channel}) ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// Tells the live activity what to show (see [LivePush]).
+  Future<void> live(LivePush push) => _call('live', push.toMap());
+
+  /// Re-offers [push] after returning from system settings, bypassing native caches/dedup.
+  Future<void> refreshLive(LivePush push) => _call('live', {...push.toMap(), 'forceRefresh': true});
+
+  /// Refreshes native notification channel names (including `dsh-live`) after a locale change.
+  Future<void> refreshChannels({String? locale}) => _call('updateChannels', {'locale': ?locale});
+
+  Future<LiveSystemStatus> liveStatus({bool fresh = false}) async {
+    try {
+      final raw = fresh
+          ? await _methods.invokeMethod<Object?>('liveStatus', const {'fresh': true})
+          : await _methods.invokeMethod<Object?>('liveStatus');
+      return raw is Map ? LiveSystemStatus.fromMap(raw) : const LiveSystemStatus();
+    } on MissingPluginException {
+      return const LiveSystemStatus.unavailable();
+    } on PlatformException {
+      return const LiveSystemStatus(readFailed: true);
+    }
+  }
+
+  /// Opens DSH Go's 「实时活动」 switch where the system has one, else its notification settings.
+  Future<bool> openLiveSettings() async {
+    try {
+      return await _methods.invokeMethod<bool>('openLiveSettings') ?? false;
     } on MissingPluginException {
       return false;
     } on PlatformException {

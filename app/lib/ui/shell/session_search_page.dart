@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:dsh_client/dsh_client.dart';
@@ -166,6 +167,14 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
     _focus.requestFocus();
   }
 
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    if (event.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
+    if (event is KeyRepeatEvent) return KeyEventResult.handled;
+    unawaited(Navigator.of(context).maybePop());
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -173,68 +182,73 @@ class _SessionSearchPageState extends ConsumerState<SessionSearchPage> {
     final padding = MediaQuery.paddingOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dshSystemOverlay(theme.brightness),
-      child: AppBackdrop(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          // A phone on its side: clear of the cutout on both sides.
-          body: SideSafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(height: padding.top),
-                BackdropGroup(
-                  child: Padding(
-                    // 12 on both sides, like every page header.
-                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final back = GlassIconButton(
-                          icon: AppIcons.back,
-                          tooltip: l10n.commonBack,
-                          onPressed: () => Navigator.of(context).maybePop(),
-                        );
-                        final field = _SearchField(
-                          controller: _field,
-                          focusNode: _focus,
-                          onClear: _clear,
-                          autofocus: !widget.archivedOnly,
-                          hint: widget.archivedOnly ? l10n.shellArchived : null,
-                        );
-                        // Wide: the field over the results' column, centred;
-                        // the back key stays at the edge, like a page's.
-                        if (SessionSearchPage.centresField(constraints.maxWidth + 24)) {
-                          return Stack(
-                            alignment: Alignment.center,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _handleKey,
+        child: AppBackdrop(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            // A phone on its side: clear of the cutout on both sides.
+            body: SideSafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(height: padding.top),
+                  BackdropGroup(
+                    child: Padding(
+                      // 12 on both sides, like every page header.
+                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final back = GlassIconButton(
+                            icon: AppIcons.back,
+                            tooltip: l10n.commonBack,
+                            onPressed: () => Navigator.of(context).maybePop(),
+                          );
+                          final field = _SearchField(
+                            controller: _field,
+                            focusNode: _focus,
+                            onClear: _clear,
+                            autofocus: !widget.archivedOnly,
+                            hint: widget.archivedOnly ? l10n.shellArchived : null,
+                          );
+                          // Wide: the field over the results' column, centred;
+                          // the back key stays at the edge, like a page's.
+                          if (SessionSearchPage.centresField(constraints.maxWidth + 24)) {
+                            return Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Align(alignment: Alignment.centerLeft, child: back),
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: AppSpace.floatingWidth),
+                                  child: field,
+                                ),
+                              ],
+                            );
+                          }
+                          return Row(
                             children: [
-                              Align(alignment: Alignment.centerLeft, child: back),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: AppSpace.floatingWidth),
-                                child: field,
-                              ),
+                              back,
+                              const SizedBox(width: 8),
+                              Expanded(child: field),
                             ],
                           );
-                        }
-                        return Row(
-                          children: [
-                            back,
-                            const SizedBox(width: 8),
-                            Expanded(child: field),
-                          ],
-                        );
-                      },
+                        },
+                      ),
                     ),
                   ),
-                ),
-                Expanded(
-                  child: ScrollEdgeFade(
-                    child: _SearchBody(
-                      now: widget.now,
-                      archivedOnly: widget.archivedOnly,
-                      onPick: (id) => Navigator.of(context).pop(id),
+                  Expanded(
+                    child: ScrollEdgeFade(
+                      child: _SearchBody(
+                        now: widget.now,
+                        archivedOnly: widget.archivedOnly,
+                        onPick: (id) => Navigator.of(context).pop(id),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -279,7 +293,7 @@ class _SearchField extends StatelessWidget {
           autofocus: autofocus,
           textInputAction: TextInputAction.search,
           inputFormatters: [LengthLimitingTextInputFormatter(200)],
-          // The search key shows the results the keyboard was hiding.
+          // The search key hides the soft keyboard.
           onSubmitted: (_) => focusNode.unfocus(),
           style: theme.textTheme.bodyLarge?.copyWith(fontSize: 15, height: 1.3),
           textAlignVertical: TextAlignVertical.center,
@@ -321,7 +335,6 @@ class _SearchBody extends ConsumerWidget {
   const _SearchBody({required this.onPick, this.now, this.archivedOnly = false});
 
   final bool archivedOnly;
-
   final ValueChanged<String> onPick;
   final DateTime? now;
 
@@ -361,7 +374,9 @@ class _SearchBody extends ConsumerWidget {
         body: titlesOnly ? l10n.shellSearchTitlesHint : l10n.shellSearchContentHint,
       );
     }
-    if (sessions.value == null) return _Notice(icon: AppIcons.loading, title: l10n.shellLoadingChatsEllipsis);
+    if (sessions.value == null) {
+      return _Notice(icon: AppIcons.loading, title: l10n.shellLoadingChatsEllipsis);
+    }
 
     late final archived = ref.read(sessionsProvider.notifier).archivedSessions;
     final results = !archivedOnly
@@ -401,8 +416,9 @@ class _SearchBody extends ConsumerWidget {
       showFolder: results.showFolders,
       current: r.session.sessionId == current,
       now: clock,
-      onTap: () => r.archived ? _openArchived(context, ref, r.session) : onPick(r.session.sessionId),
+      onTap: () => r.archived ? _openArchived(context, ref, r.session, onPick) : onPick(r.session.sessionId),
     );
+
     final side = SessionSearchPage.sideFor(MediaQuery.sizeOf(context).width);
     final activeCount = results.active.length;
     final footerIndex = results.length + (results.archived.isEmpty ? 0 : 1);
@@ -421,84 +437,89 @@ class _SearchBody extends ConsumerWidget {
       },
     );
   }
+}
 
-  /// Archived conversations can't be opened as they are (the Host stops their
-  /// work); offer to restore before opening, or permanently delete them.
-  Future<void> _openArchived(BuildContext context, WidgetRef ref, SessionSummary session) async {
-    final container = ProviderScope.containerOf(context, listen: false);
-    final owner = container.read(activeHostProvider);
-    final connection = container.read(activeConnectionProvider).value;
-    final generation = connection?.client.mux.generation;
-    final deletionOwner = captureSessionDeletionOwner(ref);
-    var retired = false;
-    final hosts = container.listen(activeHostProvider, (_, next) {
-      if (next != owner) retired = true;
-    });
-    final connections = container.listen(activeConnectionProvider, (_, next) {
-      if (next.isLoading || next.hasError || !identical(next.value, connection)) retired = true;
-    }, fireImmediately: true);
-    bool owned() =>
-        !retired && !hosts.closed && !connections.closed && identical(connection?.client.mux.generation, generation);
-    try {
-      final action = await showAppSheet<_ArchivedAction>(
-        context,
-        builder: (sheet) => SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SheetHeader(sessionTitle(session)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(kSheetGutter, 0, kSheetGutter, 8),
-                child: Text(
-                  context.l10n.shellRestoreBeforeOpening,
-                  style: Theme.of(sheet).textTheme.bodyMedium
-                      ?.copyWith(color: Theme.of(sheet).colorScheme.onSurfaceVariant),
+/// Archived conversations can't be opened as they are (the Host stops their
+/// work); offer to restore before opening, or permanently delete them.
+Future<void> _openArchived(
+  BuildContext context,
+  WidgetRef ref,
+  SessionSummary session,
+  ValueChanged<String> onPick,
+) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final owner = container.read(activeHostProvider);
+  final connection = container.read(activeConnectionProvider).value;
+  final generation = connection?.client.mux.generation;
+  final deletionOwner = captureSessionDeletionOwner(ref);
+  var retired = false;
+  final hosts = container.listen(activeHostProvider, (_, next) {
+    if (next != owner) retired = true;
+  });
+  final connections = container.listen(activeConnectionProvider, (_, next) {
+    if (next.isLoading || next.hasError || !identical(next.value, connection)) retired = true;
+  }, fireImmediately: true);
+  bool owned() =>
+      !retired && !hosts.closed && !connections.closed && identical(connection?.client.mux.generation, generation);
+  try {
+    final action = await showAppSheet<_ArchivedAction>(
+      context,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SheetHeader(sessionTitle(session)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(kSheetGutter, 0, kSheetGutter, 8),
+              child: Text(
+                context.l10n.shellRestoreBeforeOpening,
+                style: Theme.of(sheet).textTheme.bodyMedium
+                    ?.copyWith(color: Theme.of(sheet).colorScheme.onSurfaceVariant),
+              ),
+            ),
+            SheetGroup(
+              children: [
+                ListTile(
+                  leading: const Icon(AppIcons.unarchive),
+                  title: Text(context.l10n.shellRestoreAndOpen),
+                  onTap: () => Navigator.pop(sheet, _ArchivedAction.restore),
                 ),
-              ),
-              SheetGroup(
-                children: [
-                  ListTile(
-                    leading: const Icon(AppIcons.unarchive),
-                    title: Text(context.l10n.shellRestoreAndOpen),
-                    onTap: () => Navigator.pop(sheet, _ArchivedAction.restore),
-                  ),
-                  SessionDeleteTile(
-                    ids: [session.sessionId],
-                    owner: deletionOwner,
-                    archived: true,
-                    onTap: () => Navigator.pop(sheet, _ArchivedAction.delete),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-            ],
-          ),
+                SessionDeleteTile(
+                  ids: [session.sessionId],
+                  owner: deletionOwner,
+                  archived: true,
+                  onTap: () => Navigator.pop(sheet, _ArchivedAction.delete),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
         ),
-      );
-      if (!context.mounted) return;
-      if (action == _ArchivedAction.delete && deletionOwner != null) {
-        await deleteSessionsFlow(context, ref, [session.sessionId], owner: deletionOwner, archived: true);
-        return;
-      }
-      if (action != _ArchivedAction.restore || !owned()) return;
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      try {
-        await unarchiveSession(ref, session.sessionId);
-        if (context.mounted && owned()) onPick(session.sessionId);
-      } catch (_) {
-        if (context.mounted && owned()) messenger?.showSnackBar(SnackBar(content: Text(appL10n.shellRestoreFailed)));
-      }
-    } finally {
-      deletionOwner?.close();
-      hosts.close();
-      connections.close();
+      ),
+    );
+    if (!context.mounted) return;
+    if (action == _ArchivedAction.delete && deletionOwner != null) {
+      await deleteSessionsFlow(context, ref, [session.sessionId], owner: deletionOwner, archived: true);
+      return;
     }
+    if (action != _ArchivedAction.restore || !owned()) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await unarchiveSession(ref, session.sessionId);
+      if (context.mounted && owned()) onPick(session.sessionId);
+    } catch (_) {
+      if (context.mounted && owned()) messenger?.showSnackBar(SnackBar(content: Text(appL10n.shellRestoreFailed)));
+    }
+  } finally {
+    deletionOwner?.close();
+    hosts.close();
+    connections.close();
   }
 }
 
-/// One search hit: highlighted title with its date, the folder when the host's
+/// One search hit: its title with its date, the folder when the host's
 /// conversations span several, and the Host's excerpt around a content match.
 class SearchResultTile extends StatelessWidget {
   const SearchResultTile({
@@ -560,12 +581,10 @@ class SearchResultTile extends StatelessWidget {
               duration: AppMotion.of(context, AppMotion.quick),
               curve: AppMotion.std,
               builder: (context, t, child) {
-                final fill = sessionSelectionColor(context);
+                final base = sessionSelectionColor(context);
+                final currentFill = base.withValues(alpha: base.a * t);
                 return Ink(
-                  decoration: ShapeDecoration(
-                    color: fill.withValues(alpha: fill.a * t),
-                    shape: shape,
-                  ),
+                  decoration: ShapeDecoration(color: currentFill, shape: shape),
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
                   child: child,
                 );

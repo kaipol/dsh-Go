@@ -37,6 +37,7 @@ import '../../state/ui_mode_state.dart';
 import '../common/discard_guard.dart';
 import '../common/empty_view.dart';
 import '../notify/chat_alert_host.dart';
+import '../remote/computer_links.dart' show registerComputerLinks;
 import '../remote/remote_web/remote_web_page.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
@@ -205,7 +206,11 @@ class _WebHomeState extends ConsumerState<WebHome> {
     return ChatAlertHost(
       child: Stack(
         fit: StackFit.expand,
-        children: [page, const LinkHost(), const WebEntryHost()],
+        children: [
+          page,
+          LinkHost(registerAdditionalLinks: registerComputerLinks),
+          const WebEntryHost(),
+        ],
       ),
     );
   }

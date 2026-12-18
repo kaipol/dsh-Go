@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../../state/hosts_state.dart';
+import '../../state/live_activity_state.dart';
 import '../../state/notify_state.dart';
+import '../common/list_page_row.dart';
 import '../phone/phone_widgets.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
@@ -17,7 +20,11 @@ mixin _RefreshOnResume<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: () => ref.invalidate(notifySystemStatusProvider));
+    _lifecycle = AppLifecycleListener(onResume: () {
+      ref.invalidate(notifySystemStatusProvider);
+      ref.invalidate(liveSystemStatusProvider);
+      unawaited(ref.read(notifyChannelProvider).refreshLive(ref.read(livePushProvider)));
+    });
   }
 
   @override
@@ -76,6 +83,107 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(context.l10n.pluginsNotificationSettingsFailed)));
 
+  Future<void> _sendTestNotification() async {
+    final channel = ref.read(notifyChannelProvider);
+    final sent = await channel.tryShow(
+      NotifyPost(
+        group: notifyGroup(HostRef.local, 'test'),
+        key: 'test',
+        attention: false,
+        title: appL10n.pluginsTestNotificationTitle,
+        text: appL10n.pluginsTestNotificationBody,
+        fullText: appL10n.pluginsTestNotificationBody,
+        publicText: appL10n.pluginsTestNotificationPublic,
+        sessionId: 'test',
+        host: HostRef.local,
+        kind: 'test',
+        reAlert: true,
+      ),
+      stillCurrent: () => mounted,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(sent ? appL10n.pluginsTestNotificationSent : appL10n.pluginsTestNotificationBlocked)),
+    );
+  }
+
+  /// The live activity is on here but the system holds it back: the way to its switch.
+  Widget _liveNote(LiveSystemStatus live) {
+    final String title;
+    final String text;
+    final VoidCallback onOpen;
+    if (live.channelBlocked) {
+      title = appL10n.liveChannelBlockedTitle;
+      text = appL10n.liveChannelBlockedText;
+      onOpen = () => unawaited(_openLive());
+    } else if (live.focusNeedsEnable) {
+      title = appL10n.liveFocusBlockedTitle;
+      text = appL10n.liveFocusBlockedText;
+      onOpen = () => unawaited(_openLive());
+    } else {
+      title = appL10n.liveBlockedTitle;
+      text = switch (live.vendor) {
+        'xiaomi' => appL10n.liveBlockedTextXiaomi,
+        'oppo' => appL10n.liveBlockedTextOppo,
+        'honor' => appL10n.liveBlockedTextHonor,
+        'samsung' => appL10n.liveBlockedTextSamsung,
+        _ => appL10n.liveBlockedText,
+      };
+      onOpen = () => unawaited(_openLive());
+    }
+    return PhoneNote(
+      tone: NoteTone.warn,
+      icon: AppIcons.notificationsOff,
+      title: title,
+      text: text,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      action: TextButton.icon(
+        style: TextButton.styleFrom(
+          foregroundColor: DshColors.of(context).onWarningContainer,
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: 0),
+        ),
+        iconAlignment: IconAlignment.end,
+        icon: const Icon(AppIcons.forward, size: 16),
+        onPressed: onOpen,
+        label: Text(appL10n.pluginsTurnOn),
+      ),
+    );
+  }
+
+  String? _liveDiagnostic(L10n l10n, LiveSystemStatus? live) {
+    if (live == null || !live.native || live.readFailed) return null;
+    final hasDetails =
+        live.backend != 'none' || live.supported || live.channelBlocked || live.focusNeedsEnable || live.sdk != null;
+    if (!hasDetails) return null;
+    final backend = switch (live.backend) {
+      'android16+xiaomi_focus' => l10n.liveDiagBackendBoth,
+      'android16' => l10n.liveDiagBackendAndroid16,
+      'xiaomi_focus' => l10n.liveDiagBackendFocus,
+      _ => live.focusNeedsEnable
+          ? l10n.liveDiagBackendFocus
+          : live.canPromote
+          ? l10n.liveDiagBackendAndroid16
+          : l10n.liveDiagBackendNone,
+    };
+    final state = live.channelBlocked
+        ? l10n.liveDiagChannelMuted
+        : live.focusNeedsEnable
+        ? l10n.liveDiagFocusOff
+        : live.allowed
+        ? l10n.liveDiagAllowed
+        : live.supported
+        ? l10n.liveDiagPermissionOff
+        : null;
+    return [backend, ?state, if (live.sdk != null) 'API ${live.sdk}'].join(' · ');
+  }
+
+  Future<void> _openLive() async {
+    final opened = await ref.read(notifyChannelProvider).openLiveSettings();
+    if (!mounted) return;
+    if (!opened) _settingsFailed();
+  }
+
   Future<void> _openSystem({String? channel}) async {
     if (!await ref.read(notifyChannelProvider).openSettings(channel: channel)) _settingsFailed();
   }
@@ -85,6 +193,7 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
     final String title;
     final String text;
     String? channel;
+    VoidCallback? onOpen;
     if (!system.enabled) {
       title = appL10n.pluginsSystemNotificationsOff;
       text = appL10n.pluginsBackgroundNoAlerts;
@@ -92,6 +201,10 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
       title = appL10n.pluginsApprovalNotificationsOff;
       text = appL10n.pluginsBackgroundNoApprovalAlerts;
       channel = 'attention';
+    } else if (!system.failed) {
+      title = appL10n.pluginsFailedNotificationsOff;
+      text = appL10n.pluginsBackgroundNoFailedAlerts;
+      channel = 'failed';
     } else {
       title = appL10n.pluginsDoneNotificationsOff;
       text = appL10n.pluginsBackgroundNoDoneAlerts;
@@ -111,7 +224,7 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
         ),
         iconAlignment: IconAlignment.end,
         icon: const Icon(AppIcons.forward, size: 16),
-        onPressed: () => unawaited(_openSystem(channel: channel)),
+        onPressed: onOpen ?? () => unawaited(_openSystem(channel: channel)),
         label: Text(appL10n.pluginsTurnOn),
       ),
     );
@@ -124,6 +237,9 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
     final notifier = ref.read(notifyPrefsProvider.notifier);
     final system = ref.watch(notifySystemStatusProvider).value ?? const NotifySystemStatus();
     final on = prefs.enabled;
+    final live = ref.watch(liveSystemStatusProvider).value;
+    final supported = live == null || live.supported || live.focusNeedsEnable;
+    final diagnostic = _liveDiagnostic(l10n, live);
 
     return AppPage.list(
       title: l10n.pluginsNotifications,
@@ -170,6 +286,19 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
             ),
           ],
         ),
+        if (on && prefs.live && supported && live != null && (!live.allowed || live.channelBlocked || live.focusNeedsEnable)) _liveNote(live),
+        SettingsSection(
+          title: l10n.liveSettingsTitle,
+          footer: Text([l10n.liveSettingsFooter, ?diagnostic].join('\n')),
+          children: [
+            SettingsSwitchTile(
+              spot: Spots.notifyLive,
+              subtitle: supported ? l10n.liveSettingsSubtitle : l10n.liveUnsupported,
+              value: prefs.live && supported,
+              onChanged: on && supported ? (v) => unawaited(notifier.setLive(v)) : null,
+            ),
+          ],
+        ),
         SettingsSection(
           title: l10n.pluginsSystemSettings,
           footer: Text(l10n.pluginsLockScreenPrivacy),
@@ -178,6 +307,16 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
               spot: Spots.notifySystem,
               subtitle: l10n.pluginsEnableFloatingNotifications,
               onTap: () => unawaited(_openSystem()),
+            ),
+            ListPageRow(
+              title: l10n.pluginsSendTestNotification,
+              subtitle: l10n.pluginsSendTestNotificationSubtitle,
+              chevron: false,
+              trailing: TextButton(
+                onPressed: on ? () => unawaited(_sendTestNotification()) : null,
+                child: Text(l10n.pluginsSendTestAction),
+              ),
+              onTap: on ? () => unawaited(_sendTestNotification()) : null,
             ),
           ],
         ),

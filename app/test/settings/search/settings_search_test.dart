@@ -116,15 +116,10 @@ void main() {
       expect(_ids('Dark mode').first, Spots.darkMode.id);
     });
 
-    test('privacy and log upload find the host setting in both languages', () {
-      for (final q in ['上传日志', '对话日志', 'privacy', 'upload logs']) {
-        expect(_ids(q), contains(Spots.chatLogUpload.id), reason: q);
+    test('log upload settings are not indexed', () {
+      for (final query in ['上传日志', '对话日志', 'upload logs']) {
+        expect(_ids(query), isNot(contains('chat-log-upload')));
       }
-      expect(SettingsIndex.trail(Spots.chatLogUpload, _zh), [
-        _zh.commonSettings,
-        _zh.hubPrivacy,
-        _zh.engineChatLogUpload,
-      ]);
     });
 
     test('「保活」 and 「后台保活」 find 后台运行 by the old names, and say so', () {

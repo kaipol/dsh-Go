@@ -303,3 +303,36 @@ class FormBottomBar extends StatelessWidget {
     );
   }
 }
+
+/// The small 「登录」 capsule at the end of a row; its right edge is the row's
+/// 16dp edge, like the label on the left.
+class LoginCapsule extends StatelessWidget {
+  const LoginCapsule({super.key, required this.onPressed, this.semanticLabel});
+
+  final VoidCallback? onPressed;
+  final String? semanticLabel;
+
+  static const height = 32.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Semantics(
+      label: semanticLabel,
+      button: true,
+      excludeSemantics: semanticLabel != null,
+      child: FilledButton.tonal(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, height),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+          shape: const StadiumBorder(),
+          textStyle: Theme.of(context).textTheme.labelLarge,
+        ),
+        child: Text(l10n.commonSignIn),
+      ),
+    );
+  }
+}

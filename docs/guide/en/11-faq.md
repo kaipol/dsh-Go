@@ -76,17 +76,6 @@ Ensure the plugin is enabled and restart the engine if prompted. Native UI requi
 `Settings › Privacy and sharing` · [Open](dshgo://open/privacy)
 
 - Even when the engine runs on this phone, model requests go to the provider you choose. Phone control may also send relevant screen content and recognized text to that model. Check prompts and attachments before sending.
-- If the current host supports **Upload chat logs to DeepSeek**, you can review or change it here. Check the setting again when you switch hosts.
-
-## Local text recognition and Google ML Kit
-
-<!-- nav: commonSettings,hubSettingsPhoneControl -->
-`Settings › Phone control`
-
-- Android Phone control uses bundled Google ML Kit Chinese text recognition (`com.google.mlkit:text-recognition-chinese:16.0.1`) by default; turn it off under **More settings** -> **Text recognition**. Recognition runs on device and never sends screenshots or text to Google (they may be sent to your configured model), while Google's SDK collects device model, app version and timing telemetry.
-- Turning it off prevents new recognition or SDK initialization (in-flight work may finish), without uninstalling the SDK or clearing prior SDK stats.
-- DSH Remote's pairing QR scanner also initializes the shared ML Kit SDK on demand when opened, independently of Phone control; use account sign-in if you prefer not to use QR scanning.
-- See [Google ML Kit terms](https://developers.google.com/ml-kit/terms) and [Android SDK data disclosure](https://developers.google.com/ml-kit/android-data-disclosure).
 
 ## The guide doesn't match what I see
 

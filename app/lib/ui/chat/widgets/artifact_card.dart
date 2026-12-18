@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 DeepSeek
 // SPDX-License-Identifier: MIT
 // See THIRD_PARTY_NOTICES.md.
-// Local changes: the phone actions (share, save to Downloads, copy path),
-// thumbnails, and the "generated files" card for turns without deliverables.
+// Local changes: save to Downloads, copy path, thumbnails, and the "generated files" card for turns without deliverables.
 
 import 'dart:async';
 import 'dart:math' as math;

@@ -7,7 +7,7 @@
 // copy (no key, no animation, unsent ticks kept) rendered at 3×,
 // saved through the gallery channel, and a refused permission says so with
 // 去设置. Full screen: the expand key's chip takes a tap on its top edge, the
-// page has save and share keys.
+// page has a save key.
 
 import 'dart:convert';
 
@@ -254,16 +254,16 @@ void main() {
       await pump(tester, card(report));
 
       await longPressOn(tester, find.text('月均'));
-      expect(sheetRows(tester), ['保存图片', '分享图片', '复制文字']);
+      expect(sheetRows(tester), ['保存图片', '复制文字']);
       await closeSheet(tester);
 
       await longPressOn(tester, find.byType(DshUiChartView));
-      expect(sheetRows(tester), ['全屏查看', '保存图片', '分享图片', '复制数据', '复制文字']);
+      expect(sheetRows(tester), ['全屏查看', '保存图片', '复制数据', '复制文字']);
       await closeSheet(tester);
 
       // Three columns or fewer, six rows or fewer: no full screen, as no key.
       await longPressOn(tester, find.text('房租'));
-      expect(sheetRows(tester), ['保存图片', '分享图片', '复制数据', '复制文字']);
+      expect(sheetRows(tester), ['保存图片', '复制数据', '复制文字']);
     });
 
     testWidgets('a slider and a stepper keep their touches; the rest of a live card opens the sheet', (tester) async {
@@ -289,7 +289,7 @@ void main() {
       expect(value(), greaterThan(before));
 
       await longPressOn(tester, find.text('合计'));
-      expect(sheetRows(tester), ['保存图片', '分享图片', '复制文字']);
+      expect(sheetRows(tester), ['保存图片', '复制文字']);
     });
 
     testWidgets('in a message the card wins over text selection; the text around it does not open the sheet', (
@@ -312,7 +312,7 @@ void main() {
         ),
       );
       await longPressOn(tester, find.text('近三月支出'));
-      expect(sheetRows(tester), ['保存图片', '分享图片', '复制文字']);
+      expect(sheetRows(tester), ['保存图片', '复制文字']);
       await closeSheet(tester);
 
       await longPressOn(tester, find.text('前面的一段话'));
@@ -362,7 +362,7 @@ void main() {
       expect(tester.getTopLeft(find.byType(DshUiChartView)).dy, tester.getTopLeft(find.byType(PluginView)).dy);
 
       await longPressOn(tester, find.byType(DshUiChartView));
-      expect(sheetRows(tester), ['全屏查看', '保存图片', '分享图片', '复制数据']);
+      expect(sheetRows(tester), ['全屏查看', '保存图片', '复制数据']);
       await tester.tap(find.text('全屏查看'));
       await tester.pumpAndSettle();
       expect(find.byType(DshUiChartFull), findsOneWidget);
@@ -465,9 +465,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(DshUiChartFull), findsOneWidget);
 
-      // The page saves and shares the piece.
+      // The page saves the piece.
       expect(find.byTooltip('保存到相册'), findsOneWidget);
-      expect(find.byTooltip('分享图片'), findsOneWidget);
     });
   });
 }

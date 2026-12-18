@@ -167,7 +167,7 @@ class PhoneController extends Notifier<PhoneState> {
     if (policies == null) {
       final current = state.policies;
       if (current != null) {
-        state = state.copyWith(policies: current.withLocalOcrEnabled(null).withAutoDismissEnabled(null));
+        state = state.copyWith(policies: current.withAutoDismissEnabled(null));
       }
       return;
     }
@@ -379,22 +379,8 @@ class PhoneController extends Notifier<PhoneState> {
       defaultDeny: current.defaultDeny,
       defaultConfirm: current.defaultConfirm,
       unlocks: current.unlocks,
-      localOcrEnabled: current.localOcrEnabled,
       autoDismissEnabled: current.autoDismissEnabled,
     );
-  }
-
-  Future<bool> setLocalOcrEnabled(bool enabled) async {
-    if (state.policies?.localOcrEnabled == null) return false;
-    final ok = await _channel.setLocalOcrEnabled(enabled);
-    if (!ref.mounted) return ok;
-    final readback = await _channel.getPolicies();
-    if (!ref.mounted) return ok;
-    final current = state.policies;
-    if (current != null) {
-      state = state.copyWith(policies: current.withLocalOcrEnabled(readback?.localOcrEnabled));
-    }
-    return ok;
   }
 
   Future<bool> setAutoDismissEnabled(bool enabled) async {

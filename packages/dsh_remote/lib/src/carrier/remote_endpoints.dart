@@ -5,6 +5,7 @@ part of 'tunnel_carrier.dart';
 
 // The Host checks the response size *after* dispatch. Default to one execution.
 const _replayableReads = <String>{
+  agentBackendsImageEndpoint,
   'agentPresets/list',
   'agentPresets/read',
   'commands/list',
@@ -89,11 +90,14 @@ bool _canReplay(String endpoint, Map<String, Object?> args) {
 
 const _streamEndpoints = <String>{
   r'$events',
+  agentBackendsWatchEndpoint,
   'claudeCodeMods/watchBand',
   'connectorAccounts/watch',
   'connectors/watchServers',
   'deviceHub/presence',
   DsBotRpcTransport.feedEndpoint,
+  'hostTerminal/follow',
+  'hostTerminal/retain',
   'job/follow',
   'job/list',
   'mcpManager/watch',
@@ -115,6 +119,8 @@ const harnessRemoteAllowlist = <String>{
   ..._streamEndpoints,
   ..._replayableReads,
   r'$events/result',
+  // Mixed read/write commands: never include this endpoint in replayableReads.
+  agentBackendsCallEndpoint,
   DsBotRpcTransport.callEndpoint,
   'agentPresets/select',
   'agentTeams/setEnabled',
@@ -167,6 +173,14 @@ const harnessRemoteAllowlist = <String>{
   'session/workspacePathApplications',
   'sessionAutoResume/decide',
   'settings/mutate',
+  'hostTerminal/capabilities',
+  'hostTerminal/close',
+  'hostTerminal/create',
+  'hostTerminal/environment',
+  'hostTerminal/list',
+  'hostTerminal/rename',
+  'hostTerminal/resize',
+  'hostTerminal/write',
   'settings/replace',
   'settings/update',
   'subagents/interruptByParent',

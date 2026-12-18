@@ -25,7 +25,7 @@ Tap **Add workspace** to pick a folder on the host and make it the active worksp
 <!-- nav: catalogAllFeatures,catalogFiles -->
 `All features › Files`
 
-Open **Files** from All features or the Files tab in **Chat details** to browse folders, search filenames, and upload files to the workspace root. Folders refresh automatically while the AI writes files.
+Open **Files** from All features or the Files tab in **Chat details** to browse folders and search filenames. Folders refresh automatically while the AI writes files.
 
 Tap any file for built-in preview:
 

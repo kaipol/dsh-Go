@@ -1,23 +1,23 @@
-// 扫码配对电脑 (Remote device pairing v1), the phone's side: scan the code the
-// computer's Remote plugin shows, confirm it is that computer, show the 8-digit
-// code the person types into the computer, wait, then connect.
-//
-// The phone never confirms for the computer, and the code has one attempt:
-// a wrong one on the computer ends the session and the scan starts over.
+// Manual computer pairing: enter a link or code, confirm the computer, enter
+// the 8-digit code on it, then connect here. The phone never confirms for the
+// computer; a wrong attempt ends the pairing.
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:dsh_remote/dsh_remote.dart' show GatewayException, GatewayPairLink;
+
 import '../l10n/l10n.dart';
 import '../remote/relay/relay_backend.dart';
+import 'computers_state.dart';
 import 'hosts_state.dart';
 import 'read_list_epoch.dart';
 
 enum PairingStep {
-  /// The camera (or a pasted link) is looking for a code.
-  scanning,
+  /// Waiting for a pairing code or computer link to be entered.
+  awaitingLink,
 
   /// Asking the Server what the code points at (nothing claimed yet).
   resolving,
@@ -39,12 +39,14 @@ enum PairingStep {
 @immutable
 class PairingFlowState {
   const PairingFlowState({
-    this.step = PairingStep.scanning,
+    this.step = PairingStep.awaitingLink,
     this.offer,
     this.session,
     this.approved = false,
     this.host,
     this.error,
+    this.link,
+    this.computer,
   });
 
   final PairingStep step;
@@ -57,6 +59,12 @@ class PairingFlowState {
   final bool approved;
   final RelayHost? host;
   final RelayPairingError? error;
+
+  /// The computer's `dshgo://pair` link, not a DSH Remote pairing code.
+  final GatewayPairLink? link;
+
+  /// Paired: the computer, when it was one.
+  final PairedComputer? computer;
 }
 
 final remotePairingProvider = NotifierProvider.autoDispose<PairingFlowController, PairingFlowState>(
@@ -67,9 +75,9 @@ class PairingFlowController extends Notifier<PairingFlowState> {
   /// Bumped by every new attempt; late results of an older one are dropped.
   int _epoch = 0;
 
-  /// The scanned text, kept in memory only to retry it after a Server
-  /// switch (it holds the ticket secret).
-  String? _scanned;
+  /// The entered code, kept in memory only to retry after a Server switch
+  /// (it holds the ticket secret).
+  String? _submittedCode;
   StreamSubscription<RelayPairingPhase>? _phases;
 
   /// The session whose code is on screen (lifecycle callbacks cannot read
@@ -83,7 +91,7 @@ class PairingFlowController extends Notifier<PairingFlowState> {
   PairingFlowState build() {
     ref.onDispose(() {
       _epoch++;
-      _scanned = null;
+      _submittedCode = null;
       unawaited(_phases?.cancel());
       final shown = _shown;
       _shown = null;
@@ -108,15 +116,16 @@ class PairingFlowController extends Notifier<PairingFlowState> {
     state = PairingFlowState(step: PairingStep.failed, offer: state.offer, error: e);
   }
 
-  /// A code was read (camera, image or paste). Ignored unless scanning.
-  Future<void> scanned(String text) async {
-    if (state.step != PairingStep.scanning) return;
+  /// A code or link submitted while waiting for a pairing request.
+  Future<void> submitCode(String text) async {
+    if (state.step != PairingStep.awaitingLink) return;
+    if (GatewayPairLink.tryParse(text) case final link?) return _offerComputer(link);
     final backend = _backend;
     final epoch = ++_epoch;
     if (backend == null) {
       return _fail(epoch, RelayPairingError(RelayPairingErrorKind.unsupported, appL10n.remotePairErrUnsupported));
     }
-    _scanned = text;
+    _submittedCode = text;
     state = const PairingFlowState(step: PairingStep.resolving);
     try {
       final offer = await backend.resolvePairing(text);
@@ -127,11 +136,54 @@ class PairingFlowController extends Notifier<PairingFlowState> {
     }
   }
 
+  /// A code on the page that pairs computers only: anything else is not for it.
+  Future<void> submitComputerLink(String text) async {
+    if (state.step != PairingStep.awaitingLink) return;
+    if (GatewayPairLink.tryParse(text) case final link?) return _offerComputer(link);
+    _fail(++_epoch, RelayPairingError(RelayPairingErrorKind.other, appL10n.computerPairErrNotLink));
+  }
+
+  void _offerComputer(GatewayPairLink link) {
+    _epoch++;
+    state = PairingFlowState(
+      step: PairingStep.confirming,
+      link: link,
+      offer: RelayPairingOffer(
+        server: link.addresses.join('\n'),
+        hostName: link.name,
+        hostPlatform: '',
+        fingerprint: '',
+        token: link,
+      ),
+    );
+  }
+
+  Future<void> _pairComputer(GatewayPairLink link) async {
+    final epoch = ++_epoch;
+    state = PairingFlowState(step: PairingStep.claiming, link: link, offer: state.offer);
+    try {
+      final computer = await ref.read(computersProvider.notifier).pair(link);
+      if (!_current(epoch)) return;
+      state = PairingFlowState(step: PairingStep.done, link: link, computer: computer);
+    } on GatewayException catch (e) {
+      _fail(
+        epoch,
+        RelayPairingError(RelayPairingErrorKind.other, switch (e.code) {
+          'expired' => appL10n.computerPairErrExpired,
+          'unreachable' || 'timeout' || 'closed' => appL10n.computerPairErrUnreachable,
+          _ => appL10n.computerPairErrRefused,
+        }),
+      );
+    } catch (e) {
+      _fail(epoch, e);
+    }
+  }
+
   /// The code is for another Server and the person agreed to switch to it:
   /// switch, then resolve the same code there.
   Future<void> switchServerAndRetry() async {
     final server = state.error?.server;
-    final text = _scanned;
+    final text = _submittedCode;
     if (state.step != PairingStep.failed || server == null || text == null) return;
     final epoch = ++_epoch;
     state = const PairingFlowState(step: PairingStep.resolving);
@@ -142,7 +194,7 @@ class PairingFlowController extends Notifier<PairingFlowState> {
     }
     if (!_current(epoch)) return;
     state = const PairingFlowState();
-    await scanned(text);
+    await submitCode(text);
   }
 
   /// The person confirmed the computer: claim and show the code.
@@ -150,6 +202,7 @@ class PairingFlowController extends Notifier<PairingFlowState> {
   /// metadata; never credentials).
   Future<void> confirm({String? deepseekUserId}) async {
     final offer = state.offer;
+    if (state.step == PairingStep.confirming && state.link != null) return _pairComputer(state.link!);
     final backend = _backend;
     if (state.step != PairingStep.confirming || offer == null || backend == null) return;
     final epoch = ++_epoch;
@@ -169,7 +222,7 @@ class PairingFlowController extends Notifier<PairingFlowState> {
       unawaited(session.cancel());
       return;
     }
-    _scanned = null;
+    _submittedCode = null;
     _shown = session;
     if (_paused) session.paused = true;
     state = PairingFlowState(step: PairingStep.showingCode, offer: offer, session: session);
@@ -193,12 +246,12 @@ class PairingFlowController extends Notifier<PairingFlowState> {
     }
   }
 
-  /// Back to the camera; a shown code is given up (the Server is told).
+  /// Back to entering a link; a shown code is given up (the Server is told).
   void restart() {
     final shown = _shown;
     _shown = null;
     _epoch++;
-    _scanned = null;
+    _submittedCode = null;
     unawaited(_phases?.cancel());
     _phases = null;
     if (shown != null) unawaited(shown.cancel());

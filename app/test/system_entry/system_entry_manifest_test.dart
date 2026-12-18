@@ -38,10 +38,10 @@ void main() {
     expect(share, contains('@android:style/Theme.NoDisplay'));
   });
 
-  test('share codes still open as files and links, but are no second share target', () {
+  test('share-code MIME handling is removed while ordinary file links still open', () {
     final links = _component('activity', '.links.LinkTrampolineActivity');
     expect(links, contains('<data android:scheme="dshgo" />'));
-    expect(links, contains('application/vnd.dshgo+json'));
+    expect(links, isNot(contains('application/vnd.dshgo+json')));
     expect(links, contains('android.intent.action.VIEW'));
     // Two entries named DSH in the share sheet otherwise.
     expect(links, isNot(contains('android.intent.action.SEND')));
