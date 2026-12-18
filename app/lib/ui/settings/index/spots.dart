@@ -82,7 +82,6 @@ enum SettingsPageId {
   performance,
   background,
   systemAccess,
-  privacy,
   engine,
   remote,
   engineParams,
@@ -481,13 +480,6 @@ final _pages = <SettingsPageMeta>[
     freq: Freq.medium,
     links: const ['system-permissions'],
   ),
-  SettingsPageMeta(
-    SettingsPageId.privacy,
-    title: (l) => l.hubPrivacy,
-    group: _general,
-    keywords: (l) => l.searchKwPrivacy,
-    links: const ['privacy'],
-  ),
   // 主机
   SettingsPageMeta(
     SettingsPageId.engine,
@@ -565,7 +557,7 @@ final _pages = <SettingsPageMeta>[
   // The overview card.
   SettingsPageMeta(
     SettingsPageId.account,
-    title: (l) => l.engineAccountTitle,
+    title: (l) => l.hubSettingsApiKey,
     keywords: (l) => l.searchKwAccount,
     freq: Freq.medium,
     links: const ['account'],
@@ -1060,20 +1052,6 @@ abstract final class Spots {
     keywords: (l) => l.searchKwRemoteAutoConnect,
   );
 
-  static final remoteSessionBackup = SettingSpot(
-    'remote-session-backup',
-    page: SettingsPageId.remote,
-    title: (l) => l.backupTitle,
-    keywords: (l) => l.backupSearchKeywords,
-  );
-
-  static final remoteCompactHistory = SettingSpot(
-    'remote-compact-history',
-    page: SettingsPageId.remote,
-    title: (l) => l.remoteCompactHistory,
-    keywords: (l) => l.searchKwRemoteCompactHistory,
-  );
-
   // 引擎参数 and its pages (drawn from the engine's schema).
   static final subagentDepth = SettingSpot(
     'subagent-depth',
@@ -1197,8 +1175,6 @@ final _rows = <SettingSpot>[
   Spots.pairComputer,
   Spots.addSshHost,
   Spots.remoteAutoConnect,
-  Spots.remoteCompactHistory,
-  Spots.remoteSessionBackup,
   Spots.subagentDepth,
   Spots.parallelCalls,
   Spots.commandTimeout,

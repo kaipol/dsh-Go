@@ -68,9 +68,8 @@ class HostChip extends ConsumerWidget {
   }
 }
 
-/// "切换主机": 本机, saved SSH hosts and the DSH Remote account's hosts, each
-/// with its state; picking one makes it active. [onManage] opens the remote
-/// page.
+/// "切换主机": 本机, saved SSH hosts and computers paired directly with DSH Go,
+/// each with its state. [onManage] opens the host-management page.
 Future<void> showHostSheet(BuildContext context, {required VoidCallback onManage}) {
   unawaited(ProviderScope.containerOf(context, listen: false).read(hostsProvider.notifier).ready);
   return showAppSheet<void>(context, isScrollControlled: true, builder: (sheet) => HostSheet(onManage: onManage));
@@ -88,9 +87,7 @@ class HostSheet extends ConsumerWidget {
     final ssh = ref.watch(hostsProvider.select((s) => s.ssh));
     final computers = ref.watch(computersProvider.select((s) => s.computers));
     final onThisComputer = ref.watch(thisHostPlaceProvider) != null;
-    final account = ref.watch(relayAccountProvider).value;
-
-    final relayHosts = account?.signedIn == true ? account!.hosts : const <RelayHost>[];
+    final hostCount = ssh.length + computers.length;
 
     Future<void> pick(HostRef host) async {
       if (host == active) {
@@ -158,40 +155,16 @@ class HostSheet extends ConsumerWidget {
                       active: active == HostRef.ssh(h.id),
                       onTap: () => pick(HostRef.ssh(h.id)),
                     ),
-                  for (final h in relayHosts)
-                    _HostRow(
-                      host: HostRef.relay(h.id, name: h.name),
-                      title: h.name,
-                      subtitle: h.platform == null
-                          ? l10n.remoteRemoteLabel
-                          : l10n.remoteRemotePlatform(RelayHost.platformLabel(h.platform!)),
-                      active: active == HostRef.relay(h.id),
-                      relay: h,
-                      onTap: () => pick(HostRef.relay(h.id, name: h.name)),
-                    ),
                 ],
               ),
-              if (relayHosts.length > 1)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset + 8, 0, SheetTitleBar.inset + 8, 12),
-                  child: Text(
-                    l10n.remoteRelaySwitchWarning,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: DshColors.of(context).textTertiary),
-                  ),
-                ),
-              const AgentBackendSection(),
               SheetGroup(
                 margin: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
                 children: [
                   SettingsTile(
-                    icon: ssh.isEmpty && relayHosts.isEmpty && computers.isEmpty ? AppIcons.add : AppIcons.configure,
+                    icon: hostCount == 0 ? AppIcons.add : AppIcons.configure,
                     tinted: false,
-                    title: ssh.isEmpty && relayHosts.isEmpty && computers.isEmpty
-                        ? l10n.remoteConnectComputer
-                        : l10n.remoteManageHosts,
-                    subtitle: ssh.isEmpty && relayHosts.isEmpty && computers.isEmpty
-                        ? l10n.remoteConnectionMethods
-                        : null,
+                    title: hostCount == 0 ? l10n.remoteConnectComputer : l10n.remoteManageHosts,
+                    subtitle: hostCount == 0 ? l10n.remoteConnectionMethods : null,
                     onTap: () {
                       Navigator.of(context).pop();
                       onManage();
@@ -215,7 +188,6 @@ class _HostRow extends ConsumerWidget {
     required this.subtitle,
     required this.active,
     required this.onTap,
-    this.relay,
   });
 
   final HostRef host;
@@ -223,19 +195,13 @@ class _HostRow extends ConsumerWidget {
   final String subtitle;
   final bool active;
   final VoidCallback onTap;
-  final RelayHost? relay;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    // Live state for 本机 and the active remote host; presence for relay
-    // hosts; nothing for idle SSH hosts (connecting just to show a dot
-    // would cost a login).
-    final HostStatusView? view = host.isLocal || active
-        ? watchHostStatus(ref, host)
-        : relay != null
-        ? HostStatusView.ofRelayHost(relay!)
-        : null;
+    // Live state for 本机 and the active remote host; idle SSH rows stay quiet
+    // rather than connecting just to show a dot.
+    final HostStatusView? view = host.isLocal || active ? watchHostStatus(ref, host) : null;
     return Semantics(
       key: ValueKey('host-row-${host.kind.name}-${host.id}'),
       selected: active,

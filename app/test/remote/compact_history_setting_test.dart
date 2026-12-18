@@ -36,16 +36,16 @@ void main() {
     expect(error.message, contains('重新加载'));
   });
 
-  test('restoring or toggling history preference does not recreate the live backend', () async {
+  test('restoring or toggling history preference does not enable the Relay backend', () async {
     SharedPreferences.setMockInitialValues({RemoteCompactHistoryController.prefsKey: true});
     final container = ProviderContainer(overrides: [secretStoreProvider.overrideWithValue(MemorySecretStore())]);
     addTearDown(container.dispose);
-    final backend = container.read(relayBackendProvider) as DshRemoteRelayBackend;
+    expect(container.read(relayBackendProvider), isA<UnavailableRelayBackend>());
     final preference = container.read(remoteCompactHistoryProvider.notifier);
     await preference.ready;
-    expect(backend.account.compactHistory, isTrue);
+    expect(container.read(remoteCompactHistoryProvider), isTrue);
     await preference.set(false);
-    expect(container.read(relayBackendProvider), same(backend));
-    expect(backend.account.compactHistory, isFalse);
+    expect(container.read(relayBackendProvider), isA<UnavailableRelayBackend>());
+    expect(container.read(remoteCompactHistoryProvider), isFalse);
   });
 }

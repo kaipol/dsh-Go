@@ -1,19 +1,18 @@
-// Goldens of the regrouped settings:
-// the whole hub on a tall phone, with values in its rows, and the pages it
-// gained — 个性化, 界面, 隐私与分享, 关于 DSH Go — light and dark.
+// Goldens of the regrouped settings: the pages — 个性化, 界面, 关于 DSH Go —
+// light and dark. The settings hub is covered by widget tests.
 //
 //   flutter test --update-goldens test/settings/settings_ia_golden_test.dart
 
 import 'package:dsh_app/runtime/guest_fs.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/account_state.dart';
-import 'package:dsh_app/state/balance_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/state/update_state.dart';
 import 'package:dsh_app/ui/settings/about_page.dart';
 import 'package:dsh_app/ui/settings/interface_page.dart';
 import 'package:dsh_app/ui/settings/personalization_page.dart';
+import 'package:dsh_app/ui/settings/index/spot_anchor.dart' show SpotKey;
 import 'package:dsh_app/ui/settings/settings_screen.dart';
 import 'package:dsh_app/update/version.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -23,7 +22,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../account/support.dart' show FixedAccount, sampleBalance, sampleProfile;
+import '../account/support.dart' show FixedAccount;
 import '../engine_settings/support.dart' as engine;
 import '../phone/support.dart' show FixedActiveHost, FixedHosts;
 import '../shell/golden_harness.dart';
@@ -46,40 +45,21 @@ List<Override> _local({bool autoApprove = false}) => [
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  // The whole hub at once: 完全权限 for new chats (warning), 后台运行 not yet
-  // allowed (warning), one saved SSH host.
-  for (final brightness in Brightness.values) {
-    final mode = brightness == Brightness.dark ? 'dark' : 'light';
-    testWidgets('settings_hub_full ($mode)', (tester) async {
-      await tester.runAsync(loadGoldenFonts);
-      tester.view.devicePixelRatio = 2;
-      tester.view.physicalSize = const Size(390 * 2, 2420 * 2);
-      tester.view.padding = const FakeViewPadding(top: 32 * 2, bottom: 24 * 2);
-      tester.view.viewPadding = const FakeViewPadding(top: 32 * 2, bottom: 24 * 2);
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        goldenApp(
-          home: ProviderScope(
-            overrides: [accountWalletBalanceProvider.overrideWithValue(sampleBalance)],
-            child: const SettingsScreen(),
-          ),
-          brightness: brightness,
-          overrides: [
-            ..._local(autoApprove: true),
-            batteryExemptProvider.overrideWith((ref) async => false),
-            accountProvider.overrideWith(
-              () => FixedAccount(
-                const AccountState(phase: AccountPhase.signedIn, connected: true, profile: sampleProfile),
-              ),
-            ),
-          ],
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/settings_hub_full_$mode.png'));
-    });
-  }
+  testWidgets('settings hub keeps diagnostics and removes Privacy and sharing', (tester) async {
+    await tester.pumpWidget(
+      goldenApp(
+        home: const SettingsScreen(),
+        overrides: [
+          ..._local(),
+          accountProvider.overrideWith(() => FixedAccount(const AccountState(phase: AccountPhase.signedOut))),
+        ],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const SpotKey('page:privacy')), findsNothing);
+    expect(find.byKey(const SpotKey('page:diagnostics')), findsOneWidget);
+  });
 
   goldenBoth(
     'personalization',

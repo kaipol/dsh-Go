@@ -323,6 +323,9 @@ export function apply(ctx, config) {
   // Its sessions and DSH's talk to each other (agents/peers.js); agent hosts elsewhere reach DSH through ask.json.
   const ask = createDshAsk(() => ctx.get('sessionController'));
   ctx.effect(() => () => ask.close(), 'dsh-go-bridge: ask_dsh');
+  // Companion sessions belong to their room and must not enter the DSH peer lifecycle.
+  const isCompanion = agent =>
+    ctx.get('agentPresets')?.presetForSession(agent.session) === 'dsh-go-companion-full';
   const agentHost = mountAgentHost(ctx, { skips: agent => isCompanion(agent) });
   const hostTerminals = mountHostTerminals(ctx);
   ctx.inject(['sessionController'], () => {

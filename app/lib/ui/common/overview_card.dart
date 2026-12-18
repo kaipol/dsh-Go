@@ -71,7 +71,7 @@ class OverviewCard extends StatefulWidget {
   final VoidCallback? onFooterTap;
   final EdgeInsetsGeometry margin;
 
-  /// Read for the top part instead of its texts (e.g. "DeepSeek 账号：雾蓝").
+  /// Read for the top part instead of its texts (e.g. "API Key：DeepSeek API Key").
   final String? semanticLabel;
 
   static const avatarSize = 52.0;

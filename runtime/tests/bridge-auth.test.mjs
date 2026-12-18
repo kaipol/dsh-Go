@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createServer} from 'node:http';
 import {connect} from 'node:net';
+import {chmodSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {test} from 'node:test';
 import {apply} from '../bridge/dsh-go-bridge/lib/index.js';
 
-async function fixture(t, {modern, late = false}) {
-  const dispose = [], consumers = [], provided = new Map();
+async function fixture(t, {modern, late = false, presetForSession} = {}) {
+  const dispose = [], consumers = [], provided = new Map(), handlers = new Map();
+  if (presetForSession) provided.set('agentPresets', { presetForSession });
   const peer = {principal: {kind: 'owner'}, signal: new AbortController().signal};
   let available = !late, server;
   const admit = req => req.headers.authorization === 'Bearer fixture' ? {peer} : {rejection: 401};
@@ -30,7 +34,12 @@ async function fixture(t, {modern, late = false}) {
   register('/fixture/public', 'anonymous');
   register('/fixture/denied', 'deny');
   const ctx = {
-    webServer, logger: {warn() {}}, on() {},
+    webServer, logger: {warn() {}},
+    on(name, handler) {
+      const list = handlers.get(name) ?? handlers.set(name, []).get(name);
+      list.push(handler);
+      return () => list.splice(list.indexOf(handler), 1);
+    },
     provide(name, value) { provided.set(name, value); },
     get(name) {
       if (name === 'webServer') return webServer;
@@ -84,6 +93,9 @@ async function fixture(t, {modern, late = false}) {
       available = present;
       if (present) consumers.forEach(fn => fn(ctx));
     },
+    emit(name, value) {
+      for (const handler of handlers.get(name) ?? []) handler(value);
+    },
     async upgrade() {
       const socket = connect(server.address().port, '127.0.0.1');
       t.after(() => socket.destroy());
@@ -95,6 +107,39 @@ async function fixture(t, {modern, late = false}) {
     },
   };
 }
+
+test('agent peer wiring skips companion sessions without breaking ordinary creation', async t => {
+  const bin = mkdtempSync(join(tmpdir(), 'dsh-go-agent-test-'));
+  const codex = join(bin, 'codex');
+  writeFileSync(codex, '');
+  chmodSync(codex, 0o755);
+  const oldPath = process.env.PATH;
+  process.env.PATH = bin;
+  t.after(() => {
+    if (oldPath === undefined) delete process.env.PATH;
+    else process.env.PATH = oldPath;
+    rmSync(bin, {recursive: true, force: true});
+  });
+  const seen = [];
+  const f = await fixture(t, {
+    modern: true,
+    presetForSession: session => {
+      seen.push(session.header.preset);
+      return session.header.preset === 'companion' ? 'dsh-go-companion-full' : 'ordinary';
+    },
+  });
+  const registered = [];
+  const agent = preset => ({
+    session: { id: preset, header: { cwd: '/work', origin: 'user', preset } },
+    status: 'idle',
+    ctx: { plugin(plugin) { registered.push(plugin.name); } },
+  });
+
+  assert.doesNotThrow(() => f.emit('agent/created', { agent: agent('ordinary') }));
+  assert.doesNotThrow(() => f.emit('agent/created', { agent: agent('companion') }));
+  assert.deepEqual(seen, ['ordinary', 'companion']);
+  assert.deepEqual(registered, ['dsh-go-peers']);
+});
 
 for (const late of [false, true]) test(`native route policy retains Peer and anonymous routes, late=${late}`, async t => {
   const host = await fixture(t, {modern: true, late});

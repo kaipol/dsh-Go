@@ -2,8 +2,7 @@
 
 import 'package:dsh_app/links/page_links.dart';
 import 'package:dsh_app/l10n/l10n.dart';
-import 'package:dsh_app/remote/relay/dsh_remote_backend.dart';
-import 'package:dsh_app/remote/relay/webrtc_peer.dart';
+import 'package:dsh_app/remote/relay/relay_backend.dart';
 import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
@@ -113,7 +112,7 @@ void main() {
   group('settings hub', () {
     testWidgets('phone control, background and system access', (tester) async {
       await _pump(tester, const SettingsScreen());
-      for (final id in ['page:phone', 'page:background', 'page:systemAccess', 'page:webSearch', 'page:privacy']) {
+      for (final id in ['page:phone', 'page:background', 'page:systemAccess', 'page:webSearch']) {
         expect(find.byKey(SpotKey(id)), findsOneWidget, reason: id);
       }
     });
@@ -334,11 +333,9 @@ void main() {
     });
   });
 
-  test('the remote backend and its account try the direct connection first', () {
+  test('the Android build disables the Relay backend', () {
     final container = ProviderContainer(overrides: [secretStoreProvider.overrideWithValue(MemorySecretStore())]);
     addTearDown(container.dispose);
-    final relay = container.read(relayBackendProvider) as DshRemoteRelayBackend;
-    expect(relay.peerConnector, flutterPeerConnector);
-    expect(relay.account.peerConnector, flutterPeerConnector);
+    expect(container.read(relayBackendProvider), isA<UnavailableRelayBackend>());
   });
 }

@@ -20,7 +20,7 @@ flowchart TB
         Entry["启动与首页: main.dart -> app.dart -> RootGate -> HomeShell / WebHome"]
         UI["界面层: app/lib/ui/ (按功能域分目录) · app/lib/ui/fx/ 着色器动效 · app/lib/ui/theme/ 设计系统"]
         Domain["状态与领域层: state/ · agents/ · phone/ · plugins/ · speech/ · attachments/ · update/ · ui_config/"]
-        Pkgs["纯 Dart 包: dsh_client (RPC/Mux/Transcript) · dsh_remote (SSH/Relay/WebRTC/Noise) · dartssh2"]
+        Pkgs["纯 Dart 包: dsh_client (RPC/Mux/Transcript) · dsh_remote (PairLink/SSH/Relay/WebRTC/Noise) · dartssh2"]
         Entry --> UI --> Domain --> Pkgs
     end
 
@@ -42,7 +42,7 @@ flowchart TB
 
     subgraph Cloud["云端与外部生态"]
         Worker["Cloudflare Worker (services/share-worker/): APK Beta/更新下载 · 插件市场"]
-        Eco["Remote Relay/TURN · 插件市场 (market/) · 官网 (site/)"]
+        Eco["Relay/TURN infrastructure (shared contract; disabled in Android UI) · 插件市场 (market/) · 官网 (site/)"]
     end
 
     Domain <--> Ch
@@ -73,7 +73,7 @@ flowchart TB
 | `app/lib/` | Flutter 共享界面、状态与业务领域（Dart） | `app/lib/main.dart`、`app/lib/app.dart`、`app/lib/ui/`、`app/lib/state/` |
 | `app/android/` | Android Kotlin 原生宿主、PRoot/引擎管理、手机操控、入站附件、TTS与自更新 | `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/DshFlutterEngine.kt`、`app/android/app/build.gradle.kts` |
 | `packages/dsh_client/` | 纯 Dart DSH Web API 客户端（连接/RPC/mux/事件/各域 API/Transcript） | `packages/dsh_client/lib/dsh_client.dart` |
-| `packages/dsh_remote/` | 远程传输栈（账号、Relay WS、WebRTC、Noise IK、`RemoteTunnelCarrier`、备份、远程 WebUI） | `packages/dsh_remote/lib/dsh_remote.dart` |
+| `packages/dsh_remote/` | 共享远程传输栈（电脑 Gateway PairLink、Relay WS、WebRTC、Noise IK、`RemoteTunnelCarrier`）；本 Android 构建禁用 Relay UI 与后端装配 | `packages/dsh_remote/lib/dsh_remote.dart` |
 | `packages/dartssh2/` | vendored SSH 客户端与压缩补丁 | `packages/dartssh2/VENDORED.md` |
 | `runtime/` | DSH 运行时构建、锁定依赖、直启/引导、tawcroot、补丁测试 | `runtime/build-runtime.sh`、`runtime/lib/rtbuild.py`、`runtime/locks/`、`runtime/tawcroot/` |
 | `runtime/patches/` | Android 上游 DSH 补丁链（唯一应用顺序 + 双哈希锁 + Android targetSets） | `runtime/patches/series`、`runtime/patches/pins.json` |
@@ -108,8 +108,8 @@ flowchart LR
     Host["hosts_state.dart (ActiveHostController)"] --> Conn["connection_state.dart (_connectionForHost)"]
     Conn -->|本机| Local["127.0.0.1 token -> cookie (DshHttpCarrier)"]
     Conn -->|SSH| SSH["dartssh2 本地转发 (DshHttpCarrier)"]
-    Conn -->|Relay| Relay["dsh_remote: Relay WS + WebRTC + Noise IK (RemoteTunnelCarrier)"]
-    Local & SSH & Relay --> Carrier["统一 DshCarrier -> DshClient"]
+    Conn -->|电脑 Gateway PairLink| Computer["packages/dsh_remote: Gateway/Noise carrier"]
+    Local & SSH & Computer --> Carrier["统一 DshCarrier -> DshClient"]
     Carrier -->|POST /api/session/prompt| RPC["DshRpc (unary)"]
     Carrier -->|WS /api/remote.mux $events| Mux["DshMux -> watch() -> ChatTranscript -> ChatState -> ChatRowsCache"]
 ```
@@ -127,12 +127,10 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
    - *`ui.json` 现状*：`app/lib/ui_config/` 解析完整，当前主要消费点为 `theme.mode`、`composer.quickActions`、`hide.pluginCapsule`、`plugins.seats`（改 parser 前先搜 provider 消费者；源文件 `app/tool/ui_skill/schema.json` 经 `python3 app/tool/ui_skill_sync.py` 生成技能，须与 `app/lib/ui_config/ui_config_schema.dart` 同步）。
 3. **手机操控与 Root Shell**：引擎的 `phone` MCP 服务通过 Android `dsh/phone` 通道运行。`android_shell` 使用 Shizuku / 自连 ADB；Root Shell 是独立的 `shell` 工具，经 `su -c` 执行且每条命令都需原生确认。Root Shell 的启用、ORIGINAL/GUARDED/FULL 模式、命令目录策略、共享存储授权、历史与停止状态也走 `dsh/phone` 方法，不是独立 MethodChannel。FULL 的直接命令文本与路径检查仅为尽力策略；脚本、解释器与辅助程序可能绕过文本硬拒绝或路径检查，它不是文件系统沙箱。
    - Android caller 扩展按运行时 manifest 的 `dsh-mcp-client.diff`（兼容旧 caller 补丁名）启用，再与 MCP 服务端协商。工具批次捕获 Agent/turn，PTC 嵌套调用保留父目标和取消信号；仅未确认的 run-end 请求可重试，已接纳工具调用不重放。对应 `runtime/tests/phone-caller-context.test.mjs`、`runtime/tests/phone-caller-batch.mjs`。
-4. **多主机与远程传输流**：`app/lib/state/hosts_state.dart` + `app/lib/state/connection_state.dart` 统一收口到 `activeConnectionProvider`。登录、设备身份与刷新留在账号主站；`RemoteAccount` 校验 Host 后按目标发现网关，控制 WS 和 TURN 凭据走同一入口。精确迁移提示先于旧租约恢复，旧站仍可使用主站。
-   - **隧道调用**：`packages/dsh_remote/lib/src/carrier/remote_endpoints.dart` 分开一次调用、订阅与允许重读的端点。只有明确只读请求在 Host 响应超限后可重读；附件先选会话回执或工作区路径，结果未知不切路重传。大消息按 Noise 会话协商，文件二进制读、下载和 1 MiB 分块分别判断能力。
+4. **多主机与远程传输流**：Android UI 提供本机、SSH 与 DSH Go 电脑 Gateway 配对；`HostKind.relay` 与 Relay 账户状态保留为共享兼容契约，但 `relayBackendProvider` 使用 `UnavailableRelayBackend`，旧持久化 Relay 主机恢复到默认主机。`app/lib/state/hosts_state.dart` + `app/lib/state/connection_state.dart` 统一收口到 `activeConnectionProvider`。
+   - **隧道调用**：共享 `packages/dsh_remote/lib/src/carrier/remote_endpoints.dart` 按一次调用、订阅与允许重读的端点区分 Relay 隧道请求。只有明确只读请求在 Host 响应超限后可重读；附件结果未知不切路重传。此 Relay 传输在当前 Android UI 中不可选。
    - **会话**：`listSessions()` 保留全量；`app/lib/state/session_list_refresh.dart` 在缺事件时仅前台可见且就绪的列表补读。`app/lib/state/chat_compaction.dart` 以原请求 ID 恢复普通 `/compact`，取得操作 ID 后只查状态或主动取消。
-   - **备份与网页**：`RemoteSessionTransfer` 通过 `session.transfer.*` 导入，`app/lib/remote/session_backup/backup_store.dart` 加密保存成功或待核对的部分结果。`RemoteDshWeb` 使用当前 Noise 的 `dsh.web.open` 分配的 HTTPS 根地址，`app/lib/ui/remote/remote_web/` 按协议、主机与端口同源换票和导航；票据禁入 URL、日志或持久化。
-   - **已登录设备**：`packages/dsh_client/lib/src/device_hub_api.dart` 通过 `deviceHub/list`、`deviceHub/requestLogout` 与 `deviceHub/presence` 读取设备、请求各凭据签发者注销和订阅在线状态；同一 API 经 HTTP 或 `RemoteTunnelCarrier` 传输。端点缺失或远程隧道明确返回 `METHOD_NOT_ALLOWED` 时隐藏设备能力，本机/直连的同码错误以及权限、临时错误保持可见；注销不乐观删除行，未知结果及响应过大均不自动重放。取消订阅直接关闭本次逻辑流，重连由调用方决定。
-5. **朗读、媒体与本地引擎生命周期**：
+   - **Relay 专属服务**：账号设备、会话备份与经 Relay 的 DSH Web 实现保留在共享包中，但本 Android 构建没有这些 UI 入口；新功能入口以源码和测试为准。5. **朗读、媒体与本地引擎生命周期**：
    - 朗读：`app/lib/speech/read_aloud.dart` 与 `app/lib/speech/speech_audio.dart` 使用 Android 原生 `dsh/speech`（`SpeechPlugin.kt`）；语音输入和通话功能已移除。
    - 媒体生成：`runtime/media/dsh-media/` ↔ `app/lib/state/media_generation.dart`。
    - **本地引擎唯一事实源在 Android 原生层**（`RuntimeController.kt`）；Dart `app/lib/runtime/runtime_state.dart` 仅镜像 `dsh/runtime/events`。Android 分层升级由 `RuntimeInstaller.kt` + `EngineUpgrade.kt`（`ENGINE_PATHS` 须与 `runtime/lib/rtbuild.py` 一致）事务替换引擎层并保留用户 `/root`。
@@ -187,7 +185,7 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
 | **失败回合继续接口** | 界面读取 `ChatState.conversationContinuation` 或 `SessionPanels.conversationContinuation` | `app/lib/state/chat_state.dart`、`app/lib/state/session_detail_state.dart`、`app/lib/state/session_control_stream.dart` | `packages/dsh_client/lib/src/conversation_continuation_api.dart`、`packages/dsh_client/lib/src/models.dart` | baseline 缺键清除；delta 缺键保留；control cut 失效清资格；不以旧 follow 快照覆盖实时值 | `(cd packages/dsh_client && dart test test/conversation_continuation_test.dart)`；`(cd app && flutter test test/chat/conversation_continuation_state_test.dart)` |
 | **本地引擎与 Android 生命周期** | `app/lib/ui/engine/engine_screen.dart`、`app/lib/ui/onboarding/`、`app/lib/ui/safe_mode/` | `app/lib/runtime/runtime_state.dart`、`app/lib/runtime/runtime_bridge.dart`、`app/lib/runtime/local_paths.dart`、`app/lib/state/engine_control.dart`、`app/lib/state/android_features.dart` | `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/runtime/` + `runtime/build-runtime.sh` | 新补丁必入 `runtime/patches/pins.json` `targetSets`；生命周期身份不匹配后的显式放弃由已观察事件前缀见证跨冷启保留，不映射旧调用或重放工具 | `python3 -I runtime/tests/test_patch_dsh.py` |
 | **重启恢复决定** | 恢复提示入口接入 | Host 全局恢复报告 | `packages/dsh_client/lib/src/session_auto_resume_api.dart` | `sessionAutoResume/watch` 全量视图，`decide` 接收会话决定与旧运行回执；不重放决定 | `(cd packages/dsh_client && dart test test/session_auto_resume_api_test.dart)` |
-| **远程主机、备份与远程 WebUI** | `app/lib/ui/remote/remote_screen.dart`、`app/lib/ui/remote/session_backup_page.dart`、`app/lib/ui/remote/remote_web/`、`app/lib/ui/web/dsh_web_launcher.dart` | `app/lib/state/hosts_state.dart`、`app/lib/state/connection_state.dart`、`app/lib/state/session_backup_state.dart`、`app/lib/state/remote_web_state.dart`、`app/lib/remote/` | `packages/dsh_remote/`、`packages/dartssh2/`、`app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/remote/` | 新增远程端点先核 `harnessRemoteAllowlist`；访问票据禁落盘/禁进 URL | `(cd packages/dsh_remote && dart test)` + `(cd app && flutter test test/remote/ test/remote_web/)` |
+| **远程主机与电脑配对** | `app/lib/ui/remote/remote_screen.dart`、`app/lib/ui/remote/pairing_page.dart`、`app/lib/ui/remote/ssh_host_form.dart` | `app/lib/state/hosts_state.dart`、`app/lib/state/computers_state.dart`、`app/lib/state/remote_pairing_state.dart`、`app/lib/state/connection_state.dart` | `packages/dsh_remote/`（Gateway PairLink）与 `packages/dartssh2/` | PairLink 以公钥身份配对；Relay UI/backend 当前不可用 | `(cd packages/dsh_remote && dart test)` + `(cd app && flutter test test/remote/pairing_test.dart test/remote/remote_widgets_test.dart)` |
 | **手机操控与系统操作** | `app/lib/ui/phone/phone_control_screen.dart`、`app/lib/ui/phone/dnd_mode_page.dart` | `app/lib/state/phone_state.dart`、`app/lib/state/phone_skills_state.dart`、`app/lib/state/phone_operator_state.dart`、`app/lib/phone/` | `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/` | 必须过 `SafetyGate`/任务授权；桌面单测不可替代真机 | `(cd app && flutter test test/phone/)` + `(cd app/android && gradle :app:testArm64DebugUnitTest)` + 真机验收 |
 | **Root Shell（Android）** | `app/lib/ui/phone/root_shell_page.dart`（手机操控下独立设置页） | `app/lib/phone/root_shell_channel.dart`、Android `app/android/app/src/main/kotlin/io/github/ccch1mneyyy/dsh_app/phone/rootshell/` | `PhoneToolCatalog.ROOT_SHELL = "shell"` 由 `PhonePlugin` 提供；控制方法复用 `dsh/phone`：`rootShellStatus`、`configureRootShell*`、`rootShellClearHistory`、`rootShellStop` | 每条 `su -c` 命令均需原生确认；FULL 直接命令检查仅尽力，脚本/解释器可绕过文本拒绝和路径检查，不是文件系统沙箱 | `(cd app && flutter test test/phone/root_shell_channel_test.dart test/phone/root_shell_page_test.dart)` + `(cd app/android && gradle :app:testArm64DebugUnitTest --tests '*RootShell*')` |
 | **市场与原生插件协议** | `app/lib/ui/plugins/plugins_screen.dart`、`app/lib/ui/plugins/market_tab.dart`、`app/lib/ui/plugins/engagement_widgets.dart`、`app/lib/ui/plugins/islands/`、`app/lib/ui/plugins/seats/`、`app/lib/ui/chat/dsh_ui/dsh_ui.dart`、`app/lib/ui/cordis/` | `app/lib/state/plugins_state.dart`、`app/lib/state/plugins/`、`app/lib/state/plugin_config/`、`app/lib/plugins/native/`、`app/lib/plugins/seams/` | `runtime/bridge/dsh-go-bridge/lib/native/`、`runtime/bridge/dsh-go-bridge/lib/plugin-config.js`、`sdk/plugin-kit/`、`market/`、`services/share-worker/src/market.ts` | 改 SDK/桥/视图后跑 §4 生成链；`sdk/plugin-kit` 同步插件技能 | `(cd sdk/plugin-kit && npm test)` + `node --test runtime/tests/*native*.test.mjs` + `(cd market && npm test)` |

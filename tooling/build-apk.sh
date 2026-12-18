@@ -19,7 +19,7 @@
 #   --keep-daemon                    leave the Gradle daemon running afterwards
 #   --beta                           embed the beta channel token (internal builds only)
 #   --side                           test build that installs next to the released app
-#                                    (package ...dsh_app.test, named DSH Go 测试, own data)
+#                                    (package ...dsh_app.test, named DSH Go, own data)
 #   --run                            preview track that installs next to DSH Go and updates
 #                                    only from its own feed (package ...dsh_app.run, named DSH Run)
 #   --dry-run                        print what would run

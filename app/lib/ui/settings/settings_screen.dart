@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/agent_backend_state.dart';
-import '../../state/account_state.dart';
 import '../../state/ask_ai.dart' show askAiAvailableProvider;
 import '../../state/balance_state.dart';
 import '../../runtime/local_footprint.dart';
@@ -21,7 +20,6 @@ import '../../state/settings_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../../state/update_state.dart';
 import '../account/account_page.dart';
-import '../account/account_widgets.dart';
 import '../chat/balance_widgets.dart' show formatMoney;
 import '../common/ask_ai.dart';
 import '../common/overview_card.dart';
@@ -58,7 +56,6 @@ import 'language_tile.dart';
 import 'notification_settings.dart';
 import 'performance_page.dart';
 import 'personalization_page.dart';
-import 'privacy_page.dart';
 import 'search/settings_search_page.dart';
 import 'settings_widgets.dart';
 import 'system_access_page.dart';
@@ -74,8 +71,8 @@ abstract final class SettingsHues {
   static const help = 7;
 }
 
-/// Settings hub: search, the overview card (account, balance, engine), then
-/// six groups by what people come to do — AI, 能力, 外观, 通用, 主机, 帮助与
+/// Settings hub: search, an API Key overview with balance and engine status,
+/// then six groups by what people come to do — AI, 能力, 外观, 通用, 主机, 帮助与
 /// 关于. Every row that opens a page says
 /// where it stands; nothing here loosens a safeguard or deletes anything:
 /// those live on their own pages.
@@ -259,12 +256,6 @@ class SettingsScreen extends ConsumerWidget {
               spot: SettingsIndex.entry(SettingsPageId.systemAccess),
               onTap: () => _push(context, const SystemAccessPage()),
             ),
-            SettingsTile(
-              icon: AppIcons.privacy,
-              tint: SettingsHues.general,
-              spot: SettingsIndex.entry(SettingsPageId.privacy),
-              onTap: () => _push(context, const PrivacyPage()),
-            ),
           ],
         ),
         SettingsSection(
@@ -356,10 +347,9 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// The hub's overview card: who is paying (DeepSeek account or API Key) and
-/// the balance, with the engine's state underneath. The card opens 账号, the
-/// engine line opens 引擎. With no runtime on this phone and a remote host in
-/// use there is nothing here to sign in to: the card shows that host and
+/// The hub's overview card: API Key status and balance, with the engine's state
+/// underneath. It opens API Key management; the engine line opens 引擎. With no
+/// runtime on this phone and a remote host in use, the card shows that host and
 /// opens 远程主机.
 class SettingsOverview extends ConsumerStatefulWidget {
   const SettingsOverview({super.key});
@@ -383,22 +373,18 @@ class _SettingsOverviewState extends ConsumerState<SettingsOverview> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final account = ref.watch(accountProvider);
     final settings = ref.watch(settingsProvider);
     final balance = ref.watch(balanceProvider);
-    final wallets = ref.watch(accountWalletBalanceProvider);
     final runtime = ref.watch(localRuntimeProvider);
     final engine = EngineStatusView.of(runtime);
     final colors = DshColors.of(context);
     final active = ref.watch(activeHostProvider);
     final remoteOnly = runtime.status.runtimeMissing && !active.isLocal;
 
-    // The account's wallets when signed in; otherwise the key's balance.
-    final money = account.signedIn && wallets != null ? balanceFromAccount(wallets) : balance.balance;
-    final low = !account.signedIn && balance.isLow;
+    final money = settings.hasApiKey ? balance.balance : null;
     final balanceLine = money == null
         ? null
-        : low
+        : balance.isLow
         ? l10n.hubSettingsBalanceLow(formatMoney(money))
         : l10n.hubSettingsBalance(formatMoney(money));
 
@@ -407,46 +393,32 @@ class _SettingsOverviewState extends ConsumerState<SettingsOverview> {
     final String subtitle;
     var warn = false;
     var mono = false;
-    // Set when the card shows the remote host: its link state.
     String? hostLink;
-    switch (account.phase) {
-      case AccountPhase.signedIn:
-        leading = AccountAvatar(profile: account.profile, size: OverviewCard.avatarSize);
-        title = account.profile?.displayName ?? l10n.hubSettingsAccount;
-        subtitle = balanceLine ?? account.profile?.contact ?? l10n.commonSignedIn;
-      case AccountPhase.signingIn:
-        leading = const OverviewGlyph(AppIcons.apiKey);
-        title = l10n.hubSettingsAccount;
-        subtitle = l10n.hubSettingsSigningIn;
-      case _ when remoteOnly:
-        final link = HostStatusView.ofLink(ref.watch(hostLinkStatusProvider(active)).value ?? HostLinkStatus.idle);
-        leading = OverviewGlyph(hostKindIcon(active.kind), tint: hostKindTint(active.kind));
-        title = ref.watch(hostNameProvider(active)) ?? l10n.commonRemoteHost;
-        subtitle = [l10n.commonRemoteHost, link.label].join(' · ');
-        warn = link.tone == StatusTone.error || link.tone == StatusTone.warn;
-        hostLink = link.label;
-      case _ when settings.hasApiKey:
-        leading = const OverviewGlyph(AppIcons.apiKey);
-        title = l10n.hubSettingsApiKey;
-        if (balance.status == BalanceStatus.invalidKey) {
-          subtitle = l10n.hubSettingsInvalidKey;
-          warn = true;
-        } else {
-          subtitle = balanceLine ?? maskApiKey(settings.apiKey);
-          mono = balanceLine == null;
-          warn = low;
-        }
-      case AccountPhase.unsupported:
-        leading = const OverviewGlyph(AppIcons.apiKey);
-        title = l10n.hubSettingsNoApiKey;
-        subtitle = l10n.hubSettingsApiKeyHint;
-      case AccountPhase.signedOut || AccountPhase.unknown:
-        leading = const OverviewGlyph(AppIcons.apiKey);
-        title = l10n.hubSettingsSignInAccount;
-        subtitle = l10n.hubSettingsOrApiKey;
+    if (remoteOnly) {
+      final link = HostStatusView.ofLink(ref.watch(hostLinkStatusProvider(active)).value ?? HostLinkStatus.idle);
+      leading = OverviewGlyph(hostKindIcon(active.kind), tint: hostKindTint(active.kind));
+      title = ref.watch(hostNameProvider(active)) ?? l10n.commonRemoteHost;
+      subtitle = [l10n.commonRemoteHost, link.label].join(' · ');
+      warn = link.tone == StatusTone.error || link.tone == StatusTone.warn;
+      hostLink = link.label;
+    } else if (settings.hasApiKey) {
+      leading = const OverviewGlyph(AppIcons.apiKey);
+      title = l10n.hubSettingsApiKey;
+      if (balance.status == BalanceStatus.invalidKey) {
+        subtitle = l10n.hubSettingsInvalidKey;
+        warn = true;
+      } else {
+        subtitle = balanceLine ?? maskApiKey(settings.apiKey);
+        mono = balanceLine == null;
+        warn = balance.isLow;
+      }
+    } else {
+      leading = const OverviewGlyph(AppIcons.apiKey);
+      title = l10n.hubSettingsNoApiKey;
+      subtitle = l10n.hubSettingsApiKeyHint;
     }
     final dsh = runtime.status.dshVersion;
-    // The card is 账号's way in (its title is whoever is signed in).
+    // This card opens API Key management; its title can instead be a remote host.
     return SpotAnchor(
       spot: SettingsIndex.entry(SettingsPageId.account),
       child: OverviewCard(

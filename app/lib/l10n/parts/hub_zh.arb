@@ -211,7 +211,7 @@
       }
     }
   },
-  "hubSettingsAccountSemantics": "账号：{title}，{subtitle}",
+  "hubSettingsAccountSemantics": "API Key：{title}，{subtitle}",
   "@hubSettingsAccountSemantics": {
     "placeholders": {
       "title": {
@@ -287,8 +287,6 @@
   "hubPersonalizationAboutYou": "关于你",
   "hubPersonalizationReplies": "回答",
   "hubPersonalizationWorkStyle": "工作方式",
-  "hubPrivacy": "隐私与分享",
-  "hubPrivacySharing": "分享",
   "hubInterfaceHome": "首页",
   "hubInterfaceWebHint": "DSH 官方网页版",
   "hubInterfaceOpenWeb": "打开网页版",

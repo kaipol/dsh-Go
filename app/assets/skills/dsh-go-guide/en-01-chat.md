@@ -23,14 +23,14 @@ Tap the plus button next to the composer and choose **Photos**, **Take photo** o
 
 You can also choose DSH Go in another Android app’s share sheet to bring text, images or files into a new chat draft. Check the draft and attachments before sending.
 
-- On DSH Remote, **File** appears when the host's Remote plugin supports uploads. The normal 200 MB per-file attachment limit applies, while the host checks its plugin version and network path (Relay/TURN typically allow up to 20 MB). Files upload in chunks to the current chat's working folder and auto-rename on collision without overwriting; if an upload fails, the message is not sent. Older hosts accept images only — update their Remote plugin and reconnect.
+- On a remote host, **File** appears when the host supports uploads. Transfer limits depend on the host and connection path. Files upload in chunks to the current chat's working folder and auto-rename on collision without overwriting; if an upload fails, the message is not sent.
 - If the current model can't view images, they're sent to the AI as files. Switch to a vision-capable model to let the AI see them.
 
 Tap an image to view it full screen: pinch to zoom up to 8x, or double-tap to zoom to 2.5x and double-tap again to fit. Swipe left or right through images in the same attachment group, reply or tool output; tool image reads also preview inline in the chat stream, with thumbnail strips on folded tool groups and turn summaries. Workspace and web images in a reply form separate groups; while zoomed in, dragging pans instead of swiping. Save and the long-press menu apply to the current picture.
 
 ## Read aloud
 
-Under each reply there is a **Read aloud** key: tap to hear the reply, tap again to stop. Code blocks, tables and raw URLs are skipped. DeepSeek's voice is used by default (billed to your signed-in DeepSeek account, or the API key in Settings when signed out).
+Under each reply there is a **Read aloud** key: tap to hear the reply, tap again to stop. Code blocks, tables and raw URLs are skipped. DeepSeek's voice uses the API key configured in Settings.
 
 <!-- nav: commonSettings,voiceSettingsTitle,speechVoiceTitle -->
 `Settings › Read aloud › Reading voice` · [Open](dshgo://open/voice-reading)

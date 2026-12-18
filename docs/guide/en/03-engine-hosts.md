@@ -26,9 +26,9 @@ You can add DSH to this phone anytime: tap **Install runtime** on the engine pag
 - **Logs**: the engine's live output.
 - **Background running** and **Diagnostics**: see [FAQ](11-faq.md).
 
-## Resume after restart and account notices
+## Resume after restart and host notices
 
-If a host restarted while chats were running, an **After the restart** banner appears at the top once reconnected: tap **Resume all** or **Details** to pick which interrupted chats to continue (unselected ones are left stopped). Important DeepSeek account or host notices also appear in a notice card at the top of the shell.
+If a host restarted while chats were running, an **After the restart** banner appears at the top once reconnected: tap **Resume all** or **Details** to pick which interrupted chats to continue (unselected ones are left stopped). Important host notices also appear in a notice card at the top of the shell.
 
 ## Updates and installed tools
 
@@ -116,56 +116,6 @@ Managed mode refuses to replace a live instance whose start command differs or l
 
 To change or delete a host, tap **Edit** next to it to open **Edit host**; **Delete this host** is at the bottom. Deleting removes only the settings, password, key and launch token saved on this phone; DSH and chats on the host stay.
 
-## DSH Remote
+## Pair a DSH Go computer
 
-No network setup, end-to-end encrypted. Good for computers on another network.
-
-1. Install the remote plugin in the host's DSH and sign in.
-2. On the remote hosts page, choose the same sign-in provider you used on that host, for example “Continue with GitHub”, and sign in with the same account. If the page lists no providers and shows only **Sign in in browser**, tap that button.
-3. Select an online host. On first connection, check that the identity fingerprint matches the one the host's remote plugin shows, then tap **Trust and connect**.
-
-Once signed in, the account sits at the top of the remote hosts page, with **Sign out** beside it; its hosts are listed below. The host list refreshes each time you open the page, or tap the refresh button at the top right. Tapping an offline host checks again and tells you if it's still offline.
-
-When the server supports it, you can also choose **Pair a computer**: sign in to DeepSeek in the app, paste the pairing link from the computer’s Remote plugin, check the computer fingerprint, then enter the verification code as prompted.
-
-Connections automatically try LAN / P2P, then TURN, and finally Relay without a direct-connection switch. Each path requires compatible server and Host support. Tap the route label on the connection card or beside a Host to see the actual route, connection time, available round-trip latency and fallback reason. WebRTC routes also show the selected ICE candidates' phone/Host IPv4 or IPv6 and UDP or TCP, never raw IP addresses. Unmeasured or unconfirmed values are not presented as known results.
-
-<!-- nav: commonSettings,commonRemoteHost,remoteCompactHistory -->
-`Settings › Remote host › Compact history`
-
-**Compact history** is off by default. Supporting DSH Remote Hosts summarize historical tool arguments and output to reduce history transfer; message text, live replies, approvals and original Host records stay unchanged. Switch to another host (or this phone) and back, or restart the app, to apply. The current client and its automatic reconnects retain their original mode to avoid mixing cached history. After turning it off, select the host again and reopen the chat to load full history. Older Hosts continue sending full history; SSH is unaffected.
-
-DSH Remote connects to one host at a time; switching disconnects the previous one. Over DSH Remote: older plugins accept images only while newer ones support chunked file uploads (see [Chat](01-chat.md)), plugins can only be turned on or off, and DS Bot and chat log export aren't available. Conversation backups use a separate session-transfer capability, not chat log export.
-
-### Signed-in devices
-
-<!-- nav: commonSettings,commonRemoteHost -->
-`Settings › Remote host` · [Open](dshgo://open/remote)
-
-On supported hosts, tap **Signed-in devices** to view phones, desktops, and browsers that have signed in to this host (including the current device, online status, and last sign-in time) and remotely **Sign out** any device you don't recognize.
-
-## Conversation backups and restore
-
-<!-- nav: commonSettings,commonRemoteHost,backupTitle -->
-`Settings › Remote host › Conversation backups`
-
-Connect the source Remote host, select a workspace and either one conversation or **Entire workspace**, then tap **Back up to phone**. Switch to the target host, reopen this page, choose an existing target workspace and tap a local backup to restore. Export and import are checked independently against each host; older plugins without the respective capability are identified.
-
-Files and the catalog are encrypted in app-private storage, with the key protected by system secret storage. Uninstalling the app or clearing app data loses these backups. Only complete entries whose length and SHA-256 match are published; interrupting a batch keeps completed entries. Every restore creates a new full snapshot without merging later messages. Attachments, workspace source files and cross-session relationships are excluded.
-
-If a commit disconnects or its outcome is unclear, **Restores to check** keeps the pending record. Connect to the original target with the original Remote device identity and tap **Check**. The server retains results for about five minutes; if unknown, inspect the target first. The app never automatically imports again. After checking, you can acknowledge and clear the pending record; another import may create a duplicate. If history was restored but not attached to the workspace, find the shown conversation ID instead of importing again. Deleting a local backup never deletes conversations on hosts.
-
-Remote currently connects to one host at a time, so copying uses backup-to-phone followed by switching and restoring, rather than simultaneous host-to-host forwarding.
-
-## Open DSH Web on a Remote host
-
-<!-- nav: commonSettings,hubSettingsInterface,hubInterfaceOpenWeb -->
-`Settings › Interface › Open the web app`
-
-Once a DSH Remote host is connected, open DSH Web once from here or tap **Web** in All features. To make Web your default interface, see [Web mode](05-web.md). The host needs DS Harness Remote plugin 0.6.6 or later with DSH Web running. The app explains any missing requirements and opens the Web home page without another sign-in.
-
-DSH Web travels through the Remote server's web tunnel: the phone reaches the tunnel over HTTPS, but the tunnel decrypts the traffic before passing it to the host, so this part isn't end-to-end encrypted. Native conversations still use the end-to-end encrypted connection; if that matters, use the native interface or connect to that computer over SSH.
-
-The first load obtains a one-use access grant over the current paired connection; ordinary refresh does not reuse it. Closing the page, disconnecting or switching hosts requests an end to this access. If that request cannot be delivered, access expires according to the server's validity period. If the page fails or expires, tap **Retry** on it. If the connection dropped there is no Retry: reconnect the host, close the page and open DSH Web again; in Web mode it reopens by itself once the host reconnects. Self-hosted tunnel domains must be included in trusted app configuration beforehand.
-
-If the page says the service is busy, wait a little before tapping **Retry**. Reconnect the host if the connection dropped; the app does not retry automatically.
+On the computer, generate and copy its pairing link in DSH Go. On the phone, open **Remote host** and tap **Pair a computer**, paste the link, check the computer name and addresses, then confirm. Pairing gives this phone access to that computer's agents; pair only your own computer.

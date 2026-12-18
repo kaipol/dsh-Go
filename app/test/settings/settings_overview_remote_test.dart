@@ -1,6 +1,6 @@
 // The settings hub's overview card on a phone without the on-device runtime
-// that works through a remote host: nothing here to sign in to, so the card
-// shows the host instead of 「登录 DeepSeek 账号 / 或填写 API Key」.
+// that works through a remote host: the host remains the entry, rather than
+// offering local API Key setup.
 //
 //   flutter test --update-goldens test/settings/settings_overview_remote_test.dart
 
@@ -83,15 +83,18 @@ void main() {
     expect(find.text('远程主机 · 连接失败'), findsOneWidget);
   });
 
-  testWidgets('no runtime, still on 本机: sign-in as before', (tester) async {
+  testWidgets('no runtime, on 本机: API Key setup without account sign-in', (tester) async {
     await _pump(tester, _overrides(host: HostRef.local));
-    expect(find.text('登录 DeepSeek 账号'), findsOneWidget);
+    expect(find.text('未设置 API Key'), findsOneWidget);
+    expect(find.text('填写 Key 后即可对话'), findsOneWidget);
+    expect(find.text('登录 DeepSeek 账号'), findsNothing);
     expect(find.text('实验室服务器'), findsNothing);
   });
 
-  testWidgets('runtime installed, remote host: sign-in as before', (tester) async {
+  testWidgets('runtime installed: the overview offers API Key, not account sign-in', (tester) async {
     await _pump(tester, _overrides(runtime: runningStatus));
-    expect(find.text('登录 DeepSeek 账号'), findsOneWidget);
+    expect(find.text('未设置 API Key'), findsOneWidget);
+    expect(find.text('登录 DeepSeek 账号'), findsNothing);
     expect(find.text('实验室服务器'), findsNothing);
   });
 

@@ -82,6 +82,15 @@ void main() {
     });
   }
 
+  test('a persisted Relay host is not restored', () async {
+    seed(const HostRef.relay('mac'));
+    final c = container();
+    await loaded(c);
+    expect(c.read(activeHostProvider), HostRef.local);
+    expect(c.read(activeConnectionProvider).value, isNull);
+    expect(relay.connected, isEmpty);
+  });
+
   for (final enabled in [null, true]) {
     test('startup restore preserves existing behavior when preference is $enabled', () async {
       seed(HostRef.ssh(sampleSsh.id), autoConnect: enabled);

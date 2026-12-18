@@ -13,7 +13,7 @@ Tap **Search settings** at the top and type a name or everyday phrase in English
 
 ## Top card
 
-The top card shows your DeepSeek account or API key and balance; tap it to open your account ([Open](dshgo://open/account)). The bottom line shows the local engine state and opens its page. If no local runtime is installed, you aren't signed in, and a remote host is active, the card shows that host instead.
+The top card shows your DeepSeek API key status and balance; tap it to manage the key ([Open](dshgo://open/account)). The bottom line shows the local engine state and opens its page. If no local runtime is installed and a remote host is active, the card shows that host instead.
 
 ## AI
 

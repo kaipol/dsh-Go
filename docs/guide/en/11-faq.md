@@ -68,14 +68,11 @@ Drag the bar to the left, center or right at any height, drag it off a side edge
 
 ## A plugin is installed but doesn't show up
 
-Ensure the plugin is enabled and restart the engine if prompted. Native UI requires the dsh-go bridge (built into the local engine, usually absent on remote hosts, and not shown over DSH Remote); also check whether a display slot was turned off in the plugin's details. Panels without native UI appear under Plugins in All features; see [Plugins](08-plugins.md).
+Ensure the plugin is enabled and restart the engine if prompted. Native UI requires the dsh-go bridge on the host: it is built into the local engine and depends on the remote host's installation. Also check whether a display slot was turned off in the plugin's details. Panels without native UI appear under Plugins in All features; see [Plugins](08-plugins.md).
 
 ## What the app sends
 
-<!-- nav: commonSettings,hubPrivacy -->
-`Settings › Privacy and sharing` · [Open](dshgo://open/privacy)
-
-- Even when the engine runs on this phone, model requests go to the provider you choose. Phone control may also send relevant screen content and recognized text to that model. Check prompts and attachments before sending.
+- When the engine runs on this phone, model requests go to the provider you choose. Phone control may also send relevant screen content and recognized text to that model. Check prompts and attachments before sending.
 
 ## The guide doesn't match what I see
 

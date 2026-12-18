@@ -443,12 +443,12 @@ void main() {
       expect(state.signedIn, isFalse);
     });
 
-    test('default backend is dsh_remote: available, signed out with an empty store', () async {
+    test('default backend is unavailable in this build', () async {
       final c = ProviderContainer(overrides: [secretStoreProvider.overrideWithValue(secrets)]);
       addTearDown(c.dispose);
-      expect(c.read(relayBackendProvider), isA<DshRemoteRelayBackend>());
+      expect(c.read(relayBackendProvider), isA<UnavailableRelayBackend>());
       final state = await c.read(relayAccountProvider.future);
-      expect(state.available, isTrue);
+      expect(state.available, isFalse);
       expect(state.server, 'dsh.r2049.cn');
       expect(state.signedIn, isFalse);
     });

@@ -39,22 +39,22 @@ Android requires matching signatures. Early test builds or local debug builds ma
 
 ### How do I connect to a remote host?
 
-- Enable SSH and install `@deepseek-ai/dsh` on the host. DSH Go can manage startup or connect to an existing instance.
-- DSH Remote supports account sign-in or QR pairing without manual port forwarding. Native chats use end-to-end encryption. When you open [DSH Web on a Remote host](docs/guide/en/03-engine-hosts.md#open-dsh-web-on-a-remote-host), the web tunnel decrypts and forwards traffic. That part of the connection lacks end-to-end encryption.
+- Remote hosts can use SSH; DSH Go can manage startup or connect to an existing instance.
+- Computers can also pair directly from DSH Go using a pairing link. This build has no DSH Remote account or Relay host entry.
 
 ### What if the engine stops in the background or notifications don’t arrive?
 
-Follow **Settings › Background running** to check battery optimization, the persistent notification and locking the app in Recents. Silent audio and background location protection are off by default and can increase battery use. Location protection never stores or sends coordinates. A separate service maintains remote connections.
+Follow **Settings › Background running** to check battery optimization, the persistent notification and locking the app in Recents. Silent audio and background location protection are off by default and can increase battery use. Location protection never stores or sends coordinates. Remote-host alerts require the app running and connected.
 
 ### What if messages won’t send, replies stall or the engine fails to start?
 
-1. Check the host status at the bottom of the chat list. Inspect local engine logs or follow the prompts to reconnect or sign in to a remote host. Check your API key or add a provider under **Choose model**.
+1. Check the host status at the bottom of the chat list. Inspect local engine logs or follow the prompts to reconnect to a remote host. Check your API key or add a provider under **Choose model**.
 2. After repeated startup failures, the default behavior is to enter Safe mode and skip plugins. Try disabling third-party plugins and restarting, or restore the last working configuration. **Reset and uninstall both erase local data.** Try other steps first.
 3. Export a diagnostics bundle from **Settings › Diagnostics** or tap **Let the AI read diagnostics**. Manually review and redact sensitive information before sending anything to others. See [Troubleshooting](docs/guide/en/11-faq.md).
 
 ### Can I use other models and custom MCP servers?
 
-You can use a DeepSeek account, an API key or an OpenAI- or Anthropic-compatible provider. In **Connectors & MCP**, configure servers or import them from Codex or Claude Code. See [Models and providers](docs/guide/en/02-models.md) and [Plugins](docs/guide/en/08-plugins.md).
+You can use a DeepSeek API key or an OpenAI- or Anthropic-compatible provider. In **Connectors & MCP**, configure servers or import them from Codex or Claude Code. See [Models and providers](docs/guide/en/02-models.md) and [Plugins](docs/guide/en/08-plugins.md).
 
 ## Build from source
 

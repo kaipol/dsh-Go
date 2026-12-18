@@ -32,7 +32,6 @@ import 'package:dsh_app/ui/settings/notification_settings.dart';
 import 'package:dsh_app/ui/settings/interface_page.dart';
 import 'package:dsh_app/ui/settings/performance_page.dart';
 import 'package:dsh_app/ui/settings/personalization_page.dart';
-import 'package:dsh_app/ui/settings/privacy_page.dart';
 import 'package:dsh_app/ui/settings/settings_screen.dart';
 import 'package:dsh_app/ui/settings/index/spots.dart';
 import 'package:dsh_app/ui/settings/settings_widgets.dart';
@@ -397,9 +396,6 @@ void main() {
     });
     testWidgets('界面', (tester) async {
       await _check(tester, SettingsPageId.interface, () => pumpEngine(tester, const InterfacePage()));
-    });
-    testWidgets('隐私与分享', (tester) async {
-      await _check(tester, SettingsPageId.privacy, () => pumpEngine(tester, const PrivacyPage()));
     });
   });
 }

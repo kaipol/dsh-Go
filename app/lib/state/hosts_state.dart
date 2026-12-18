@@ -8,9 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/l10n.dart';
 import '../remote/link_status.dart';
 import '../remote/relay/dsh_remote_backend.dart';
-import 'app_info.dart';
 import '../remote/relay/relay_backend.dart';
-import '../remote/relay/webrtc_peer.dart';
 import '../remote/secret_store.dart';
 import '../remote/ssh/ssh_host_config.dart';
 import '../remote/ssh/ssh_transport.dart';
@@ -378,8 +376,10 @@ class ActiveHostController extends Notifier<HostRef> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final restored = HostRef.decode(prefs.getString(prefsKey), ref.read(defaultHostProvider));
+      // Old Relay selections have no active UI in this build.
+      final active = restored.kind == HostKind.relay ? ref.read(defaultHostProvider) : restored;
       final autoConnect = prefs.getBool(RemoteAutoConnectController.prefsKey) ?? true;
-      if (!_touched && owner.mounted && autoConnect) state = restored;
+      if (!_touched && owner.mounted && autoConnect) state = active;
     } catch (_) {
       // No preferences backend (tests): stay on 本机.
     }
@@ -517,32 +517,9 @@ const defaultRelayServer = 'https://dsh.r2049.cn';
 
 final relayServerProvider = NotifierProvider<RelayServerController, String?>(RelayServerController.new);
 
-/// The relay client (`packages/dsh_remote`) for the chosen server. Tests
-/// override with a fake; [UnavailableRelayBackend] turns the native relay off.
-final relayBackendProvider = Provider<RelayBackend>((ref) {
-  final history = ref.read(remoteCompactHistoryProvider.notifier);
-  final backend = DshRemoteRelayBackend(
-    secrets: ref.watch(secretStoreProvider),
-    serverUrl: ref.watch(relayServerProvider),
-    clientVersion: AppInfo.version.split('+').first,
-    peerConnector: flutterPeerConnector,
-    loadCompactHistory: () async {
-      await history.ready;
-      return ref.read(remoteCompactHistoryProvider);
-    },
-  );
-  ref.listen<bool>(
-    remoteCompactHistoryProvider,
-    (_, enabled) => backend.compactHistory = enabled,
-    fireImmediately: true,
-  );
-  // The old default-off preference no longer controls automatic transport selection.
-  unawaited(
-    SharedPreferences.getInstance().then((prefs) => prefs.remove('remote_direct_p2p')).catchError((_) => false),
-  );
-  ref.onDispose(() => unawaited(backend.close()));
-  return backend;
-});
+/// DSH Remote Relay is disabled in this Android build. Keep the shared link
+/// contract so old state and injected tests resolve to a stable unavailable result.
+final relayBackendProvider = Provider<RelayBackend>((ref) => const UnavailableRelayBackend());
 
 /// Opens the login page in a Custom Tab with the external browser as backup.
 /// Google sign-in refuses embedded WebViews.
