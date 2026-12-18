@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
@@ -222,6 +223,7 @@ object LiveActivity {
     private const val REFRESH_MS = 4 * 60_000L
     private const val TIMEOUT_MS = 10 * 60_000L
     private const val ENDING_TIMEOUT_MS = 15_000L
+    private const val APPROVAL_TIMEOUT_MS = 20_000L
     private const val ISLAND_TTL_MS = 60_000L
 
     /** Vendors whose SystemUI draws promoted notifications in a hardware island even before promotion is toggled on. */
@@ -238,6 +240,8 @@ object LiveActivity {
 
     @Volatile private var app: Context? = null
     @Volatile private var agent: LiveContent? = null
+    @Volatile private var forceNext = false
+    @Volatile private var lastPromotable: Boolean? = null
 
     // Live thread only.
     private var shown: LiveContent? = null
@@ -279,7 +283,7 @@ object LiveActivity {
     }
 
     /** Updates are owned by Dart; phone activity is read locally when changed. */
-    fun update(context: Context, enabled: Boolean, agent: LiveContent?) {
+    fun update(context: Context, enabled: Boolean, agent: LiveContent?, forceRefresh: Boolean = false) {
         val ctx = attach(context)
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getBoolean(K_ENABLED, true) != enabled) prefs.edit().putBoolean(K_ENABLED, enabled).apply()
@@ -302,7 +306,7 @@ object LiveActivity {
     }
 
     /** Something it shows changed: post the latest within [MIN_GAP_MS] of the last post. Any thread. */
-    fun refresh(context: Context) {
+    fun refresh(context: Context, immediate: Boolean = false) {
         attach(context)
         handler.removeCallbacks(applyNow)
         val wait = throttleDelayMs(postedAt, SystemClock.elapsedRealtime(), MIN_GAP_MS, immediate)
@@ -661,9 +665,15 @@ object LiveActivity {
         color: Int,
     ) {
         val nm = nm(ctx)
-        ensureChannel(ctx, nm)
-        val color = ThemeAccent.notificationColor(ctx)
+        ensureChannel(ctx, nm, localeOverride = c.locale)
         val picture = phoneIcon?.takeIf { it.first == c.iconApp }?.second
+        val bodyText = if (processingApproval) {
+            AppStrings.getForLocale(ctx, c.locale, R.string.notify_action_processing)
+        } else {
+            c.text
+        }
+        val badgeSubText = if (processingApproval) null else liveBadgeSubText(c.badgeCount, locked)
+        val expandedBody = formatLiveExpandedBody(bodyText, c.badgeCount, locked, processingApproval)
         val builder = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_dsh)
             .setColor(color)
@@ -704,10 +714,50 @@ object LiveActivity {
             val key = "${XiaomiFocus.ACTION_PREFIX}${focusActions.size}"
             focusActions.add(XiaomiFocus.ActionRef(key, plainTitle) to action)
         }
+        when {
+            c.kind == LiveContent.Kind.PHONE && c.phoneTaskId != null -> {
+                val pause = PendingIntent.getService(
+                    ctx, ID + 1, DshService.phonePauseIntent(ctx, c.phoneTaskId, !c.phonePaused),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                val pauseLabel = AppStrings.getForLocale(ctx, c.locale, if (c.phonePaused) R.string.live_phone_resume else R.string.live_phone_pause)
+                registerAction(pauseLabel, Notification.Action.Builder(null, PhoneNotificationMarker.label(pauseLabel), pause).build())
+                val stop = PendingIntent.getService(
+                    ctx, ID, DshService.phoneStopIntent(ctx, c.phoneTaskId),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                val stopLabel = AppStrings.getForLocale(ctx, c.locale, R.string.service_stop_phone)
+                registerAction(stopLabel, Notification.Action.Builder(null, PhoneNotificationMarker.label(stopLabel), stop).build())
+            }
+            c.canStop -> {
+                val stopLabel = AppStrings.getForLocale(ctx, c.locale, R.string.overlay_stop)
+                registerAction(stopLabel, Notification.Action.Builder(null, PhoneNotificationMarker.label(stopLabel), liveStopIntent(ctx, c.host!!, c.sessionId!!)).build())
+            }
+            c.canApprove && !locked && !processingApproval -> {
+                val declineLabel = c.declineLabel ?: AppStrings.getForLocale(ctx, c.locale, R.string.notify_decline)
+                val approveLabel = c.approveLabel ?: AppStrings.getForLocale(ctx, c.locale, R.string.notify_allow_once)
+                for ((index, pair) in listOf(declineLabel to "rejected", approveLabel to "allowed-once").withIndex()) {
+                    val (label, decision) = pair
+                    val action = Notification.Action.Builder(
+                        null,
+                        PhoneNotificationMarker.label(label),
+                        liveApprovalIntent(ctx, c, decision, ID + 4 + index),
+                    )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) action.setAuthenticationRequired(true)
+                    registerAction(label, action.build())
+                }
+            }
+        }
         val icon = picture?.let(android.graphics.drawable.Icon::createWithBitmap)
             ?: android.graphics.drawable.Icon.createWithResource(ctx, R.mipmap.ic_launcher)
-        XiaomiFocus.apply(ctx, builder, c, icon)
-        nm.notify(ID, builder.build())
+        XiaomiFocus.apply(ctx, builder, c, icon, locked = locked, actions = focusActions)
+        val notification = builder.build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            lastPromotable = runCatching {
+                Notification::class.java.getMethod("hasPromotableCharacteristics").invoke(notification) as? Boolean
+            }.getOrNull()
+        }
+        nm.notify(ID, notification)
     }
 
     /** The lock screen's version when it hides sensitive content: no title, no line. */
@@ -734,6 +784,74 @@ object LiveActivity {
             ctx, ID, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+    }
+
+    private fun liveStopIntent(ctx: Context, host: String, sessionId: String): PendingIntent {
+        val intent = Intent(ctx, NotifyActionReceiver::class.java)
+            .setAction(ACTION_LIVE_STOP)
+            .setData(
+                Uri.Builder().scheme("dsh-notify").authority("live-stop")
+                    .appendQueryParameter("host", host)
+                    .appendQueryParameter("session", sessionId)
+                    .build(),
+            )
+            .putExtra("host", host)
+            .putExtra("sessionId", sessionId)
+        return PendingIntent.getBroadcast(ctx, ID + 3, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun liveApprovalIntent(ctx: Context, c: LiveContent, decision: String, requestCode: Int): PendingIntent {
+        val requestId = c.requestId!!
+        val host = c.host!!
+        val sessionId = c.sessionId!!
+        val group = c.notifyGroup() ?: LiveContent.groupFor(host, sessionId)
+        val intent = Intent(ctx, NotifyActionReceiver::class.java)
+            .setAction(ACTION_LIVE_APPROVAL)
+            .setData(
+                Uri.Builder().scheme("dsh-notify").authority("live-approval")
+                    .appendPath(requestId)
+                    .appendPath(decision)
+                    .build(),
+            )
+            .putExtra("host", host)
+            .putExtra("sessionId", sessionId)
+            .putExtra("requestId", requestId)
+            .putExtra("group", group)
+            .putExtra("decision", decision)
+        return PendingIntent.getBroadcast(ctx, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun watchUnlock(ctx: Context) {
+        synchronized(unlockLock) {
+            if (unlockReceiver != null) return
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    val appCtx = context.applicationContext
+                    unwatchUnlock(appCtx)
+                    forceNext = true
+                    refresh(appCtx, immediate = true)
+                }
+            }
+            val filter = IntentFilter(Intent.ACTION_USER_PRESENT)
+            val registered = runCatching {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    ctx.applicationContext.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+                } else {
+                    @Suppress("UnspecifiedRegisterReceiverFlag")
+                    ctx.applicationContext.registerReceiver(receiver, filter)
+                }
+            }.isSuccess
+            if (registered) unlockReceiver = receiver
+        }
+    }
+
+    private fun unwatchUnlock(ctx: Context) {
+        val receiver = synchronized(unlockLock) {
+            val current = unlockReceiver
+            unlockReceiver = null
+            current
+        } ?: return
+        runCatching { ctx.applicationContext.unregisterReceiver(receiver) }
     }
 
     private fun ensureChannel(ctx: Context, nm: NotificationManager) {
