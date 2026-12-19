@@ -5,7 +5,6 @@
 import 'dart:convert';
 
 import 'package:dsh_app/remote/link_status.dart';
-import 'package:dsh_app/remote/relay/dsh_remote_backend.dart';
 import 'package:dsh_app/remote/relay/relay_backend.dart';
 import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/remote/ssh/ssh_link.dart';
@@ -110,6 +109,13 @@ void main() {
       expect(sampleSsh.copyWith(compression: false).connectionKey, isNot(sampleSsh.connectionKey));
       expect(config.toJson().containsKey('attachToken'), isFalse);
       expect(SshHostConfig.fromJson({...config.toJson(), 'remotePort': 0}), isNull);
+    });
+
+    test('agents-only mode round-trips without requiring remotePort or attachToken', () {
+      final config = sampleSsh.copyWith(dshMode: SshDshMode.none, remotePort: 0);
+      expect(SshHostConfig.fromJson(config.toJson())?.dshMode, SshDshMode.none);
+      expect(config.connectionKey, isNot(sampleSsh.connectionKey));
+      expect(config.connectionKey, isNot(sampleSsh.copyWith(dshMode: SshDshMode.attachOnly).connectionKey));
     });
 
     test('moving to another machine forgets the pinned key; renaming does not', () {

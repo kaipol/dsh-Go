@@ -47,7 +47,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shows version, updates, licenses and author links in both locales', (tester) async {
+  testWidgets('shows version, updates, licenses and author links in every locale', (tester) async {
     for (final locale in AppLocale.supported) {
       await pump(tester, locale: locale);
       expect(find.text('1.0.2 (42)'), findsOneWidget);

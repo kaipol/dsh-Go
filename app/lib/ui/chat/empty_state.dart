@@ -391,7 +391,7 @@ class ChatEmptyState extends StatelessWidget {
                   padding: EdgeInsets.only(top: compact ? 14 : 24),
                   child: _CollapsibleSuggestions(
                     editorial: editorial,
-                    label: AppLocale.isEnglish ? 'Quick start' : '快速上手',
+                    label: AppLocale.usesEnglishFallback ? 'Quick start' : '快速上手',
                     child: _suggestionsBlock(order, tipList, editorial),
                   ),
                 )
@@ -416,19 +416,22 @@ class ChatEmptyState extends StatelessWidget {
     DshThemeStyle themeStyle,
     ThemeEmptyStateSpec emptySpec, {
     bool compact = false,
+    bool hideWhaleTail = false,
   }) {
     final scheme = theme.colorScheme;
     final scale = emptySpec.heroScale;
-    Widget badge() => DecoratedBox(
-      decoration: ShapeDecoration(
-        color: scheme.primaryContainer,
-        shape: themeStyle.pack == null ? AppShape.card : themeStyle.cardShape(),
-      ),
-      child: Padding(
-        padding: EdgeInsets.all((compact ? 8 : 10) * scale),
-        child: WhaleTail(still: true, height: (compact ? 20 : 26) * scale, color: scheme.primary),
-      ),
-    );
+    Widget badge() => hideWhaleTail
+        ? const SizedBox.shrink()
+        : DecoratedBox(
+            decoration: ShapeDecoration(
+              color: scheme.primaryContainer,
+              shape: themeStyle.pack == null ? AppShape.card : themeStyle.cardShape(),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all((compact ? 8 : 10) * scale),
+              child: WhaleTail(still: true, height: (compact ? 20 : 26) * scale, color: scheme.primary),
+            ),
+          );
     final glyph = emptySpec.heroGlyph;
     // Display type carries the pack's heading font, weight and tracking.
     TextStyle glyphStyle(double size, Color color) =>

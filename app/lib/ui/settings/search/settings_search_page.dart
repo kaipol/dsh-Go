@@ -245,9 +245,10 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
 /// Catalog or language changes rebuild the index; query edits do not.
 /// Older plugin titles use AppLocale.current even when passed a locale.
 final _searchIndexProvider = Provider.autoDispose.family<SettingsSearchIndex, String>(
-  (ref, _) => SettingsSearchIndex(
+  (ref, key) => SettingsSearchIndex(
     spots: [...SettingsIndex.spots, ...ref.watch(_pluginSpotsProvider)],
     features: ref.watch(featureSectionsProvider),
+    active: AppLocale.lookup(Locale(key.split(RegExp(r'[-_]')).first)),
     zh: lookupL10n(AppLocale.zhCN),
     en: lookupL10n(AppLocale.en),
   ),

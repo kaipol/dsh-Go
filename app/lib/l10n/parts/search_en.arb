@@ -62,6 +62,7 @@
   "searchKwNotifyFailed": "error,failed,stopped",
   "searchKwNotifyApproval": "approval,waiting for you",
   "searchKwNotifyQuestion": "question,asks you",
+  "searchKwNotifyLive": "dynamic island,live update,live activity,status bar chip,now bar,live alerts,lock screen progress",
   "searchKwNotifySystem": "sound,banner,lock screen,system",
   "searchKwPhoneConfirm": "don't ask,confirm,always ask,no confirmation",
   "searchKwPhoneAutoCollapse": "floating bar,collapse,bubble",
@@ -114,5 +115,5 @@
   "searchKwPluginsMarket": "plugin market,install plugins,marketplace",
   "searchKwQuickPanel": "swipe,left swipe,shortcuts,gesture,quick panel,quick access",
   "searchKwAgents": "agents,Claude,Codex,Antigravity,agy,external agent,agent sign-in,permission mode",
-  "searchKwNotifyLive": "dynamic island,live update,live activity,status bar chip,now bar,live alerts,lock screen progress"
+  "searchKwAgentChannels": "custom channel,third-party channel,relay,aggregator,API key,official sign-in,OAuth,local gateway,switch channel"
 }

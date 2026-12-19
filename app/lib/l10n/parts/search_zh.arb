@@ -62,6 +62,7 @@
   "searchKwNotifyFailed": "出错提醒,失败",
   "searchKwNotifyApproval": "审批提醒,确认提醒",
   "searchKwNotifyQuestion": "提问提醒",
+  "searchKwNotifyLive": "灵动岛,实时活动,流体云,超级岛,原子岛,胶囊,状态栏进度,锁屏进度",
   "searchKwNotifySystem": "声音,横幅,锁屏,系统通知",
   "searchKwPhoneConfirm": "别问我,免确认,每次都询问,始终免确认,确认",
   "searchKwPhoneAutoCollapse": "悬浮条,收起,悬浮球",
@@ -114,5 +115,5 @@
   "searchKwPluginsMarket": "插件市场,安装插件,市场,获取插件",
   "searchKwQuickPanel": "左滑,快捷入口,手势,滑动,目录,自定义目录,快捷,常用入口",
   "searchKwAgents": "Agent,Claude,Codex,Antigravity,agy,外部 Agent,登录 Agent,权限模式,跳过权限",
-  "searchKwNotifyLive": "灵动岛,实时活动,流体云,超级岛,原子岛,胶囊,状态栏进度,锁屏进度"
+  "searchKwAgentChannels": "自定义渠道,第三方渠道,第三方中转,中转站,聚合站,API Key,官方登录,OAuth,本地网关,切换渠道"
 }

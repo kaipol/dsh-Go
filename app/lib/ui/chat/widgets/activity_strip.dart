@@ -10,6 +10,7 @@ import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../../state/chat_state.dart';
 import '../../../state/run_pulse.dart';
+import '../../../ui_config/ui_config.dart' show UiHideItem, uiHiddenProvider;
 import '../../common/fluid_bits.dart';
 import '../../common/text_shimmer.dart';
 import '../../theme/app_icons.dart';
@@ -34,13 +35,17 @@ class ActivityStripSlot extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final hideStrip = ref.watch(uiHiddenProvider(UiHideItem.activityStrip));
+    final showTokens = !ref.watch(uiHiddenProvider(UiHideItem.tokenCount));
     final activity = ref.watch(runActivityProvider(sessionId));
     final pulse = ref.watch(runPulseProvider(sessionId));
     return ListenableBuilder(
       listenable: pulse,
       builder: (context, _) {
         final compacting = pulse.compactingSince;
-        final shown = compacting != null ? compactionActivity(ref.read(chatProvider(sessionId)), compacting) : activity;
+        final shown = hideStrip
+            ? null
+            : (compacting != null ? compactionActivity(ref.read(chatProvider(sessionId)), compacting) : activity);
         return ActivityStripRise(
           activity: shown,
           // 等你时最慢的一档(0),不停下。
@@ -48,6 +53,7 @@ class ActivityStripSlot extends ConsumerWidget {
           tokensPerSecond: () => pulse.tokensPerSecond,
           onTap: onTap,
           todoProgress: todoProgress,
+          showTokens: showTokens,
         );
       },
     );
@@ -69,6 +75,7 @@ class ActivityStripRise extends StatefulWidget {
     this.tokensPerSecond,
     this.onTap,
     this.todoProgress = true,
+    this.showTokens = true,
     this.operatingSystem,
   });
 
@@ -82,6 +89,9 @@ class ActivityStripRise extends StatefulWidget {
 
   /// See [ActivityStrip.todoProgress].
   final bool todoProgress;
+
+  /// See [ActivityStrip.showTokens].
+  final bool showTokens;
   final String? operatingSystem;
 
   @override
@@ -154,6 +164,7 @@ class _ActivityStripRiseState extends State<ActivityStripRise> with SingleTicker
             tokensPerSecond: widget.tokensPerSecond,
             onTap: shown == null ? null : widget.onTap,
             todoProgress: widget.todoProgress,
+            showTokens: widget.showTokens,
           ),
         ),
       ),
@@ -162,7 +173,14 @@ class _ActivityStripRiseState extends State<ActivityStripRise> with SingleTicker
 }
 
 class ActivityStrip extends StatefulWidget {
-  const ActivityStrip({super.key, required this.activity, this.tokensPerSecond, this.onTap, this.todoProgress = true});
+  const ActivityStrip({
+    super.key,
+    required this.activity,
+    this.tokensPerSecond,
+    this.onTap,
+    this.todoProgress = true,
+    this.showTokens = true,
+  });
 
   final RunActivity activity;
 
@@ -173,6 +191,9 @@ class ActivityStrip extends StatefulWidget {
   /// 右端的待办进度;聊天页上方有待办条时关掉,免得说两遍。
   final bool todoProgress;
 
+
+  /// Whether long-press stats include token speed (`ui.json` `hide: ["tokenCount"]`).
+  final bool showTokens;
   /// 长按后统计显示多久。
   static const statsFor = Duration(seconds: 4);
 
@@ -233,7 +254,9 @@ class _ActivityStripState extends State<ActivityStrip> {
                     builder: (context, elapsed) => _Line(
                       activity: a,
                       elapsed: elapsed,
-                      stats: _statsTimer == null ? null : _stats(a, widget.tokensPerSecond?.call() ?? 0),
+                      stats: _statsTimer == null
+                          ? null
+                          : _stats(a, widget.tokensPerSecond?.call() ?? 0, showTokens: widget.showTokens),
                     ),
                   ),
                 ),
@@ -255,11 +278,14 @@ class _ActivityStripState extends State<ActivityStrip> {
   }
 
   /// 长按的那几秒:这一步多久了 + 估算的出字速度。
-  static String _stats(RunActivity a, double tps) {
+  static String? _stats(RunActivity a, double tps, {bool showTokens = true}) {
     final since = a.since;
     final step = since == null ? null : formatClock(LiveElapsed.elapsedSince(since, a.skew));
-    final speed = tps >= 1 ? appL10n.chatTokensPerSecond(tps.round()) : appL10n.chatNoTokensStreaming;
-    return [if (step != null) appL10n.chatCurrentStep(step), speed].join(' · ');
+    final speed = showTokens
+        ? (tps >= 1 ? appL10n.chatTokensPerSecond(tps.round()) : appL10n.chatNoTokensStreaming)
+        : null;
+    final parts = [if (step != null) appL10n.chatCurrentStep(step), ?speed];
+    return parts.isEmpty ? null : parts.join(' · ');
   }
 }
 

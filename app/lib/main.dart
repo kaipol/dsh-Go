@@ -10,6 +10,8 @@ import 'dev/frame_probe.dart';
 import 'diagnostics/app_error_log.dart';
 import 'feel/feel.dart';
 import 'launch/launch_state.dart';
+import 'state/agent_backend_state.dart' show AgentBackendChoiceController;
+import 'state/hosts_state.dart' show HostRef;
 import 'state/locale_state.dart';
 import 'ui/common/third_party_licenses.dart';
 import 'ui/fx/metal/metal_shader.dart';
@@ -25,7 +27,13 @@ Future<void> _startApp() async {
   appErrorCapture.install();
   // The first frame is already in the chosen language (设置 → 语言), and is the launch
   // window's own picture (启动画面, lib/launch/launch_state.dart).
-  await Future.wait([AppLanguageController.load(), LaunchController.begin()]);
+  // Preload language, launch frame, and startup agent so frame 1 enters the
+  // configured engine directly without flashing DSH.
+  await Future.wait([
+    AppLanguageController.load(),
+    LaunchController.begin(),
+    AgentBackendChoiceController.preload(defaultHost: HostRef.local),
+  ]);
   // MIT / OFL notices must ship with the APK, not just the sources.
   // 声音与触感: the stored choices and the launch sound first; the remaining 16 WAVs
   // and shader warmups defer until after the first frame / launch settles.

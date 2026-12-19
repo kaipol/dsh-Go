@@ -121,7 +121,10 @@ class AppearancePage extends ConsumerWidget {
           children: [SpotAnchor(spot: Spots.wallpaper, child: const WallpaperSection())],
         ),
         if (includeThemePacks)
-          SettingsSection(title: AppLocale.isEnglish ? 'Theme Packs' : '主题包', children: const [ThemePacksSection()]),
+          SettingsSection(
+            title: AppLocale.usesEnglishFallback ? 'Theme Packs' : '主题包',
+            children: const [ThemePacksSection()],
+          ),
       ],
     );
   }

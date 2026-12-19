@@ -5,7 +5,6 @@ import '../../l10n/l10n.dart';
 import '../../state/onboarding_state.dart';
 import '../providers/provider_form_page.dart';
 import '../theme/app_icons.dart';
-import '../theme/theme.dart';
 import 'api_key_page.dart';
 import 'onboarding_scaffold.dart';
 

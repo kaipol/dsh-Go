@@ -6,11 +6,8 @@
   "remotePairSubtitle": "免注册 Remote 账号，不传 DeepSeek 密码或登录凭据",
   "remotePairNeedsDeepSeek": "先登录 DeepSeek 账号",
   "remotePairNeedsDeepSeekBody": "请先在 DSH Go 登录 DeepSeek 账号。\n\n配对只附带账号 ID 来标记这台手机，不传密码、Cookie 或 Token。",
-  "remotePairInputHint": "粘贴从电脑复制的配对码或链接，再继续。",
-  "remotePairInputLabel": "配对码或链接",
   "remotePairPasteLink": "从剪贴板粘贴",
   "remotePairPasteEmpty": "剪贴板里没有配对码或链接",
-  "remotePairSubmit": "继续",
   "remotePairReading": "正在读取配对信息…",
   "remotePairConfirmTitle": "要连接这台电脑吗？",
   "remotePairComputer": "电脑",
@@ -59,7 +56,6 @@
     }
   },
   "remotePairSwitchServer": "切换服务器并继续",
-  "remotePairPasteAgain": "重新粘贴配对链接",
   "remotePairErrInvalidCode": "这不是有效的 DSH Go 配对码或链接",
   "remotePairErrOtherServer": "这个配对码来自另一个 Remote 服务器",
   "remotePairErrUnsupported": "这个 Remote 服务器还不支持配对",
@@ -81,5 +77,9 @@
       }
     }
   },
-  "remotePairErrPinSave": "已配对，但电脑指纹保存失败。请重新获取配对链接后再试"
+  "remotePairErrPinSave": "已配对，但电脑指纹保存失败。请重新获取配对链接后再试",
+  "remotePairInputHint": "粘贴从电脑复制的配对码或链接，再继续。",
+  "remotePairInputLabel": "配对码或链接",
+  "remotePairSubmit": "继续",
+  "remotePairPasteAgain": "重新粘贴配对链接"
 }

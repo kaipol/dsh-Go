@@ -44,7 +44,7 @@ final livePushProvider = Provider<LivePush>((ref) {
   return LivePush(
     enabled: enabled,
     activity: enabled ? ref.watch(liveActivityProvider) : null,
-    locale: AppLocale.isEnglish ? 'en' : 'zh',
+    locale: AppLocale.current.languageCode,
     accentArgb: ref.watch(accentProvider).seed.toARGB32(),
   );
 });

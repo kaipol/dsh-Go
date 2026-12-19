@@ -305,7 +305,9 @@ Future<PickedAttachments> _readAttachmentFiles(
       continue;
     }
     final attachment = DraftAttachment(name: file.name, bytes: bytes.takeBytes(), mediaType: mediaType);
-    final issue = attachmentProblem(attachment) ?? attachmentBudgetProblem(usedBytes, attachment);
+    final issue = attachment.size == 0
+        ? appL10n.stateAttachmentEmpty(attachment.name)
+        : attachmentProblem(attachment) ?? attachmentBudgetProblem(usedBytes, attachment);
     if (issue != null) {
       problem ??= issue;
     } else {

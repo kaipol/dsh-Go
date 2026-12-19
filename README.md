@@ -79,7 +79,9 @@ bash tooling/build-apk.sh -f arm64
 
 产物为 `app/build/app/outputs/flutter-apk/app-arm64-release.apk`。未配置 `app/android/key.properties` 时使用 debug 签名。为模拟器构建时，将运行时 ABI 换成 `x86_64`，APK flavor 换成 `x64`。
 
-## 目录
+<details>
+<summary><b>FAQ</b></summary>
+<br>
 
 | 路径 | 内容 |
 | --- | --- |
@@ -91,14 +93,14 @@ bash tooling/build-apk.sh -f arm64
 | `docs/` | 双语用户指南、架构地图与插件文档 |
 | `tooling/` | Android 工具链、构建与诊断脚本 |
 
-## 隐私与风险提示
+</details>
 
 - **核验 AI 的回答与操作。** AI 可能出错，也可能受网页或文件中恶意指令的误导。重要结果请人工核验，勿单靠 AI 做医疗、法律或资金决策。
 - **保留默认保护。** 命令、文件修改和手机操控可能导致数据丢失或账号、资金损失。密码、支付和系统设置等敏感操作默认交还给你。放宽应用规则或解除限制会降低防护，尤其应避免在有支付或银行信息的设备上这样做。Root Shell 可以更改系统，命令检查不能提供沙箱隔离。
 - **检查数据去向。** 即使引擎运行在本机，模型请求和手机操控所需的屏幕内容仍可能发给配置的服务商。本机网页界面仅供 App 自身访问。请保管好工作区链接和二维码，传递文字前检查预览并移除隐私信息。详见[数据说明](docs/guide/zh/11-faq.md#app-会发送哪些数据)。
 - **备份重要数据。** 只连接可信主机，留意第三方服务和模型费用。软件按现状提供，担保与责任限制见 [LICENSE](LICENSE) 第 15–17 条，不减损你的法定权利。
 
-## 参与贡献
+## Community and contributing
 
 目前不接受外部 PR。请通过 [Issues](https://github.com/ccch1mneyyy/dsh-go/issues) 反馈问题和建议，详见[贡献指南](CONTRIBUTING.md)。安全问题请按[安全报告说明](SECURITY.md)私密报告。
 

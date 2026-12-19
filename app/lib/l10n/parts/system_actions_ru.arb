@@ -1,0 +1,18 @@
+{
+  "systemActionsOpenedUi": "Экран открыт",
+  "systemActionsResultUnknown": "Результат неизвестен",
+  "systemActionsNotSupported": "Не поддерживается",
+  "systemActionsNotRun": "Не выполнено",
+  "systemActionsResultOpened": "Экран открыт, но подтвердить завершение действия в нём нельзя.",
+  "systemActionsResultContinued": "Вы нажали «Продолжить» — зафиксировано только ваше подтверждение, а не завершение шага в другом приложении.",
+  "systemActionsResultNotified": "Уведомление отправлено, но неизвестно, видели ли вы его.",
+  "systemActionsResultReminder": "Передано системным напоминаниям — система сработает в нужное время без запуска движка.",
+  "systemActionsResultClipboard": "Текст записан в буфер обмена.",
+  "systemActionsResultUnknownDetail": "Системный вызов мог выполниться с неизвестным результатом. Автоповтора не будет — проверьте фактическое состояние вручную.",
+  "systemActionsResultUnsupported": "HarmonyOS не поддерживает это действие. Ничего не выполнено.",
+  "systemActionsResultOffScreen": "DSH Go не на экране. Ничего не выполнено.",
+  "systemActionsResultUnavailable": "Системные действия выключены или недоступны — ничего не выполнено. Проверьте «Настройки → Системные действия».",
+  "systemActionsResultStopped": "Остановлено.",
+  "systemActionsResultTimeout": "Превышено время ожидания, результат не получен.",
+  "systemActionsResultNotRun": "Ничего не выполнено."
+}

@@ -6,11 +6,8 @@
   "remotePairSubtitle": "No Remote account needed; your DeepSeek password and tokens are never sent.",
   "remotePairNeedsDeepSeek": "Sign in to DeepSeek first",
   "remotePairNeedsDeepSeekBody": "Sign in to DeepSeek in DSH Go first.\n\nPairing only sends your account ID to label this phone—never your password, cookie, or token.",
-  "remotePairInputHint": "Paste the pairing code or link copied from your computer.",
-  "remotePairInputLabel": "Pairing code or link",
   "remotePairPasteLink": "Paste from clipboard",
   "remotePairPasteEmpty": "No pairing code or link on the clipboard",
-  "remotePairSubmit": "Continue",
   "remotePairReading": "Reading the pairing code…",
   "remotePairConfirmTitle": "Connect to this computer?",
   "remotePairComputer": "Computer",
@@ -31,7 +28,6 @@
   "remotePairFailedTitle": "Couldn’t pair",
   "remotePairOtherServerBody": "This pairing code is from {server}, not your current Remote server.\n\nSwitch and continue? Both sign-ins stay saved.",
   "remotePairSwitchServer": "Switch server and continue",
-  "remotePairPasteAgain": "Paste another pairing link",
   "remotePairErrInvalidCode": "That isn’t a valid DSH Go pairing code or link",
   "remotePairErrOtherServer": "This pairing code is from another Remote server",
   "remotePairErrUnsupported": "This Remote server doesn’t support pairing yet",
@@ -46,5 +42,9 @@
   "remotePairSwitchFailedTitle": "Paired with {name}",
   "remotePairSwitchFailedBody": "Couldn’t switch to it yet. Retry or select it under “Remote hosts”.",
   "remotePairDone": "Done",
-  "remotePairErrPinSave": "Paired, but couldn’t save the computer’s fingerprint. Get a new pairing link and try again."
+  "remotePairErrPinSave": "Paired, but couldn’t save the computer’s fingerprint. Get a new pairing link and try again.",
+  "remotePairInputHint": "Paste the pairing code or link copied from your computer.",
+  "remotePairInputLabel": "Pairing code or link",
+  "remotePairSubmit": "Continue",
+  "remotePairPasteAgain": "Paste another pairing link"
 }

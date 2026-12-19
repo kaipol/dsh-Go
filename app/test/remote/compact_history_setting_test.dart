@@ -1,4 +1,5 @@
 import 'package:dsh_app/remote/relay/dsh_remote_backend.dart';
+import 'package:dsh_app/remote/relay/relay_backend.dart';
 import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_remote/dsh_remote.dart' as remote;
