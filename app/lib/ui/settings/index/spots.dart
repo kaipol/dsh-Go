@@ -554,13 +554,15 @@ final _pages = <SettingsPageMeta>[
     keywords: (l) => l.searchKwAbout,
     links: const ['about'],
   ),
-  // The overview card.
+  // The DeepSeek API Key page: the hub shows no card for it (models are set up
+  // under 模型); search and `dshgo://open/account` are the way in.
   SettingsPageMeta(
     SettingsPageId.account,
     title: (l) => l.hubSettingsApiKey,
     keywords: (l) => l.searchKwAccount,
     freq: Freq.medium,
     links: const ['account'],
+    row: false,
   ),
 ];
 

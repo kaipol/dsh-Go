@@ -1,6 +1,6 @@
 # Models and providers
 
-Use a DeepSeek API key or connect an OpenAI- or Anthropic-compatible service. When the engine supports it, you can also sign in with a ChatGPT or Claude subscription. For models in custom providers, set the context, image input and thinking levels yourself.
+Connect an OpenAI- or Anthropic-compatible service through a custom provider. For models in custom providers, set the context, image input and thinking levels yourself. A DeepSeek API key is optional, not a prerequisite.
 
 Providers are stored in the current host's engine. On a remote host, you manage that host's providers.
 
@@ -31,12 +31,7 @@ Switching hosts or reconnecting reads that host's defaults again; unsubmitted ch
 <!-- nav: commonSettings,hubSettingsProviders -->
 `Settings › Models` · [Open](dshgo://open/models)
 
-Providers come in three groups:
-
-- **Official**: DeepSeek. Tap it to open API key management. On a remote host, this only shows whether that host is set up; configure it on that host.
-- OpenAI under **Official**: shown when the local engine supports official ChatGPT sign-in. Sign in with ChatGPT in your browser and allow subscription usage, then choose a model available to that account. This is separate from ChatGPT (Codex) under Subscriptions; existing sign-ins and chats are not migrated. Manage usage and app access in [ChatGPT usage settings](https://chatgpt.com/settings/usage). After signing out, reconnect the same account to keep its app limits, or choose another account. Resetting the local engine does not sign you out of OpenAI; use this provider’s sign-out control to disconnect.
-- **Subscriptions**: shown when the engine supports them and is connected. Tap **Sign in** and follow the steps in your browser. Open a signed-in subscription to see its models or **Sign out**, which removes its models from the model list.
-- **Custom**: providers you add, plus ones configured in DSH Web or the engine's config file. Connect to the engine to add one.
+The page lists one kind of provider: **Custom** — the providers you add, plus ones configured in DSH Web or the engine's config file. Connect to the engine to add one. The Settings hub no longer prompts for a DeepSeek API key; models are configured here.
 
 ## Add a custom provider
 
@@ -72,6 +67,6 @@ Tap a provider in the list to open it:
 
 Providers configured in DSH Web can only be viewed or deleted here. Providers from the engine's config file can't be deleted here.
 
-## DeepSeek API key
+## DeepSeek API key (optional)
 
-Tap the API key card at the top of Settings to open key management ([Open](dshgo://open/account)). Enter a key if you haven't; otherwise **Replace key** or **Clear**. Clearing while this phone's engine is running deletes the engine's key too. If the engine isn't running, the engine keeps its key; remove it in DSH Web's model settings.
+The Settings hub has no API key card. To manage the key, search for "API key" in **Search settings**, which opens key management ([Open](dshgo://open/account)). Enter a key if you haven't; otherwise **Replace key** or **Clear**. Clearing while this phone's engine is running deletes the engine's key too. If the engine isn't running, the engine keeps its key; remove it in DSH Web's model settings.

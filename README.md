@@ -2,19 +2,29 @@
 
 **简体中文** · [English](README.en.md) · [使用指南](docs/guide/README.md) · [架构](docs/architecture.md)
 
-DSH Go 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的非官方开源客户端，仅支持 Android。你可以在手机上运行内置的 DSH `0.3.0-rc.1` 引擎，也可以连接电脑或服务器上的 DSH。本机引擎无需 Root 或 Termux。
+DSH Go 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的非官方开源客户端，仅支持 Android。你可以在手机上运行内置的 DSH `0.3.0-rc.2` 引擎，也可以连接电脑或服务器上的 DSH。本机引擎无需 Root 或 Termux。
 
 <a id="download"></a>
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/ccch1mneyyy/dsh-go/releases/latest) 或[下载页](https://go.chimneys.ai/download)获取 `arm64` APK。支持 Android 8.0（API 26）及以上的 64 位 ARM 设备，提供应用内更新，不通过 Google Play 分发。
+本分支的测试包由 GitHub Actions 的 `Build ARM64 APK` 工作流生成：登录 GitHub 后，在 [Actions](https://github.com/kaipol/dsh-Go/actions/workflows/build-apk.yml) 对应运行的 Artifacts 中下载（保留 14 天，含 APK 与 `SHA256SUMS`）。支持 Android 8.0（API 26）及以上的 64 位 ARM 设备，不通过 Google Play 分发。上游正式版见 [GitHub Releases](https://github.com/ccch1mneyyy/dsh-go/releases/latest)。
 
-首次打开时，选择**本机**或**远程主机**，然后配置模型。安装本机运行环境建议预留约 1 GB 空间。只连接远程主机时无需安装本机环境。DSH Go 本身免费，模型请求需要联网，费用由你配置的服务商按账号计收。
+首次打开时，选择**本机**或**远程主机**，然后在「设置 › 模型」里添加渠道。安装本机运行环境建议预留约 1 GB 空间。只连接远程主机时无需安装本机环境。DSH Go 本身免费，模型请求需要联网，费用由你配置的服务商按账号计收。
+
+## 本分支的改动
+
+在上游基础上做了面向自定义渠道用法的精简：
+
+- 去掉 DeepSeek 账号登录；设置首页不再提示填写 DeepSeek API Key，模型只在「设置 › 模型」里以自定义渠道配置。
+- 去掉 DSH Remote 账号与 Relay 主机；保留 SSH 和 DSH Go 配对链接直连电脑。
+- 去掉「隐私与分享」页；诊断入口保留在「设置 › 诊断」。
+- 保留手机操控与 Root Shell。
 
 ## 可以做什么
 
 - **对话与文件**。切换模型和渠道，添加图片或文件，朗读回复，查看图表和交互卡片。回复过程中可插话、排队、打断，或从时间线调整任务。支持横屏、平板、外接键盘和中英双语。
+- **自定义模型渠道**。在「设置 › 模型」里接入任何兼容 OpenAI 或 Anthropic 接口的服务，填服务商给的 Base URL 和 Key 即可。不需要 DeepSeek 账号，DeepSeek 官方 API Key 也只是可选项。
 - **工作区与自动化**。浏览文件，使用终端、子代理、智能体团队、DS Bot 和定时任务。对话和工作区归各自主机管理。
 - **插件、连接器与 MCP**。从插件市场安装插件，管理飞书、企业微信、钉钉、Notion 等连接器和自定义 MCP 服务器。仓库提供[插件教程](docs/plugins/README.md)和 [SDK](sdk/plugin-kit/README.md)。
 - **界面与外观**。在「设置 › 界面」中选择原生界面或 DSH 网页版。可以更换主题、图标、壁纸和对话字号。
@@ -23,7 +33,7 @@ DSH Go 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 
 | 想做的事 | 入口和操作 |
 | --- | --- |
-| 使用电脑或服务器上的 DSH | 在[远程主机](docs/guide/zh/03-engine-hosts.md)里添加 SSH 主机，或用 [DSHarness Remote](https://github.com/liguobao/ds-harness-remote) 登录或扫码配对。从对话列表底部切换主机。 |
+| 使用电脑或服务器上的 DSH | 在[远程主机](docs/guide/zh/03-engine-hosts.md)里添加 SSH 主机，或在电脑端 DSH Go 生成配对链接后直连。从对话列表底部切换主机。 |
 
 ### 手机操控与 Root Shell
 
@@ -48,20 +58,20 @@ DSH Go 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 
 ### 发不出消息、一直没回复，或本机引擎启动失败怎么办？
 
-1. 查看对话列表底部的主机状态。本机可查看引擎日志，远程主机按提示重新连接。在**选择模型**里检查 API Key 或添加渠道。
+1. 查看对话列表底部的主机状态。本机可查看引擎日志，远程主机按提示重新连接。在**设置 › 模型**里检查渠道的 Base URL 和 Key，或添加新渠道。
 2. 引擎连续启动失败后，默认会进入安全模式并跳过插件。可以停用第三方插件后重启或恢复上次可用配置。**重置和卸载都会清空本机数据**，排查时先尝试其他办法。
 3. 在「设置 › 诊断」导出诊断包，或点**让 AI 看诊断**。对外发送前务必人工复核并遮盖敏感信息。详见[常见问题](docs/guide/zh/11-faq.md)。
 
 ### 支持其他模型和自定义 MCP 服务器吗？
 
-支持 DeepSeek API Key，以及兼容 OpenAI 或 Anthropic 接口的渠道。在**连接器与 MCP**里可以配置服务器，也可以从 Codex 或 Claude Code 导入。详见[模型与渠道](docs/guide/zh/02-models.md)和[插件](docs/guide/zh/08-plugins.md)。
+支持。在**设置 › 模型 › 添加渠道**里接入任何兼容 OpenAI 或 Anthropic 接口的服务，不需要 DeepSeek 账号或官方 API Key。在**连接器与 MCP**里可以配置 MCP 服务器，也可以从 Codex 或 Claude Code 导入。详见[模型与渠道](docs/guide/zh/02-models.md)和[插件](docs/guide/zh/08-plugins.md)。
 
 ## 从源码构建
 
 在 Linux x86_64 主机上运行以下命令。工具链脚本默认安装 JDK 17、Flutter 3.47.7 和 Android SDK/NDK。依赖与验证步骤见[贡献指南](CONTRIBUTING.md)。
 
 ```bash
-git clone https://github.com/ccch1mneyyy/dsh-go.git && cd dsh-go
+git clone https://github.com/kaipol/dsh-Go.git && cd dsh-Go
 bash tooling/setup-toolchain.sh && source tooling/env.sh
 bash runtime/build-runtime.sh arm64-v8a
 bash tooling/build-apk.sh -f arm64

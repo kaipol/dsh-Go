@@ -8,9 +8,7 @@
 import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
-import 'package:dsh_app/state/account_state.dart';
 import 'package:dsh_app/state/android_features.dart';
-import 'package:dsh_app/state/balance_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/state/update_state.dart';
@@ -38,12 +36,10 @@ import 'package:dsh_app/ui/settings/settings_widgets.dart';
 import 'package:dsh_app/ui/settings/voice_settings_page.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../account/support.dart' show FixedAccount, sampleBalance, sampleProfile;
 import '../../engine_settings/support.dart' as engine;
 import '../../phone/harness.dart';
 import '../../plugins/support/fake_plugin_host.dart';
@@ -71,10 +67,6 @@ final Map<SettingsPageId, List<String Function(L10n)>> _unlisted = {
   SettingsPageId.background: [(l) => l.backgroundProtectionAudio, (l) => l.backgroundProtectionLocation],
   SettingsPageId.remote: [(l) => l.remoteWebConsole],
 };
-
-/// Entries whose row shows the thing itself rather than the page's name
-/// (the overview card shows who is signed in).
-const _ownTitle = {'page:account'};
 
 /// Spots drawn as a section of the page (a picker, a card of choices): the
 /// title is the section's heading, above the anchor.
@@ -154,7 +146,6 @@ void _verify(WidgetTester tester, SettingsPageId page, L10n l10n, {required Set<
   expect(ids.toSet().difference(aliases), expected, reason: '$page ($lang)');
 
   for (final a in anchors) {
-    if (_ownTitle.contains(a.spot.id)) continue;
     final titles = {a.spot.title(l10n), ?a.spot.altTitle?.call(l10n)};
     final inside = {
       for (final t in tester.widgetList<Text>(
@@ -214,25 +205,10 @@ List<Override> _running() => [
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  // A local runtime: the hub shows no overview card, so `page:account` (row:
+  // false) is expected off this page and reached through search.
   testWidgets('设置', (tester) async {
-    await _check(
-      tester,
-      SettingsPageId.hub,
-      () => _app(
-        tester,
-        ProviderScope(
-          overrides: [accountWalletBalanceProvider.overrideWithValue(sampleBalance)],
-          child: const SettingsScreen(),
-        ),
-        [
-          ..._running(),
-          accountProvider.overrideWith(
-            () =>
-                FixedAccount(const AccountState(phase: AccountPhase.signedIn, connected: true, profile: sampleProfile)),
-          ),
-        ],
-      ),
-    );
+    await _check(tester, SettingsPageId.hub, () => _app(tester, const SettingsScreen(), _running()));
   });
 
   testWidgets('个性化', (tester) async {

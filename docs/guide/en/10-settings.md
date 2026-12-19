@@ -13,7 +13,7 @@ Tap **Search settings** at the top and type a name or everyday phrase in English
 
 ## Top card
 
-The top card shows your DeepSeek API key status and balance; tap it to manage the key ([Open](dshgo://open/account)). The bottom line shows the local engine state and opens its page. If no local runtime is installed and a remote host is active, the card shows that host instead.
+With a local runtime installed, Settings has no overview card at the top: models are set up under [Models and providers](02-models.md), and the engine's state is the **Local engine** row in the Hosts group. If no local runtime is installed and a remote host is active, the top card shows that host and its link and opens **Remote host**; the bottom line is the local engine state and opens **Local engine**.
 
 ## AI
 

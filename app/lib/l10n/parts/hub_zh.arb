@@ -67,13 +67,6 @@
   "hubSettingsAllFeatures": "全部功能",
   "hubSettingsAbout": "关于",
   "hubSettingsLicenses": "开源许可",
-  "hubSettingsAccount": "DeepSeek 账号",
-  "hubSettingsSigningIn": "正在登录…",
-  "hubSettingsInvalidKey": "Key 无效，查不到余额",
-  "hubSettingsNoApiKey": "未设置 API Key",
-  "hubSettingsApiKeyHint": "填写 Key 后即可对话",
-  "hubSettingsSignInAccount": "登录 DeepSeek 账号",
-  "hubSettingsOrApiKey": "或填写 API Key",
   "hubPluginDetails": "插件详情",
   "hubPluginFeatured": "编辑推荐",
   "hubPluginWebOnly": "仅网页版",
@@ -195,33 +188,6 @@
     }
   },
   "hubSettingsStorageBody": "AI 能读取和修改相册、下载、文档等手机文件，引擎会重启一次。",
-  "hubSettingsBalance": "余额 {amount}",
-  "@hubSettingsBalance": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "hubSettingsBalanceLow": "余额 {amount} · 余额不足",
-  "@hubSettingsBalanceLow": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "hubSettingsAccountSemantics": "API Key：{title}，{subtitle}",
-  "@hubSettingsAccountSemantics": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      },
-      "subtitle": {
-        "type": "String"
-      }
-    }
-  },
   "hubSettingsHostSemantics": "远程主机：{name}，{status}",
   "@hubSettingsHostSemantics": {
     "placeholders": {

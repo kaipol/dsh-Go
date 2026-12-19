@@ -7280,13 +7280,6 @@
   "hubSettingsAllFeatures": "全部功能",
   "hubSettingsAbout": "关于",
   "hubSettingsLicenses": "开源许可",
-  "hubSettingsAccount": "DeepSeek 账号",
-  "hubSettingsSigningIn": "正在登录…",
-  "hubSettingsInvalidKey": "Key 无效，查不到余额",
-  "hubSettingsNoApiKey": "未设置 API Key",
-  "hubSettingsApiKeyHint": "填写 Key 后即可对话",
-  "hubSettingsSignInAccount": "登录 DeepSeek 账号",
-  "hubSettingsOrApiKey": "或填写 API Key",
   "hubPluginDetails": "插件详情",
   "hubPluginFeatured": "编辑推荐",
   "hubPluginWebOnly": "仅网页版",
@@ -7408,33 +7401,6 @@
     }
   },
   "hubSettingsStorageBody": "AI 能读取和修改相册、下载、文档等手机文件，引擎会重启一次。",
-  "hubSettingsBalance": "余额 {amount}",
-  "@hubSettingsBalance": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "hubSettingsBalanceLow": "余额 {amount} · 余额不足",
-  "@hubSettingsBalanceLow": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
-  "hubSettingsAccountSemantics": "API Key：{title}，{subtitle}",
-  "@hubSettingsAccountSemantics": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      },
-      "subtitle": {
-        "type": "String"
-      }
-    }
-  },
   "hubSettingsHostSemantics": "远程主机：{name}，{status}",
   "@hubSettingsHostSemantics": {
     "placeholders": {
@@ -11767,7 +11733,7 @@
   "remoteRelaySwitchWarning": "DSH Remote 一次只连一台主机，切换会断开上一台",
   "remoteConnectComputer": "连接电脑或服务器",
   "remoteManageHosts": "管理远程主机",
-  "remoteConnectionMethods": "通过 SSH 或 DSH Remote",
+  "remoteConnectionMethods": "通过 SSH 或 DSH Go 配对链接",
   "remoteRelayLoginRequired": "填写服务器地址、邮箱和密码",
   "remoteErrSignIn": "没能登录",
   "remoteSelfHostedServer": "自建服务器",
@@ -12562,8 +12528,8 @@
   "searchKwPluginInventory": "插件清单,已装插件",
   "searchKwPlugins": "扩展,市场,安装插件,插件市场",
   "searchKwAllFeatures": "功能,目录,所有功能",
-  "searchKwAccount": "账号,余额,充值,登录,退出登录,API Key,用量,DeepSeek",
-  "searchKwRemote": "远程,SSH,电脑,服务器,DSH Remote,连接电脑",
+  "searchKwAccount": "API Key,密钥,DeepSeek,余额,用量",
+  "searchKwRemote": "远程,SSH,电脑,服务器,连接电脑,配对",
   "searchKwPermission": "权限,别问我,确认,审批,自动允许,只读,完全权限,自动执行命令",
   "searchKwAgentPresets": "预设,模式,工作方式",
   "searchKwUiMode": "原生,网页,网页模式,界面,切换界面",

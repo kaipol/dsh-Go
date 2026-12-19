@@ -1,6 +1,6 @@
-// The settings hub's overview card on a phone without the on-device runtime
-// that works through a remote host: the host remains the entry, rather than
-// offering local API Key setup.
+// The settings hub's overview card exists only on a phone without the on-device
+// runtime that works through a remote host: the card is that host. With a
+// runtime here there is no card, whatever the DeepSeek API Key state.
 //
 //   flutter test --update-goldens test/settings/settings_overview_remote_test.dart
 
@@ -11,6 +11,7 @@ import 'package:dsh_app/state/account_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
+import 'package:dsh_app/ui/common/overview_card.dart';
 import 'package:dsh_app/ui/remote/remote_screen.dart';
 import 'package:dsh_app/ui/settings/settings_screen.dart';
 import 'package:flutter/material.dart';
@@ -83,19 +84,24 @@ void main() {
     expect(find.text('远程主机 · 连接失败'), findsOneWidget);
   });
 
-  testWidgets('no runtime, on 本机: API Key setup without account sign-in', (tester) async {
+  testWidgets('no runtime, on 本机: no overview card', (tester) async {
     await _pump(tester, _overrides(host: HostRef.local));
-    expect(find.text('未设置 API Key'), findsOneWidget);
-    expect(find.text('填写 Key 后即可对话'), findsOneWidget);
+    expect(find.byType(OverviewCard), findsNothing);
+    expect(find.text('未设置 API Key'), findsNothing);
     expect(find.text('登录 DeepSeek 账号'), findsNothing);
     expect(find.text('实验室服务器'), findsNothing);
   });
 
-  testWidgets('runtime installed: the overview offers API Key, not account sign-in', (tester) async {
+  testWidgets('runtime installed: no overview card, with or without a DeepSeek API Key', (tester) async {
     await _pump(tester, _overrides(runtime: runningStatus));
-    expect(find.text('未设置 API Key'), findsOneWidget);
+    expect(find.byType(OverviewCard), findsNothing);
+    await _pump(
+      tester,
+      _overrides(runtime: runningStatus, settings: const AppSettings(loaded: true, apiKey: 'sk-0123456789abcdef')),
+    );
+    expect(find.byType(OverviewCard), findsNothing);
+    expect(find.text('DeepSeek API Key'), findsNothing);
     expect(find.text('登录 DeepSeek 账号'), findsNothing);
-    expect(find.text('实验室服务器'), findsNothing);
   });
 
   goldenBoth('settings_remote_only', () => const SettingsScreen(), overrides: _overrides);
