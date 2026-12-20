@@ -10,7 +10,7 @@ import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/sessions_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/engine/engine_screen.dart';
-import 'package:dsh_app/ui/onboarding/api_key_page.dart';
+import 'package:dsh_app/ui/onboarding/connect_page.dart';
 import 'package:dsh_app/ui/onboarding/onboarding_scaffold.dart';
 import 'package:dsh_app/ui/onboarding/runtime_setup_page.dart';
 import 'package:dsh_app/ui/onboarding/welcome_page.dart';
@@ -69,7 +69,7 @@ void main() {
 
   goldenBoth(
     'api_key',
-    () => OnboardingProgress(step: 4, steps: 4, child: ApiKeyPage(onDone: () {})),
+    () => OnboardingProgress(step: 4, steps: 4, child: ConnectPage(onDone: () {})),
     overrides: () => [settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true)))],
   );
 

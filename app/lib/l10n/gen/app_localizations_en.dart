@@ -8515,16 +8515,6 @@ class L10nEn extends L10n {
   String get engineAccountAutoStart => 'Signing in starts the engine automatically';
 
   @override
-  String get engineAccountReplaceKey => 'Replace key';
-
-  @override
-  String get engineAccountClearKeyTitle => 'Clear API key?';
-
-  @override
-  String get engineAccountClearKeyBody =>
-      'Removes the key saved in the app—and from the local engine too if it’s running.';
-
-  @override
   String get engineAccountBrowserFailed => 'Couldn’t open the browser';
 
   @override
@@ -9015,9 +9005,6 @@ class L10nEn extends L10n {
 
   @override
   String get engineFieldLocked => 'Fixed by config file';
-
-  @override
-  String get engineFieldSharedWithModel => 'Shared with models';
 
   @override
   String get engineFieldNotConfigured => 'Not configured';
@@ -12286,9 +12273,6 @@ class L10nEn extends L10n {
   String hubSettingsHostSemantics(String name, String status) {
     return 'Remote host: $name, $status';
   }
-
-  @override
-  String get hubSettingsApiKey => 'DeepSeek API key';
 
   @override
   String hubPluginBrowserFailed(String address) {
@@ -21284,9 +21268,6 @@ class L10nEn extends L10n {
   String get searchKwAllFeatures => 'features,catalog,everything';
 
   @override
-  String get searchKwAccount => 'API key,DeepSeek,balance,usage';
-
-  @override
   String get searchKwRemote => 'remote,ssh,computer,server,pair,connect';
 
   @override
@@ -21866,49 +21847,13 @@ class L10nEn extends L10n {
   String get setupAwaitSignIn => 'DeepSeek sign-in opens when it’s ready';
 
   @override
-  String get shellApiKeyPrefixWarning => 'DeepSeek keys usually start with sk-. Check it was copied right.';
-
-  @override
-  String get shellApiKeyIncompleteWarning => 'This key looks incomplete. Check you copied it all.';
-
-  @override
   String get shellBrowserUrlCopied => 'Couldn’t open your browser. URL copied.';
 
   @override
   String get shellSaveTryAgain => 'Couldn’t save. Try again.';
 
   @override
-  String get shellApiKeyUpdated => 'API key updated';
-
-  @override
-  String get shellReplaceApiKey => 'Replace API key';
-
-  @override
-  String get shellEnterApiKey => 'Enter API key';
-
-  @override
-  String get shellApiKeyBilling => 'Billed by the DeepSeek platform based on usage';
-
-  @override
-  String get shellSaving => 'Saving';
-
-  @override
-  String get shellSaveContinue => 'Save and continue';
-
-  @override
   String get shellSetUpLater => 'Set up later';
-
-  @override
-  String get shellClearField => 'Clear';
-
-  @override
-  String get shellShow => 'Show';
-
-  @override
-  String get shellApiKeyEncrypted => 'Encrypted on this phone';
-
-  @override
-  String get shellGetApiKey => 'Get API key';
 
   @override
   String get shellConnectDeepSeek => 'Connect DeepSeek';
@@ -21921,12 +21866,6 @@ class L10nEn extends L10n {
 
   @override
   String get shellSignInDeepSeek => 'Sign in with DeepSeek';
-
-  @override
-  String get shellUseApiKey => 'Use API key';
-
-  @override
-  String get shellOtherProviders => 'Other providers';
 
   @override
   String shellOnboardingStep(int step, int steps) {
@@ -22978,6 +22917,13 @@ class L10nEn extends L10n {
 
   @override
   String get autoResumeUntitled => 'Untitled session';
+
+  @override
+  String get shellCustomProviderTitle => 'Add a custom provider';
+
+  @override
+  String get shellCustomProviderHint =>
+      'Connect any OpenAI- or Anthropic-compatible service with the Base URL and key from the provider.';
 
   @override
   String get speechReadAloud => 'Read aloud';
@@ -25711,13 +25657,7 @@ class L10nEn extends L10n {
   String get viewModelEffort => 'Thinking effort';
 
   @override
-  String get viewModelKeyRequired => 'API key needed';
-
-  @override
-  String get viewModelProvidersHint => 'Supports DeepSeek and other model providers';
-
-  @override
-  String get viewModelEnterKey => 'Enter API key';
+  String get viewModelProvidersHint => 'Add a custom provider to pick a model';
 
   @override
   String get viewModelAddProvider => 'Add provider';

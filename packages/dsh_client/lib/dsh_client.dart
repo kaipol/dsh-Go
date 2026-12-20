@@ -13,7 +13,6 @@
 /// * [ChatTranscript] — optional reducer from events to chat items.
 library;
 
-export 'src/account_notifications_api.dart';
 export 'src/exec_hosts_api.dart';
 export 'src/agents_api.dart';
 export 'src/agent_backends_api.dart';

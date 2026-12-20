@@ -29,7 +29,6 @@
   "searchKwPluginInventory": "プラグイン一覧,インストール済みプラグイン",
   "searchKwPlugins": "拡張機能,マーケット,プラグイン導入,プラグインマーケット",
   "searchKwAllFeatures": "機能,カタログ,すべての機能",
-  "searchKwAccount": "APIキー,キー,残高,使用量,DeepSeek",
   "searchKwRemote": "リモート,SSH,PC,サーバー,PC接続,ペアリング",
   "searchKwPermission": "権限,確認不要,確認,承認,自動許可,読み取り専用,フルアクセス,コマンド自動実行",
   "searchKwAgentPresets": "プリセット,モード,エージェントモード",

@@ -5,7 +5,7 @@
 ## 中文
 
 - [对话](zh/01-chat.md) — 新对话、附件、朗读、生成图片与视频、插话排队、时间线、划词引用、右侧面板与外接键盘
-- [模型与渠道](zh/02-models.md) — 切换模型、思考深度、自定义渠道、可选的 DeepSeek API Key
+- [模型与渠道](zh/02-models.md) — 切换模型、思考深度、自定义渠道
 - [本机引擎与远程主机](zh/03-engine-hosts.md) — 启动与恢复、索引救援、Ubuntu 目录共享、重置与卸载、SSH、电脑配对
 - [手机操控](zh/04-phone-control.md) — 开启与确认、Android Shell、默认关闭且逐条确认的 Root Shell、悬浮条、应用名单、手机技能与回放脚本、不打扰模式
 - [网页模式](zh/05-web.md) — 切换原生与网页界面、只打开一次网页版、手机布局
@@ -23,7 +23,7 @@
 ## English
 
 - [Chat](en/01-chat.md) — new chats, attachments, read-aloud, image and video generation, steering and queueing, the timeline, quotes, the side panel and keyboard shortcuts
-- [Models and providers](en/02-models.md) — switching models, thinking effort, custom providers, optional DeepSeek API key
+- [Models and providers](en/02-models.md) — switching models, thinking effort, custom providers
 - [Engine and remote hosts](en/03-engine-hosts.md) — startup and recovery, index repair, Ubuntu directory sharing, reset and uninstall, SSH, computer pairing
 - [Phone control](en/04-phone-control.md) — setup and confirmations, Android Shell, Root Shell (off by default, with a prompt for each command), floating bar, app rules, phone skills, replay scripts and non-disruptive mode
 - [Web mode](en/05-web.md) — switching interfaces, opening Web once and phone layout

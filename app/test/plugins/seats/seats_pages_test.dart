@@ -521,8 +521,7 @@ void main() {
       for (final hidden in ['自动化任务', 'Cordis', '工作区', '权限', '探针面板', '桌宠面板', 'DS Bot']) {
         expect(find.text(hidden), findsNothing, reason: '$hidden requires DSH');
       }
-      for (final kept in ['蜂巢', '论坛', '社区', '手机操控', '远程主机']) {
-        await _reveal(tester, find.text(kept));
+      for (final kept in ['蜂巢', '引用文件和对话', '手机操控', '远程主机']) {
         expect(find.text(kept), findsOneWidget, reason: '$kept works without DSH');
       }
       // Secondary DSH Web globe icons are suppressed without DSH too.

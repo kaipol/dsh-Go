@@ -29,7 +29,6 @@
   "searchKwPluginInventory": "插件清单,已装插件",
   "searchKwPlugins": "扩展,市场,安装插件,插件市场",
   "searchKwAllFeatures": "功能,目录,所有功能",
-  "searchKwAccount": "API Key,密钥,DeepSeek,余额,用量",
   "searchKwRemote": "远程,SSH,电脑,服务器,连接电脑,配对",
   "searchKwPermission": "权限,别问我,确认,审批,自动允许,只读,完全权限,自动执行命令",
   "searchKwAgentPresets": "预设,模式,工作方式",

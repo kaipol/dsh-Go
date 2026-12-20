@@ -9,7 +9,6 @@ import 'package:dsh_app/state/update_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
 import 'package:dsh_app/ui/chat/widgets/notice_row.dart';
 import 'package:dsh_app/ui/chat/widgets/stream_row.dart';
-import 'package:dsh_app/ui/onboarding/api_key_page.dart';
 import 'package:dsh_app/ui/providers/providers_page.dart';
 import 'package:dsh_app/update/version.dart';
 import 'package:dsh_client/dsh_client.dart';
@@ -358,24 +357,20 @@ void main() {
     expect(find.widgetWithText(TextButton, '重试'), findsNothing);
     expect(find.widgetWithText(TextButton, '继续'), findsNothing);
   });
-  for (final pi in [false, true]) {
-    testWidgets('missing credential opens ${pi ? 'providers' : 'API key'} settings', (tester) async {
-      final harness = ChatHarness(session: 's1');
-      await tester.pumpWidget(
-        testApp(
-          Scaffold(
-            body: NoticeRow(
-              item: notice(code: 'MISSING_CREDENTIAL', message: pi ? 'llm-pi-ai missing' : 'missing'),
-            ),
-          ),
-          overrides: harness.overrides,
+  testWidgets('missing credential opens the providers page', (tester) async {
+    final harness = ChatHarness(session: 's1');
+    await tester.pumpWidget(
+      testApp(
+        Scaffold(
+          body: NoticeRow(item: notice(code: 'MISSING_CREDENTIAL', message: 'missing')),
         ),
-      );
-      await tester.tap(find.text('去设置'));
-      await pumpFrames(tester, 5);
-      expect(find.byType(pi ? ProvidersPage : ApiKeyPage), findsOneWidget);
-    });
-  }
+        overrides: harness.overrides,
+      ),
+    );
+    await tester.tap(find.text('去设置'));
+    await pumpFrames(tester, 5);
+    expect(find.byType(ProvidersPage), findsOneWidget);
+  });
   testWidgets('raw failure details are disclosed only on request', (tester) async {
     await tester.pumpWidget(testApp(Scaffold(body: NoticeRow(item: notice()))));
     expect(find.textContaining('raw English error'), findsNothing);

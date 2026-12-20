@@ -8996,16 +8996,6 @@ class L10nRu extends L10n {
   String get engineAccountAutoStart => 'При входе движок запустится автоматически';
 
   @override
-  String get engineAccountReplaceKey => 'Заменить ключ';
-
-  @override
-  String get engineAccountClearKeyTitle => 'Удалить API-ключ?';
-
-  @override
-  String get engineAccountClearKeyBody =>
-      'Удалит ключ, сохранённый в приложении, а также в локальном движке, если он запущен.';
-
-  @override
   String get engineAccountBrowserFailed => 'Не удалось открыть браузер';
 
   @override
@@ -9496,9 +9486,6 @@ class L10nRu extends L10n {
 
   @override
   String get engineFieldLocked => 'Зафиксировано в файле конфигурации';
-
-  @override
-  String get engineFieldSharedWithModel => 'Общее с моделями';
 
   @override
   String get engineFieldNotConfigured => 'Не настроено';
@@ -12988,9 +12975,6 @@ class L10nRu extends L10n {
   String hubSettingsHostSemantics(String name, String status) {
     return 'Удалённый хост: $name, $status';
   }
-
-  @override
-  String get hubSettingsApiKey => 'API-ключ DeepSeek';
 
   @override
   String hubPluginBrowserFailed(String address) {
@@ -22331,9 +22315,6 @@ class L10nRu extends L10n {
   String get searchKwAllFeatures => 'функции,каталог,все возможности';
 
   @override
-  String get searchKwAccount => 'API-ключ,ключ,баланс,расход,DeepSeek';
-
-  @override
   String get searchKwRemote => 'удалённо,SSH,компьютер,сервер,подключение,привязать';
 
   @override
@@ -22932,50 +22913,13 @@ class L10nRu extends L10n {
   String get setupAwaitSignIn => 'После готовности откроется вход в DeepSeek';
 
   @override
-  String get shellApiKeyPrefixWarning =>
-      'Ключи DeepSeek обычно начинаются с sk-. Проверьте, что ключ скопирован правильно.';
-
-  @override
-  String get shellApiKeyIncompleteWarning => 'Ключ выглядит неполным. Проверьте, что скопировали его целиком.';
-
-  @override
   String get shellBrowserUrlCopied => 'Не удалось открыть браузер. Ссылка скопирована.';
 
   @override
   String get shellSaveTryAgain => 'Не удалось сохранить. Попробуйте снова.';
 
   @override
-  String get shellApiKeyUpdated => 'API-ключ обновлён';
-
-  @override
-  String get shellReplaceApiKey => 'Заменить API-ключ';
-
-  @override
-  String get shellEnterApiKey => 'Введите API-ключ';
-
-  @override
-  String get shellApiKeyBilling => 'Оплата по факту использования на платформе DeepSeek';
-
-  @override
-  String get shellSaving => 'Сохранение';
-
-  @override
-  String get shellSaveContinue => 'Сохранить и продолжить';
-
-  @override
   String get shellSetUpLater => 'Настроить позже';
-
-  @override
-  String get shellClearField => 'Очистить';
-
-  @override
-  String get shellShow => 'Показать';
-
-  @override
-  String get shellApiKeyEncrypted => 'Зашифрован и хранится на этом устройстве';
-
-  @override
-  String get shellGetApiKey => 'Получить API-ключ';
 
   @override
   String get shellConnectDeepSeek => 'Подключить DeepSeek';
@@ -22988,12 +22932,6 @@ class L10nRu extends L10n {
 
   @override
   String get shellSignInDeepSeek => 'Войти через DeepSeek';
-
-  @override
-  String get shellUseApiKey => 'Использовать API-ключ';
-
-  @override
-  String get shellOtherProviders => 'Другие провайдеры';
 
   @override
   String shellOnboardingStep(int step, int steps) {
@@ -24128,6 +24066,13 @@ class L10nRu extends L10n {
 
   @override
   String get autoResumeUntitled => 'Безымянная сессия';
+
+  @override
+  String get shellCustomProviderTitle => 'Добавить своего провайдера';
+
+  @override
+  String get shellCustomProviderHint =>
+      'Подключите любой сервис, совместимый с OpenAI или Anthropic: укажите Base URL и ключ от провайдера.';
 
   @override
   String get speechReadAloud => 'Озвучить';
@@ -27067,13 +27012,7 @@ class L10nRu extends L10n {
   String get viewModelEffort => 'Глубина размышления';
 
   @override
-  String get viewModelKeyRequired => 'Требуется API-ключ';
-
-  @override
-  String get viewModelProvidersHint => 'Поддерживаются DeepSeek и другие провайдеры моделей';
-
-  @override
-  String get viewModelEnterKey => 'Ввести API-ключ';
+  String get viewModelProvidersHint => 'Добавьте своего провайдера, чтобы выбрать модель';
 
   @override
   String get viewModelAddProvider => 'Добавить провайдера';

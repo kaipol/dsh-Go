@@ -151,7 +151,6 @@ abstract final class UiSchema {
     'notifications',
     'workspaces',
     'general',
-    'account',
     'remote',
     'phone',
     'engine',

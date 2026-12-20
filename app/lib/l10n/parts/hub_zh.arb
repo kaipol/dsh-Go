@@ -199,7 +199,6 @@
       }
     }
   },
-  "hubSettingsApiKey": "DeepSeek API Key",
   "hubPluginBrowserFailed": "没能打开浏览器，请手动访问 {address}",
   "@hubPluginBrowserFailed": {
     "placeholders": {

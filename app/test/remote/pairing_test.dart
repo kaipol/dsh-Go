@@ -42,11 +42,12 @@ void main() {
 
     expect(find.byType(TextField), findsOneWidget);
     await tester.enterText(find.byType(TextField), _link);
+    await tester.pump();
     await tester.tap(find.text('继续'));
     await tester.pumpAndSettle();
 
     expect(find.text('要连接这台电脑吗？'), findsOneWidget);
-    expect(find.text('Studio Mac'), findsOneWidget);
+    expect(find.textContaining('Studio Mac'), findsOneWidget);
     expect(find.text('192.168.1.20:47115'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -56,6 +57,7 @@ void main() {
     await tester.pumpWidget(testApp(const RemotePairingPage()));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'not a pairing link');
+    await tester.pump();
     await tester.tap(find.text('继续'));
     await tester.pumpAndSettle();
 

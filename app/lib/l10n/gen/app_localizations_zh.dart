@@ -8076,15 +8076,6 @@ class L10nZh extends L10n {
   String get engineAccountAutoStart => '引擎未运行，登录时会自动启动';
 
   @override
-  String get engineAccountReplaceKey => '更换 Key';
-
-  @override
-  String get engineAccountClearKeyTitle => '清除 API Key？';
-
-  @override
-  String get engineAccountClearKeyBody => '删除 App 内保存的 Key；若本机引擎正在运行，引擎里的 Key 也会一并清除。';
-
-  @override
   String get engineAccountBrowserFailed => '没能打开浏览器';
 
   @override
@@ -8575,9 +8566,6 @@ class L10nZh extends L10n {
 
   @override
   String get engineFieldLocked => '由配置文件固定';
-
-  @override
-  String get engineFieldSharedWithModel => '与模型共用';
 
   @override
   String get engineFieldNotConfigured => '未配置';
@@ -11717,9 +11705,6 @@ class L10nZh extends L10n {
   String hubSettingsHostSemantics(String name, String status) {
     return '远程主机：$name，$status';
   }
-
-  @override
-  String get hubSettingsApiKey => 'DeepSeek API Key';
 
   @override
   String hubPluginBrowserFailed(String address) {
@@ -20325,9 +20310,6 @@ class L10nZh extends L10n {
   String get searchKwAllFeatures => '功能,目录,所有功能';
 
   @override
-  String get searchKwAccount => 'API Key,密钥,DeepSeek,余额,用量';
-
-  @override
   String get searchKwRemote => '远程,SSH,电脑,服务器,连接电脑,配对';
 
   @override
@@ -20869,49 +20851,13 @@ class L10nZh extends L10n {
   String get setupAwaitSignIn => '就绪后自动打开 DeepSeek 登录';
 
   @override
-  String get shellApiKeyPrefixWarning => 'DeepSeek Key 通常以 sk- 开头，请确认没复制错';
-
-  @override
-  String get shellApiKeyIncompleteWarning => 'Key 似乎不完整，确认复制了整串';
-
-  @override
   String get shellBrowserUrlCopied => '没能打开浏览器，网址已复制';
 
   @override
   String get shellSaveTryAgain => '没能保存，再试一次';
 
   @override
-  String get shellApiKeyUpdated => 'API Key 已更新';
-
-  @override
-  String get shellReplaceApiKey => '更换 API Key';
-
-  @override
-  String get shellEnterApiKey => '输入 API Key';
-
-  @override
-  String get shellApiKeyBilling => '费用由 DeepSeek 开放平台按量结算';
-
-  @override
-  String get shellSaving => '正在保存';
-
-  @override
-  String get shellSaveContinue => '保存并继续';
-
-  @override
   String get shellSetUpLater => '稍后设置';
-
-  @override
-  String get shellClearField => '清空';
-
-  @override
-  String get shellShow => '显示';
-
-  @override
-  String get shellApiKeyEncrypted => '加密保存在本机';
-
-  @override
-  String get shellGetApiKey => '获取 API Key';
 
   @override
   String get shellConnectDeepSeek => '连接 DeepSeek';
@@ -20924,12 +20870,6 @@ class L10nZh extends L10n {
 
   @override
   String get shellSignInDeepSeek => '用 DeepSeek 账号登录';
-
-  @override
-  String get shellUseApiKey => '使用 API Key';
-
-  @override
-  String get shellOtherProviders => '其他模型渠道';
 
   @override
   String shellOnboardingStep(int step, int steps) {
@@ -21876,6 +21816,12 @@ class L10nZh extends L10n {
 
   @override
   String get autoResumeUntitled => '未命名会话';
+
+  @override
+  String get shellCustomProviderTitle => '添加自定义渠道';
+
+  @override
+  String get shellCustomProviderHint => '接入任何兼容 OpenAI 或 Anthropic 接口的服务，填服务商给的 Base URL 和 Key。';
 
   @override
   String get speechReadAloud => '朗读';
@@ -24498,16 +24444,10 @@ class L10nZh extends L10n {
   String get viewModelEffort => '思考深度';
 
   @override
-  String get viewModelKeyRequired => '需要 API Key';
+  String get viewModelProvidersHint => '添加自定义渠道后即可选择模型';
 
   @override
-  String get viewModelProvidersHint => '支持 DeepSeek 和其他模型渠道';
-
-  @override
-  String get viewModelEnterKey => '填写 API Key';
-
-  @override
-  String get viewModelAddProvider => '添加其他渠道';
+  String get viewModelAddProvider => '添加渠道';
 
   @override
   String get viewModelNone => '暂无可用模型';

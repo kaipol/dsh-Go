@@ -29,7 +29,6 @@
   "searchKwPluginInventory": "inventory,installed plugins,bundles",
   "searchKwPlugins": "extensions,market,install,marketplace",
   "searchKwAllFeatures": "features,catalog,everything",
-  "searchKwAccount": "API key,DeepSeek,balance,usage",
   "searchKwRemote": "remote,ssh,computer,server,pair,connect",
   "searchKwPermission": "permissions,approval,don't ask,read only,full access,auto-run commands",
   "searchKwAgentPresets": "presets,mode,agent mode",

@@ -173,9 +173,8 @@ void main() {
       expect(_ids('自动执行命令').first, permission);
     });
 
-    test('「api key」 finds the account and web search', () {
+    test('「api key」 finds web search only: models are set up as custom providers', () {
       final ids = _ids('api key');
-      expect(ids, contains(SettingsIndex.entry(SettingsPageId.account).id));
       expect(ids, contains(Spots.webSearchKey.id));
     });
 

@@ -286,6 +286,7 @@ final featureSections = <FeatureSection>[
       title: (_) => 'DS Bot',
       summary: (l10n) => l10n.catalogBotSummary,
       icon: AppIcons.bot,
+      requiresDsh: true,
       native: (_) => const BotsPage(),
     ),
     FeatureItem.localized(

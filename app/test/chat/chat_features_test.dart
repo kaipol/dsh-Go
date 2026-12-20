@@ -417,7 +417,7 @@ void main() {
       expect(find.textContaining('余额仅剩 ¥3.20'), findsNothing);
     });
 
-    testWidgets('empty catalog asks for an API key', (tester) async {
+    testWidgets('empty catalog offers to add a provider', (tester) async {
       final harness = ChatHarness(
         settings: const AppSettings(loaded: true),
         catalog: ModelCatalog.fromJson(const {'groups': <Object?>[]}),
@@ -430,8 +430,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.byKey(const ValueKey('composer-model')));
       await pumpFrames(tester, 8);
-      expect(find.text('需要 API Key'), findsOneWidget);
-      expect(find.text('填写 API Key'), findsOneWidget);
+      expect(find.text('暂无可用模型'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, '添加渠道'), findsOneWidget);
       expect(harness.balanceRequests, isEmpty);
     });
   });
@@ -497,7 +497,7 @@ void main() {
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/model_sheet_$suffix.png'));
       });
 
-      testWidgets('model sheet without a key', (tester) async {
+      testWidgets('model sheet with nothing set up', (tester) async {
         await pumpChat(
           tester,
           ChatHarness(

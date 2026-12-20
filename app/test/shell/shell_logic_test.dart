@@ -15,7 +15,6 @@ import 'package:dsh_app/ui/common/progress_halo.dart';
 import 'package:dsh_app/ui/engine/engine_screen.dart';
 import 'package:dsh_app/ui/engine/engine_status.dart';
 import 'package:dsh_app/ui/engine/log_view.dart';
-import 'package:dsh_app/ui/onboarding/api_key_page.dart';
 import 'package:dsh_app/ui/onboarding/connect_page.dart';
 import 'package:dsh_app/ui/onboarding/onboarding_flow.dart';
 import 'package:dsh_app/ui/onboarding/runtime_setup_page.dart';
@@ -138,25 +137,6 @@ void main() {
         initialOnboardingStep(status: _status(RuntimePhase.error), hasApiKey: true, prefs: seen),
         OnboardingStep.runtime,
       );
-    });
-  });
-
-  group('API key helpers', () {
-    test('normalize strips whitespace from pastes', () {
-      expect(normalizeApiKey('  sk-abc\n def \t'), 'sk-abcdef');
-    });
-
-    test('warnings are light and non-blocking', () {
-      expect(apiKeyWarning(''), isNull);
-      expect(apiKeyWarning('sk-0123456789abcdef0123'), isNull);
-      expect(apiKeyWarning('sk-short'), isNotNull);
-      expect(apiKeyWarning('or-0123456789abcdef0123'), isNotNull);
-    });
-
-    test('mask keeps only the prefix and last four', () {
-      expect(maskApiKey('sk-4c1f0e7b9a2d4e6f8a1b3c5d7e9fa3f9'), 'sk-…a3f9');
-      expect(maskApiKey(''), '');
-      expect(maskApiKey('abc'), '••••');
     });
   });
 
@@ -378,13 +358,12 @@ void main() {
       expect(find.byType(RuntimeSetupPage), findsOneWidget);
     });
 
-    testWidgets('installed without a key shows the connect step with a skip option', (tester) async {
+    testWidgets('a fresh install shows the connect step with a skip option', (tester) async {
       await pumpGate(
         tester,
         LocalRuntimeState(loaded: true, status: _status(RuntimePhase.installed, installed: _v)),
         const AppSettings(loaded: true),
       );
-      // Account sign-in (recommended) or API key; ConnectPage hosts both.
       expect(find.byType(ConnectPage), findsOneWidget);
       expect(find.text('稍后设置'), findsOneWidget);
     });
@@ -394,7 +373,7 @@ void main() {
     final screens = <String, Widget Function()>{
       'welcome': () => WelcomePage(onStart: () {}),
       'setup': () => RuntimeSetupPage(onDone: () {}),
-      'api key': () => ApiKeyPage(onDone: () {}),
+      'model step': () => ConnectPage(onDone: () {}),
       'settings': () => const SettingsScreen(),
       'engine': () => const EngineScreen(),
       'remote': () => const RemoteScreen(),

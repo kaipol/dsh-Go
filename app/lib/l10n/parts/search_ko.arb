@@ -29,7 +29,6 @@
   "searchKwPluginInventory": "플러그인 목록,설치된 플러그인,plugin inventory",
   "searchKwPlugins": "확장,마켓,플러그인 설치,플러그인 마켓,plugins",
   "searchKwAllFeatures": "기능,카탈로그,전체 기능,all features",
-  "searchKwAccount": "API 키,키,잔액,사용량,DeepSeek",
   "searchKwRemote": "원격,SSH,컴퓨터,서버,컴퓨터 연결,페어링,remote",
   "searchKwPermission": "권한,묻지 않기,확인,승인,자동 허용,읽기 전용,전체 권한,명령 자동 실행,permissions",
   "searchKwAgentPresets": "프리셋,모드,작업 방식,agent presets",

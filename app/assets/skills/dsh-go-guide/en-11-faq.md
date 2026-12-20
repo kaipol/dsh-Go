@@ -6,7 +6,7 @@ Check the host status at the bottom of the chat list:
 
 - **This phone**: open the engine page to check status and **Logs**; on startup failure, the failure card links straight to logs and diagnostics.
 - **Remote host**: the remote host page offers targeted actions such as **Reconnect**, **Sign in again** or **Trust again**.
-- If no model is configured, **Choose model** prompts you to enter an API key or add a provider.
+- If no model is configured, tap **Add provider** in **Choose model**.
 
 Reset and uninstall both erase on-device data; you rarely need them for troubleshooting.
 
@@ -46,10 +46,10 @@ Export a diagnostics bundle when reporting bugs (version, device, bounded engine
 
 ## The app can chat, but headless reports MISSING_CREDENTIAL
 
-`dsh --profile headless` runs a standalone one-shot task without the interactive credential store or DeepSeek account service, so it does not reuse the app's sign-in or saved keys.
+`dsh --profile headless` runs a standalone one-shot task without the interactive credential store, so it does not reuse the keys saved in the app.
 
 - The default DeepSeek API route requires `DEEPSEEK_API_KEY` (checked in order: process env → launch dir `.env` → `$DSH_HOME/.env`; an exported empty variable shadows `.env` and must be unset).
-- A DeepSeek account token cannot be used as `DEEPSEEK_API_KEY`; configure an API key separately for headless, and keep real keys out of chats, issue reports and repos.
+- Configure an API key separately for headless, and keep real keys out of chats, issue reports and repos.
 - Custom profiles and remote hosts follow their own host configuration.
 
 ## Phone control doesn't work

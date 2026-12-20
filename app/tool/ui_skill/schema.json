@@ -145,7 +145,7 @@
         "subagents", "reference", "schedules", "permission", "agent-presets", "models", "subagent-settings",
         "agent-loop", "shell-settings", "web-search", "plugins", "plugin-inventory", "cordis", "agent-team",
         "cot-translation", "ds-bot", "search", "notifications", "workspaces",
-        "general", "account", "remote", "phone", "engine", "diagnostics", "web",
+        "general", "remote", "phone", "engine", "diagnostics", "web",
         "new-chat", "settings"
       ]
     },

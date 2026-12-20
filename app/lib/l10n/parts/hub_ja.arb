@@ -106,7 +106,6 @@
   "hubSessionTodoSemantics": "{content}、{status}",
   "hubSettingsStorageBody": "AI が写真・ダウンロード・ドキュメントなどのスマホのファイルを読み書きできるようになります。エンジンが一度再起動します。",
   "hubSettingsHostSemantics": "リモートホスト：{name}、{status}",
-  "hubSettingsApiKey": "DeepSeek APIキー",
   "hubPluginBrowserFailed": "ブラウザを開けませんでした。手動で {address} にアクセスしてください",
   "hubPluginYearMonth": "{year}年{month}月",
   "hubPluginUpdateTo": "{version} に更新",

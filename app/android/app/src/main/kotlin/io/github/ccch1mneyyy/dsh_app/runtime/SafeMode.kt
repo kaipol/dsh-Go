@@ -323,7 +323,7 @@ object SafeMode {
             // l10n:keep agent repair briefing
             "用户的正常配置（profile `web`）出了问题。App 用纯净 profile `$PROFILE` 启动了你：只有 DSH 自带组件，" +
                 // l10n:keep agent repair briefing
-                "没有任何第三方插件，插件管理和热加载都关掉了。原对话、登录和 API Key 保留在原目录，未复制到救援环境；救援助手可能需要重新配置模型。" +
+                "没有任何第三方插件，插件管理和热加载都关掉了。原对话和模型配置保留在原目录，未复制到救援环境；救援助手可能需要重新配置模型。" +
                 // l10n:keep agent repair briefing
                 "你的任务是帮用户把 `web` 修好，让它能正常启动。",
         )

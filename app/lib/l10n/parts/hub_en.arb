@@ -106,7 +106,6 @@
   "hubSessionTodoSemantics": "{content}, {status}",
   "hubSettingsStorageBody": "AI can read and change your photos, downloads and documents. The engine restarts once.",
   "hubSettingsHostSemantics": "Remote host: {name}, {status}",
-  "hubSettingsApiKey": "DeepSeek API key",
   "hubPluginBrowserFailed": "Couldn’t open the browser. Visit {address} manually",
   "hubPluginYearMonth": "{month, select, 1{Jan} 2{Feb} 3{Mar} 4{Apr} 5{May} 6{Jun} 7{Jul} 8{Aug} 9{Sep} 10{Oct} 11{Nov} 12{Dec} other{{month}}} {year}",
   "hubPluginUpdateTo": "Update to {version}",

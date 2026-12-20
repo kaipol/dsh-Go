@@ -23,7 +23,7 @@ import 'package:dsh_app/ui/cordis/cordis_page.dart';
 import 'package:dsh_app/ui/engine/engine_screen.dart';
 import 'package:dsh_app/ui/features/all_features_page.dart';
 import 'package:dsh_app/ui/files/files_page.dart';
-import 'package:dsh_app/ui/onboarding/api_key_page.dart';
+import 'package:dsh_app/ui/onboarding/connect_page.dart';
 import 'package:dsh_app/ui/onboarding/onboarding_scaffold.dart';
 import 'package:dsh_app/ui/onboarding/runtime_setup_page.dart';
 import 'package:dsh_app/ui/onboarding/welcome_page.dart';
@@ -281,14 +281,14 @@ void main() {
   capture(
     'api_key',
     (_) => _golden(
-      OnboardingProgress(step: 2, steps: 2, child: ApiKeyPage(onDone: () {})),
+      OnboardingProgress(step: 2, steps: 2, child: ConnectPage(onDone: () {})),
       overrides: [settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true)))],
     ),
   );
   capture(
     'api_key_focused',
     (_) => _golden(
-      OnboardingProgress(step: 2, steps: 2, child: ApiKeyPage(onDone: () {})),
+      OnboardingProgress(step: 2, steps: 2, child: ConnectPage(onDone: () {})),
       overrides: [settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true)))],
     ),
     keyboard: 200,
@@ -301,7 +301,7 @@ void main() {
   capture(
     'api_key_keyboard',
     (_) => _golden(
-      OnboardingProgress(step: 2, steps: 2, child: ApiKeyPage(onDone: () {})),
+      OnboardingProgress(step: 2, steps: 2, child: ConnectPage(onDone: () {})),
       overrides: [settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true)))],
     ),
     keyboard: 200,

@@ -93,7 +93,6 @@ enum SettingsPageId {
   allFeatures,
   diagnostics,
   about,
-  account,
 }
 
 /// One engine setting a spot anchors: the field [key] in any of [namespaces]
@@ -563,16 +562,6 @@ final _pages = <SettingsPageMeta>[
     group: _help,
     keywords: (l) => l.searchKwAbout,
     links: const ['about'],
-  ),
-  // The DeepSeek API Key page: the hub shows no card for it (models are set up
-  // under 模型); search and `dshgo://open/account` are the way in.
-  SettingsPageMeta(
-    SettingsPageId.account,
-    title: (l) => l.hubSettingsApiKey,
-    keywords: (l) => l.searchKwAccount,
-    freq: Freq.medium,
-    links: const ['account'],
-    row: false,
   ),
 ];
 

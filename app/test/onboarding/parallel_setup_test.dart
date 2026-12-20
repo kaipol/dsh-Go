@@ -1,5 +1,5 @@
 // First run on this phone sets up while the runtime unpacks: 本机 starts the unpack once and
-// moves on; 外观, permissions and API Key setup follow with the unpack in a capsule; done
+// moves on; 外观, permissions and the model step follow with the unpack in a capsule; done
 // early waits on its own page; failures, resuming after the app went away, and the remote way.
 
 import 'package:dsh_app/performance/performance_state.dart';
@@ -11,7 +11,7 @@ import 'package:dsh_app/state/onboarding_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/ui/onboarding/access_step.dart';
 import 'package:dsh_app/ui/onboarding/appearance_step.dart';
-import 'package:dsh_app/ui/onboarding/api_key_page.dart';
+import 'package:dsh_app/ui/providers/provider_form_page.dart';
 import 'package:dsh_app/ui/onboarding/connect_page.dart';
 import 'package:dsh_app/ui/onboarding/onboarding_flow.dart';
 import 'package:dsh_app/ui/onboarding/onboarding_scaffold.dart';
@@ -31,15 +31,6 @@ const _capsule = ValueKey('setup-capsule');
 const _seen = OnboardingPrefs(loaded: true, welcomeSeen: true, officialChannelsSeen: true);
 
 Finder _capsuleText(String text) => find.descendant(of: find.byKey(_capsule), matching: find.text(text));
-
-Future<void> _saveKey(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(OutlinedButton, '使用 API Key'));
-  await frames(tester);
-  await tester.enterText(find.byType(TextField), 'sk-4c1f0e7b9a2d4e6f8a1b3c5d7e9fa3f9');
-  await tester.pump();
-  await tester.tap(find.widgetWithText(FilledButton, '保存并继续'));
-  await frames(tester);
-}
 
 void main() {
   setUp(useSavedHost);
@@ -172,12 +163,13 @@ void main() {
       expect(tester.getSemantics(find.bySemanticsLabel('深色')), isSemantics(isSelected: true));
     });
 
-    testWidgets('a key saved before the unpack ends waits for it, then goes home with the engine', (tester) async {
+    testWidgets('set up later before the unpack ends waits for it, then goes home with the engine', (tester) async {
       final rig = await pumpGate(tester);
       await chooseThisPhone(tester);
       rig.runtime.unpack(0.6);
       await pastAppearance(tester);
-      await _saveKey(tester);
+      await tester.tap(find.widgetWithText(TextButton, '稍后设置'));
+      await frames(tester);
 
       expect(find.byType(RuntimeSetupPage), findsOneWidget);
       expect(find.text('完成后自动进入'), findsOneWidget);
@@ -191,7 +183,7 @@ void main() {
       expect(find.text('home'), findsOneWidget);
       expect(rig.runtime.calls, ['install', 'start']);
       expect(rig.prefs.setupStep, isNull);
-      expect(rig.container.read(settingsProvider).hasApiKey, isTrue);
+      expect(rig.prefs.keySkipped, isTrue);
     });
 
     testWidgets('done between the steps: the capsule says so, fades, keeps its room; the engine starts', (
@@ -219,9 +211,9 @@ void main() {
       expect(tester.getRect(find.byKey(const ValueKey('setup-capsule-slot'))), slot);
       expect(tester.getRect(find.widgetWithText(FilledButton, '继续')), button);
 
-      // On to 连接 DeepSeek: it offers API Key or another provider; 稍后设置 goes home.
+      // On to the model step: a custom provider, or 稍后设置, which goes home.
       await pastAppearance(tester);
-      expect(rig.engineStarts, [1]);
+      expect(rig.engineStarts, isEmpty);
       await tester.tap(find.widgetWithText(TextButton, '稍后设置'));
       await frames(tester);
       expect(find.text('home'), findsOneWidget);
@@ -241,18 +233,16 @@ void main() {
     });
   });
 
-  group('setting up a key while it unpacks', () {
-    testWidgets('API Key entry is available without waiting for account sign-in', (tester) async {
+  group('setting up a provider while it unpacks', () {
+    testWidgets('adding a custom provider does not wait for the unpack', (tester) async {
       final rig = await pumpGate(tester);
       await chooseThisPhone(tester);
       rig.runtime.unpack(0.5);
       await pastAppearance(tester);
 
-      expect(find.text('用 DeepSeek 账号登录'), findsNothing);
-      await tester.tap(find.widgetWithText(FilledButton, '使用 API Key'));
+      await tester.tap(find.widgetWithText(FilledButton, '添加渠道'));
       await frames(tester);
-      expect(find.byType(ApiKeyPage), findsOneWidget);
-      expect(find.text('保存并继续'), findsOneWidget);
+      expect(find.byType(ProviderFormPage), findsOneWidget);
       expect(rig.account.signIns, isEmpty);
     });
   });
@@ -423,7 +413,7 @@ void main() {
       expect(rig.prefs.setupStep, isNull);
     });
 
-    testWidgets('installed without a key: just 连接 DeepSeek, no step bar, no capsule', (tester) async {
+    testWidgets('installed, no model yet: just the model step, no step bar, no capsule', (tester) async {
       await pumpGate(tester, runtime: const LocalRuntimeState(loaded: true, status: stoppedStatus));
       expect(find.byType(ConnectPage), findsOneWidget);
       expect(find.byType(OnboardingStepBar), findsNothing);

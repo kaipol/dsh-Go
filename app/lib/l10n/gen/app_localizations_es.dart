@@ -8623,16 +8623,6 @@ class L10nEs extends L10n {
   String get engineAccountAutoStart => 'El motor se iniciará automáticamente al iniciar sesión';
 
   @override
-  String get engineAccountReplaceKey => 'Cambiar clave';
-
-  @override
-  String get engineAccountClearKeyTitle => '¿Borrar clave API?';
-
-  @override
-  String get engineAccountClearKeyBody =>
-      'Elimina la clave guardada en la app y, si el motor local está en ejecución, también la borra de ahí.';
-
-  @override
   String get engineAccountBrowserFailed => 'No se pudo abrir el navegador';
 
   @override
@@ -9123,9 +9113,6 @@ class L10nEs extends L10n {
 
   @override
   String get engineFieldLocked => 'Fijado por el archivo de configuración';
-
-  @override
-  String get engineFieldSharedWithModel => 'Compartido con modelos';
 
   @override
   String get engineFieldNotConfigured => 'Sin configurar';
@@ -12441,9 +12428,6 @@ class L10nEs extends L10n {
   String hubSettingsHostSemantics(String name, String status) {
     return 'Host remoto: $name, $status';
   }
-
-  @override
-  String get hubSettingsApiKey => 'Clave API de DeepSeek';
 
   @override
   String hubPluginBrowserFailed(String address) {
@@ -21558,9 +21542,6 @@ class L10nEs extends L10n {
   String get searchKwAllFeatures => 'funciones,catálogo,todo';
 
   @override
-  String get searchKwAccount => 'clave API,clave,saldo,uso,DeepSeek';
-
-  @override
   String get searchKwRemote => 'remoto,SSH,equipo,servidor,conectar,emparejar';
 
   @override
@@ -22150,50 +22131,13 @@ class L10nEs extends L10n {
   String get setupAwaitSignIn => 'El inicio de sesión de DeepSeek se abrirá al estar listo';
 
   @override
-  String get shellApiKeyPrefixWarning =>
-      'Las claves de DeepSeek suelen empezar por sk-. Comprueba que la copiaste bien.';
-
-  @override
-  String get shellApiKeyIncompleteWarning => 'Esta clave parece incompleta. Comprueba que la copiaste entera.';
-
-  @override
   String get shellBrowserUrlCopied => 'No se pudo abrir el navegador. URL copiada.';
 
   @override
   String get shellSaveTryAgain => 'No se pudo guardar. Inténtalo de nuevo.';
 
   @override
-  String get shellApiKeyUpdated => 'Clave API actualizada';
-
-  @override
-  String get shellReplaceApiKey => 'Cambiar clave API';
-
-  @override
-  String get shellEnterApiKey => 'Introducir clave API';
-
-  @override
-  String get shellApiKeyBilling => 'La plataforma abierta de DeepSeek factura según el uso';
-
-  @override
-  String get shellSaving => 'Guardando';
-
-  @override
-  String get shellSaveContinue => 'Guardar y continuar';
-
-  @override
   String get shellSetUpLater => 'Configurar más tarde';
-
-  @override
-  String get shellClearField => 'Limpiar';
-
-  @override
-  String get shellShow => 'Mostrar';
-
-  @override
-  String get shellApiKeyEncrypted => 'Cifrada en este dispositivo';
-
-  @override
-  String get shellGetApiKey => 'Obtener clave API';
 
   @override
   String get shellConnectDeepSeek => 'Conectar DeepSeek';
@@ -22206,12 +22150,6 @@ class L10nEs extends L10n {
 
   @override
   String get shellSignInDeepSeek => 'Iniciar sesión con DeepSeek';
-
-  @override
-  String get shellUseApiKey => 'Usar clave API';
-
-  @override
-  String get shellOtherProviders => 'Otros proveedores';
 
   @override
   String shellOnboardingStep(int step, int steps) {
@@ -23275,6 +23213,13 @@ class L10nEs extends L10n {
 
   @override
   String get autoResumeUntitled => 'Sesión sin título';
+
+  @override
+  String get shellCustomProviderTitle => 'Añadir un proveedor personalizado';
+
+  @override
+  String get shellCustomProviderHint =>
+      'Conecta cualquier servicio compatible con OpenAI o Anthropic con la URL base y la clave del proveedor.';
 
   @override
   String get speechReadAloud => 'Leer en voz alta';
@@ -26071,13 +26016,7 @@ class L10nEs extends L10n {
   String get viewModelEffort => 'Nivel de razonamiento';
 
   @override
-  String get viewModelKeyRequired => 'Se necesita una clave API';
-
-  @override
-  String get viewModelProvidersHint => 'Compatible con DeepSeek y otros proveedores de modelos';
-
-  @override
-  String get viewModelEnterKey => 'Ingresar clave API';
+  String get viewModelProvidersHint => 'Añade un proveedor personalizado para elegir un modelo';
 
   @override
   String get viewModelAddProvider => 'Agregar proveedor';

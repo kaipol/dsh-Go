@@ -25,7 +25,6 @@ import '../common/smooth_size.dart';
 import '../common/text_scramble.dart';
 import '../common/read_list_status.dart';
 import '../common/ui_trace.dart';
-import '../onboarding/api_key_page.dart';
 import '../providers/provider_form_page.dart';
 import '../providers/providers_page.dart';
 import '../theme/app_icons.dart';
@@ -1134,13 +1133,12 @@ class _Loading extends StatelessWidget {
   );
 }
 
-/// 目录是空的:DSH 0.2.1 在没有可用凭据时不列任何模型。什么都没配就引导去填
-/// DeepSeek 的 Key,或者添加别的渠道;配了还是空,多半是 Key 还没同步到引擎或者
-/// 无效,去「模型渠道」看。
+/// 目录是空的:DSH 0.2.1 在没有可用凭据时不列任何模型。什么都没配就引导去
+/// 添加渠道;配了还是空,多半是渠道的 Key 还没同步到引擎或者无效,去「模型渠道」看。
 class _EmptyCatalog extends StatelessWidget {
   const _EmptyCatalog({required this.configured, this.failure});
 
-  /// A DeepSeek key or a custom provider exists.
+  /// A custom provider exists (or a key saved by an older build).
   final bool configured;
   final String? failure;
 
@@ -1152,20 +1150,10 @@ class _EmptyCatalog extends StatelessWidget {
     if (!configured) {
       return EmptyView(
         padding: _emptyPadding,
-        icon: AppIcons.apiKey,
-        title: l10n.viewModelKeyRequired,
+        icon: AppIcons.providers,
+        title: l10n.viewModelNone,
         message: l10n.viewModelProvidersHint,
-        action: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FilledButton(
-              onPressed: () => push(const ApiKeyPage(onboarding: false)),
-              child: Text(l10n.viewModelEnterKey),
-            ),
-            const SizedBox(height: 4),
-            TextButton(onPressed: () => push(const ProviderFormPage()), child: Text(l10n.viewModelAddProvider)),
-          ],
-        ),
+        action: FilledButton(onPressed: () => push(const ProviderFormPage()), child: Text(l10n.viewModelAddProvider)),
       );
     }
     return EmptyView(

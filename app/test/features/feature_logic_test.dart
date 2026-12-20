@@ -152,7 +152,6 @@ void main() {
           'cordis',
           'reference',
           'cot-translation',
-          'account',
           'ds-bot',
           'search',
           'export',

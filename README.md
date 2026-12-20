@@ -16,7 +16,7 @@ DSH Go 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 
 在上游基础上做了面向自定义渠道用法的精简：
 
-- 去掉 DeepSeek 账号登录；设置首页不再提示填写 DeepSeek API Key，模型只在「设置 › 模型」里以自定义渠道配置。
+- 去掉 DeepSeek 账号登录和 API Key 填写入口；模型只在「设置 › 模型」里以自定义渠道配置。
 - 去掉 DSH Remote 账号与 Relay 主机；保留 SSH 和 DSH Go 配对链接直连电脑。
 - 去掉「隐私与分享」页；诊断入口保留在「设置 › 诊断」。
 - 保留手机操控与 Root Shell。
@@ -24,7 +24,7 @@ DSH Go 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 ## 可以做什么
 
 - **对话与文件**。切换模型和渠道，添加图片或文件，朗读回复，查看图表和交互卡片。回复过程中可插话、排队、打断，或从时间线调整任务。支持横屏、平板、外接键盘和中英双语。
-- **自定义模型渠道**。在「设置 › 模型」里接入任何兼容 OpenAI 或 Anthropic 接口的服务，填服务商给的 Base URL 和 Key 即可。不需要 DeepSeek 账号，DeepSeek 官方 API Key 也只是可选项。
+- **自定义模型渠道**。在「设置 › 模型」里接入任何兼容 OpenAI 或 Anthropic 接口的服务，填服务商给的 Base URL 和 Key 即可。不需要 DeepSeek 账号或官方 API Key。
 - **工作区与自动化**。浏览文件，使用终端、子代理、智能体团队、DS Bot 和定时任务。对话和工作区归各自主机管理。
 - **插件、连接器与 MCP**。从插件市场安装插件，管理飞书、企业微信、钉钉、Notion 等连接器和自定义 MCP 服务器。仓库提供[插件教程](docs/plugins/README.md)和 [SDK](sdk/plugin-kit/README.md)。
 - **界面与外观**。在「设置 › 界面」中选择原生界面或 DSH 网页版。可以更换主题、图标、壁纸和对话字号。

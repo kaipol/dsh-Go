@@ -29,7 +29,6 @@
   "searchKwPluginInventory": "inventario,plugins instalados,paquetes",
   "searchKwPlugins": "extensiones,mercado,instalar plugins,tienda de plugins",
   "searchKwAllFeatures": "funciones,catálogo,todo",
-  "searchKwAccount": "clave API,clave,saldo,uso,DeepSeek",
   "searchKwRemote": "remoto,SSH,equipo,servidor,conectar,emparejar",
   "searchKwPermission": "permisos,aprobación,no preguntar,solo lectura,acceso completo,ejecutar comandos automáticamente",
   "searchKwAgentPresets": "preajustes,modo,modo de agente",

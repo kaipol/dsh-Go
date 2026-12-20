@@ -348,15 +348,6 @@ void main() {
     expect(find.text('完成'), findsNothing, reason: 'the sheet closed');
   });
 
-  testWidgets('on this phone the shared DeepSeek key is the app\'s own', (tester) async {
-    await open(
-      tester,
-      const WebSearchSettingsPage(),
-      settings: const AppSettings(loaded: true, apiKey: 'sk-0123456789abcdef'),
-    );
-    expect(find.text('与模型共用'), findsOneWidget);
-  });
-
   testWidgets('the web-search switch writes both providers, clearing the composed ones', (tester) async {
     await open(tester, const WebSearchSettingsPage(), local: false);
     expect(find.text('DeepSeek 搜索'), findsOneWidget);

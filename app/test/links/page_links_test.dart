@@ -73,7 +73,7 @@ void main() {
     const before = {
       'schedules', 'permission', 'agent-presets', 'models', 'subagent-settings', 'agent-loop', //
       'shell-settings', 'web-search', 'plugins', 'plugin-inventory', 'cordis', 'agent-team', //
-      'ds-bot', 'notifications', 'workspaces', 'general', 'account', 'remote', 'phone', //
+      'ds-bot', 'notifications', 'workspaces', 'general', 'remote', 'phone', //
       'engine', 'diagnostics', 'settings', 'appearance', 'engine-settings', //
       'all-features', 'background',
     };

@@ -58,6 +58,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const SpotKey('page:privacy')), findsNothing);
+    // 帮助与关于 sits below the fold of a phone-sized hub: scroll to it.
+    await tester.scrollUntilVisible(
+      find.byKey(const SpotKey('page:diagnostics')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const SpotKey('page:diagnostics')), findsOneWidget);
   });
 

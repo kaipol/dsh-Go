@@ -31,7 +31,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.text(appL10n.phoneOperatorModelTitle));
     await settle(tester);
-    expect(find.text(appL10n.viewModelEnterKey), findsOneWidget);
+    expect(find.text(appL10n.viewModelNone), findsNothing);
     expect(find.byType(ProvidersPage), findsNothing);
     await tester.tap(find.text(appL10n.remoteSwitchToPhone));
     await settle(tester);

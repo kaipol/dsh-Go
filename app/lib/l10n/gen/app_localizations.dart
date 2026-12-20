@@ -14803,24 +14803,6 @@ abstract class L10n {
   /// **'引擎未运行，登录时会自动启动'**
   String get engineAccountAutoStart;
 
-  /// No description provided for @engineAccountReplaceKey.
-  ///
-  /// In zh, this message translates to:
-  /// **'更换 Key'**
-  String get engineAccountReplaceKey;
-
-  /// No description provided for @engineAccountClearKeyTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'清除 API Key？'**
-  String get engineAccountClearKeyTitle;
-
-  /// No description provided for @engineAccountClearKeyBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除 App 内保存的 Key；若本机引擎正在运行，引擎里的 Key 也会一并清除。'**
-  String get engineAccountClearKeyBody;
-
   /// No description provided for @engineAccountBrowserFailed.
   ///
   /// In zh, this message translates to:
@@ -15804,12 +15786,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'由配置文件固定'**
   String get engineFieldLocked;
-
-  /// No description provided for @engineFieldSharedWithModel.
-  ///
-  /// In zh, this message translates to:
-  /// **'与模型共用'**
-  String get engineFieldSharedWithModel;
 
   /// No description provided for @engineFieldNotConfigured.
   ///
@@ -21270,12 +21246,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'远程主机：{name}，{status}'**
   String hubSettingsHostSemantics(String name, String status);
-
-  /// No description provided for @hubSettingsApiKey.
-  ///
-  /// In zh, this message translates to:
-  /// **'DeepSeek API Key'**
-  String get hubSettingsApiKey;
 
   /// No description provided for @hubPluginBrowserFailed.
   ///
@@ -36901,12 +36871,6 @@ abstract class L10n {
   /// **'功能,目录,所有功能'**
   String get searchKwAllFeatures;
 
-  /// No description provided for @searchKwAccount.
-  ///
-  /// In zh, this message translates to:
-  /// **'API Key,密钥,DeepSeek,余额,用量'**
-  String get searchKwAccount;
-
   /// No description provided for @searchKwRemote.
   ///
   /// In zh, this message translates to:
@@ -37921,18 +37885,6 @@ abstract class L10n {
   /// **'就绪后自动打开 DeepSeek 登录'**
   String get setupAwaitSignIn;
 
-  /// No description provided for @shellApiKeyPrefixWarning.
-  ///
-  /// In zh, this message translates to:
-  /// **'DeepSeek Key 通常以 sk- 开头，请确认没复制错'**
-  String get shellApiKeyPrefixWarning;
-
-  /// No description provided for @shellApiKeyIncompleteWarning.
-  ///
-  /// In zh, this message translates to:
-  /// **'Key 似乎不完整，确认复制了整串'**
-  String get shellApiKeyIncompleteWarning;
-
   /// No description provided for @shellBrowserUrlCopied.
   ///
   /// In zh, this message translates to:
@@ -37945,71 +37897,11 @@ abstract class L10n {
   /// **'没能保存，再试一次'**
   String get shellSaveTryAgain;
 
-  /// No description provided for @shellApiKeyUpdated.
-  ///
-  /// In zh, this message translates to:
-  /// **'API Key 已更新'**
-  String get shellApiKeyUpdated;
-
-  /// No description provided for @shellReplaceApiKey.
-  ///
-  /// In zh, this message translates to:
-  /// **'更换 API Key'**
-  String get shellReplaceApiKey;
-
-  /// No description provided for @shellEnterApiKey.
-  ///
-  /// In zh, this message translates to:
-  /// **'输入 API Key'**
-  String get shellEnterApiKey;
-
-  /// No description provided for @shellApiKeyBilling.
-  ///
-  /// In zh, this message translates to:
-  /// **'费用由 DeepSeek 开放平台按量结算'**
-  String get shellApiKeyBilling;
-
-  /// No description provided for @shellSaving.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在保存'**
-  String get shellSaving;
-
-  /// No description provided for @shellSaveContinue.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存并继续'**
-  String get shellSaveContinue;
-
   /// No description provided for @shellSetUpLater.
   ///
   /// In zh, this message translates to:
   /// **'稍后设置'**
   String get shellSetUpLater;
-
-  /// No description provided for @shellClearField.
-  ///
-  /// In zh, this message translates to:
-  /// **'清空'**
-  String get shellClearField;
-
-  /// No description provided for @shellShow.
-  ///
-  /// In zh, this message translates to:
-  /// **'显示'**
-  String get shellShow;
-
-  /// No description provided for @shellApiKeyEncrypted.
-  ///
-  /// In zh, this message translates to:
-  /// **'加密保存在本机'**
-  String get shellApiKeyEncrypted;
-
-  /// No description provided for @shellGetApiKey.
-  ///
-  /// In zh, this message translates to:
-  /// **'获取 API Key'**
-  String get shellGetApiKey;
 
   /// No description provided for @shellConnectDeepSeek.
   ///
@@ -38034,18 +37926,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'用 DeepSeek 账号登录'**
   String get shellSignInDeepSeek;
-
-  /// No description provided for @shellUseApiKey.
-  ///
-  /// In zh, this message translates to:
-  /// **'使用 API Key'**
-  String get shellUseApiKey;
-
-  /// No description provided for @shellOtherProviders.
-  ///
-  /// In zh, this message translates to:
-  /// **'其他模型渠道'**
-  String get shellOtherProviders;
 
   /// No description provided for @shellOnboardingStep.
   ///
@@ -39726,6 +39606,18 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'未命名会话'**
   String get autoResumeUntitled;
+
+  /// No description provided for @shellCustomProviderTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加自定义渠道'**
+  String get shellCustomProviderTitle;
+
+  /// No description provided for @shellCustomProviderHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'接入任何兼容 OpenAI 或 Anthropic 接口的服务，填服务商给的 Base URL 和 Key。'**
+  String get shellCustomProviderHint;
 
   /// No description provided for @speechReadAloud.
   ///
@@ -44401,28 +44293,16 @@ abstract class L10n {
   /// **'思考深度'**
   String get viewModelEffort;
 
-  /// No description provided for @viewModelKeyRequired.
-  ///
-  /// In zh, this message translates to:
-  /// **'需要 API Key'**
-  String get viewModelKeyRequired;
-
   /// No description provided for @viewModelProvidersHint.
   ///
   /// In zh, this message translates to:
-  /// **'支持 DeepSeek 和其他模型渠道'**
+  /// **'添加自定义渠道后即可选择模型'**
   String get viewModelProvidersHint;
-
-  /// No description provided for @viewModelEnterKey.
-  ///
-  /// In zh, this message translates to:
-  /// **'填写 API Key'**
-  String get viewModelEnterKey;
 
   /// No description provided for @viewModelAddProvider.
   ///
   /// In zh, this message translates to:
-  /// **'添加其他渠道'**
+  /// **'添加渠道'**
   String get viewModelAddProvider;
 
   /// No description provided for @viewModelNone.

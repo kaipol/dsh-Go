@@ -338,7 +338,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('no key: one line and one button', (tester) async {
+    testWidgets('nothing set up: one line and one button', (tester) async {
       await _openSheet(
         tester,
         ChatHarness(
@@ -346,10 +346,10 @@ void main() {
           catalog: ModelCatalog.fromJson(const {'groups': <Object?>[]}),
         ),
       );
-      expect(find.text('需要 API Key'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, '填写 API Key'), findsOneWidget);
-      // The other way in: a provider with its own Base URL and key.
-      expect(find.widgetWithText(TextButton, '添加其他渠道'), findsOneWidget);
+      expect(find.text('暂无可用模型'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, '添加渠道'), findsOneWidget);
+      // Nothing here asks for a DeepSeek key: providers are the only way in.
+      expect(find.textContaining('API Key'), findsNothing);
     });
 
     testWidgets('set up but empty: one way to the channels page', (tester) async {

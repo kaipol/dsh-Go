@@ -72,6 +72,7 @@ class RoomPage extends ConsumerStatefulWidget {
 class _RoomPageState extends ConsumerState<RoomPage> {
   late final Timer _clock;
   final _line = FocusNode();
+  final _draft = TextEditingController();
   final _composer = GlobalKey();
   final _side = GlobalKey<RoomSideSheetState>();
   final _dial = GlobalKey();
@@ -96,6 +97,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
   void dispose() {
     _clock.cancel();
     _line.dispose();
+    _draft.dispose();
     super.dispose();
   }
 
@@ -201,6 +203,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
                       Expanded(
                         child: HiveInput(
                           key: _composer,
+                          controller: _draft,
                           height: 40,
                           bare: true,
                           focusNode: _line,

@@ -20,8 +20,6 @@ import 'sequence_field.dart';
 import '../../l10n/l10n.dart';
 import '../../state/engine_settings/schema_sections.dart' show SchemaFieldSpec, SchemaFormSection;
 import '../../state/engine_settings_state.dart';
-import '../../state/settings_state.dart';
-import '../account/account_page.dart';
 import '../common/segmented_pill.dart';
 import '../features/feature_widgets.dart';
 import '../settings/index/spot_anchor.dart' show anchorSpot;
@@ -516,29 +514,14 @@ class SecretFieldTile extends ConsumerWidget {
   final String? hint;
   final EngineSettings settings;
 
-  static const appKeyRef = 'DEEPSEEK_API_KEY';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final colors = DshColors.of(context);
     final field = spec.ref;
-    final credentialRef = settings.credentialRefOf(field);
     final configured = settings.secretConfigured(field);
     final writable = settings.secretWritable(field) && !schemaPathDisabled(settings[field.ns]!.schema, field.path);
     final error = settings.errorOf(field);
-    if (settings.local && credentialRef == appKeyRef) {
-      final hasKey = ref.watch(settingsProvider.select((s) => s.hasApiKey));
-      return EngineFieldRow(
-        icon: spec.icon,
-        title: title,
-        subtitle: error,
-        subtitleColor: error != null ? colors.danger : null,
-        value: hasKey || configured ? l10n.engineFieldSharedWithModel : l10n.engineFieldNotConfigured,
-        valueColor: hasKey || configured ? null : colors.warning,
-        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountPage())),
-      );
-    }
     final source = SchemaFormScope.of(context);
     final controller = source.editor(ref, settings);
     return EngineFieldRow(

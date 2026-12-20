@@ -106,7 +106,6 @@
   "hubSessionTodoSemantics": "{content}, {status}",
   "hubSettingsStorageBody": "AI가 사진, 다운로드, 문서 등 휴대폰 파일을 읽고 수정할 수 있으며, 엔진이 한 번 재시작돼요.",
   "hubSettingsHostSemantics": "원격 호스트: {name}, {status}",
-  "hubSettingsApiKey": "DeepSeek API 키",
   "hubPluginBrowserFailed": "브라우저를 열지 못했어요. {address}에 직접 접속해 주세요",
   "hubPluginYearMonth": "{year}년 {month}월",
   "hubPluginUpdateTo": "{version} 버전으로 업데이트",

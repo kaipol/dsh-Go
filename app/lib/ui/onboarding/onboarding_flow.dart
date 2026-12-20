@@ -8,8 +8,8 @@ import 'onboarding_scaffold.dart';
 import 'runtime_setup_page.dart';
 import 'welcome_page.dart';
 
-/// First-run pages. [apiKey] is the "connect DeepSeek" step: account sign-in
-/// first, API key as the alternative.
+/// First-run pages. [apiKey] is the model step: add a custom provider, or
+/// set it up later. Its name predates the API key entry that is gone.
 ///
 /// On this phone, first run sets up while the runtime unpacks: [runtime] asks
 /// where DSH runs, [slim] (精简模式: what to put away), [appearance], [access]

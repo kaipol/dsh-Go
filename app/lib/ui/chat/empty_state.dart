@@ -2,8 +2,10 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
+import '../../ui_config/ui_config.dart' show UiHideItem, uiHiddenProvider;
 import '../../l10n/l10n.dart';
 import '../common/expand_reveal.dart';
 import '../common/fade_in.dart';
@@ -320,21 +322,40 @@ class ChatEmptyState extends StatelessWidget {
             children: [
               if (emptySpec.heroStyle != ThemeHeroStyle.hidden)
                 enter(
-                  Padding(
-                    padding: EdgeInsets.only(
-                      bottom: compact
-                          ? 8
-                          : switch (emptySpec.heroStyle) {
-                              ThemeHeroStyle.badge || ThemeHeroStyle.seal => 18,
-                              _ => 12,
-                            },
-                    ),
-                    child: onLine(
-                      Align(
-                        alignment: blockAlign,
-                        child: _buildHero(context, theme, themeStyle, emptySpec, compact: compact),
-                      ),
-                    ),
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final hideWhaleTail = ref.watch(uiHiddenProvider(UiHideItem.whaleTail));
+                      final rendersWhaleTail = switch (emptySpec.heroStyle) {
+                        ThemeHeroStyle.whale || ThemeHeroStyle.badge => true,
+                        ThemeHeroStyle.glyph || ThemeHeroStyle.seal => emptySpec.heroGlyph == null,
+                        ThemeHeroStyle.customImage => themeStyle.folderPath == null || emptySpec.heroImage == null,
+                        ThemeHeroStyle.hidden => true,
+                      };
+                      if (hideWhaleTail && rendersWhaleTail) return const SizedBox.shrink();
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          bottom: compact
+                              ? 8
+                              : switch (emptySpec.heroStyle) {
+                                  ThemeHeroStyle.badge || ThemeHeroStyle.seal => 18,
+                                  _ => 12,
+                                },
+                        ),
+                        child: onLine(
+                          Align(
+                            alignment: blockAlign,
+                            child: _buildHero(
+                              context,
+                              theme,
+                              themeStyle,
+                              emptySpec,
+                              compact: compact,
+                              hideWhaleTail: hideWhaleTail,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               enter(

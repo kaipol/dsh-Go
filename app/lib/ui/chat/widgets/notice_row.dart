@@ -7,7 +7,6 @@ import '../../../l10n/l10n.dart';
 import '../../../state/subscriptions_state.dart' show subscriptionLabel;
 import '../../common/brief_notice.dart';
 import '../../common/expand_reveal.dart';
-import '../../onboarding/api_key_page.dart';
 import '../../providers/providers_page.dart';
 import '../../providers/subscription_sheet.dart';
 import '../../theme/app_icons.dart';
@@ -105,16 +104,15 @@ class _NoticeRowState extends State<NoticeRow> {
     final (icon, text) = _content(lapsed);
     final style = StreamRow.detail(context)?.copyWith(height: 1.45, color: isError ? dsh.danger : null);
 
-    // 一行最多一个键:登录失效、缺 Key 有自己的去处,其余用列表给的。
+    // 一行最多一个键:登录失效、缺凭据有自己的去处,其余用列表给的。
     final NoticeAction? action;
     if (lapsed != null) {
       action = (label: l10n.chatSignInAgain, onPressed: () => showSubscriptionLogin(context, lapsed));
     } else if (isError && item.failure?.code == 'MISSING_CREDENTIAL') {
-      final pi = item.failure!.message.startsWith('llm-pi-ai');
       action = (
         label: l10n.chatGoToSettings,
         onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => pi ? const ProvidersPage() : const ApiKeyPage(onboarding: false)),
+          MaterialPageRoute<void>(builder: (_) => const ProvidersPage()),
         ),
       );
     } else {

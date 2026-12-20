@@ -16,7 +16,7 @@ On first launch, choose **This phone** or **Remote host**, then add a provider u
 
 Slimmed down from upstream for use with custom providers:
 
-- DeepSeek account sign-in is gone, and the Settings hub no longer prompts for a DeepSeek API key; models are configured only as custom providers under Settings › Models.
+- DeepSeek account sign-in and the API key entry are gone; models are configured only as custom providers under Settings › Models.
 - DSH Remote accounts and Relay hosts are gone; SSH and direct pairing with a computer through a DSH Go pairing link remain.
 - The Privacy and sharing page is gone; diagnostics stay under Settings › Diagnostics.
 - Phone control and Root Shell remain.
@@ -24,7 +24,7 @@ Slimmed down from upstream for use with custom providers:
 ## Features
 
 - **Chat and files.** Switch models and providers, attach images or files, listen to replies and use interactive charts and cards. Steer, queue or interrupt a reply, or adjust tasks from the timeline. The interface supports landscape, tablets, hardware keyboards, Chinese and English.
-- **Custom model providers.** Under Settings › Models, connect any OpenAI- or Anthropic-compatible service with the Base URL and key from the provider. No DeepSeek account is needed, and a DeepSeek API key is optional.
+- **Custom model providers.** Under Settings › Models, connect any OpenAI- or Anthropic-compatible service with the Base URL and key from the provider. No DeepSeek account or official API key is needed.
 - **Workspaces and automation.** Browse files, open a terminal, work with subagents and agent teams, use DS Bot and schedule tasks. Each host manages its own conversations and workspaces.
 - **Plugins, connectors and MCP.** Install plugins from the market and manage connectors for Feishu, WeCom, DingTalk and Notion alongside custom MCP servers. The repository includes [plugin guides](docs/plugins/en/README.md) and an [SDK](sdk/plugin-kit/README.en.md).
 - **Interface and appearance.** Choose the native interface or DSH Web under **Settings › Interface**. Customize themes, icons, wallpaper and chat text size.

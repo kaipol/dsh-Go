@@ -8114,15 +8114,6 @@ class L10nKo extends L10n {
   String get engineAccountAutoStart => '엔진이 꺼져 있어 로그인 시 자동으로 시작해요';
 
   @override
-  String get engineAccountReplaceKey => '키 변경';
-
-  @override
-  String get engineAccountClearKeyTitle => 'API 키를 지울까요?';
-
-  @override
-  String get engineAccountClearKeyBody => '앱에 저장된 키를 삭제하며, 로컬 엔진이 실행 중이면 엔진의 키도 함께 삭제돼요.';
-
-  @override
   String get engineAccountBrowserFailed => '브라우저를 열지 못했어요';
 
   @override
@@ -8613,9 +8604,6 @@ class L10nKo extends L10n {
 
   @override
   String get engineFieldLocked => '구성 파일에 의해 고정됨';
-
-  @override
-  String get engineFieldSharedWithModel => '모델과 공유됨';
 
   @override
   String get engineFieldNotConfigured => '구성되지 않음';
@@ -11759,9 +11747,6 @@ class L10nKo extends L10n {
   String hubSettingsHostSemantics(String name, String status) {
     return '원격 호스트: $name, $status';
   }
-
-  @override
-  String get hubSettingsApiKey => 'DeepSeek API 키';
 
   @override
   String hubPluginBrowserFailed(String address) {
@@ -20411,9 +20396,6 @@ class L10nKo extends L10n {
   String get searchKwAllFeatures => '기능,카탈로그,전체 기능,all features';
 
   @override
-  String get searchKwAccount => 'API 키,키,잔액,사용량,DeepSeek';
-
-  @override
   String get searchKwRemote => '원격,SSH,컴퓨터,서버,컴퓨터 연결,페어링,remote';
 
   @override
@@ -20963,49 +20945,13 @@ class L10nKo extends L10n {
   String get setupAwaitSignIn => '준비되면 DeepSeek 로그인 화면이 자동으로 열려요';
 
   @override
-  String get shellApiKeyPrefixWarning => 'DeepSeek 키는 보통 sk-로 시작해요. 잘못 복사하지 않았는지 확인해 주세요.';
-
-  @override
-  String get shellApiKeyIncompleteWarning => '키가 완전하지 않아 보여요. 전체 문자열을 복사했는지 확인해 주세요.';
-
-  @override
   String get shellBrowserUrlCopied => '브라우저를 열지 못해 주소를 복사했어요.';
 
   @override
   String get shellSaveTryAgain => '저장하지 못했어요. 다시 시도해 주세요.';
 
   @override
-  String get shellApiKeyUpdated => 'API 키를 업데이트했어요';
-
-  @override
-  String get shellReplaceApiKey => 'API 키 변경';
-
-  @override
-  String get shellEnterApiKey => 'API 키 입력';
-
-  @override
-  String get shellApiKeyBilling => '요금은 DeepSeek 오픈 플랫폼에서 사용량에 따라 청구돼요';
-
-  @override
-  String get shellSaving => '저장 중';
-
-  @override
-  String get shellSaveContinue => '저장 후 계속';
-
-  @override
   String get shellSetUpLater => '나중에 설정';
-
-  @override
-  String get shellClearField => '지우기';
-
-  @override
-  String get shellShow => '표시';
-
-  @override
-  String get shellApiKeyEncrypted => '이 기기에 암호화되어 저장돼요';
-
-  @override
-  String get shellGetApiKey => 'API 키 받기';
 
   @override
   String get shellConnectDeepSeek => 'DeepSeek 연결';
@@ -21018,12 +20964,6 @@ class L10nKo extends L10n {
 
   @override
   String get shellSignInDeepSeek => 'DeepSeek 계정으로 로그인';
-
-  @override
-  String get shellUseApiKey => 'API 키 사용';
-
-  @override
-  String get shellOtherProviders => '다른 모델 제공업체';
 
   @override
   String shellOnboardingStep(int step, int steps) {
@@ -21971,6 +21911,12 @@ class L10nKo extends L10n {
 
   @override
   String get autoResumeUntitled => '제목 없는 세션';
+
+  @override
+  String get shellCustomProviderTitle => '사용자 지정 제공업체 추가';
+
+  @override
+  String get shellCustomProviderHint => 'OpenAI 또는 Anthropic 호환 서비스를 연결합니다. 제공업체가 안내한 Base URL과 Key를 입력하세요.';
 
   @override
   String get speechReadAloud => '읽어주기';
@@ -24596,13 +24542,7 @@ class L10nKo extends L10n {
   String get viewModelEffort => '사고 깊이';
 
   @override
-  String get viewModelKeyRequired => 'API 키가 필요해요';
-
-  @override
-  String get viewModelProvidersHint => 'DeepSeek 및 기타 모델 제공업체를 지원해요';
-
-  @override
-  String get viewModelEnterKey => 'API 키 입력';
+  String get viewModelProvidersHint => '사용자 지정 제공업체를 추가하면 모델을 선택할 수 있어요';
 
   @override
   String get viewModelAddProvider => '제공업체 추가';

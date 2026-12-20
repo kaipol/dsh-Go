@@ -106,7 +106,6 @@
   "hubSessionTodoSemantics": "{content}, {status}",
   "hubSettingsStorageBody": "ИИ сможет читать и изменять фото, загрузки и документы на телефоне. Движок перезапустится один раз.",
   "hubSettingsHostSemantics": "Удалённый хост: {name}, {status}",
-  "hubSettingsApiKey": "API-ключ DeepSeek",
   "hubPluginBrowserFailed": "Не удалось открыть браузер. Откройте вручную: {address}",
   "hubPluginYearMonth": "{month, select, 1{Янв.} 2{Февр.} 3{Март} 4{Апр.} 5{Май} 6{Июнь} 7{Июль} 8{Авг.} 9{Сент.} 10{Окт.} 11{Нояб.} 12{Дек.} other{{month}}} {year}",
   "hubPluginUpdateTo": "Обновить до {version}",

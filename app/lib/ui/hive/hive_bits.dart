@@ -247,6 +247,7 @@ class HiveInput extends StatefulWidget {
     super.key,
     required this.hint,
     required this.onSend,
+    this.controller,
     this.height = 42,
     this.focusNode,
     this.autofocus = false,
@@ -265,6 +266,7 @@ class HiveInput extends StatefulWidget {
   /// True when it was taken: the line is empty again.
   final Future<bool> Function(String text) onSend;
   final double height;
+  final TextEditingController? controller;
   final FocusNode? focusNode;
   final bool autofocus;
 
@@ -273,24 +275,27 @@ class HiveInput extends StatefulWidget {
 }
 
 class _HiveInputState extends State<HiveInput> {
-  final _text = TextEditingController();
+  TextEditingController? _owned;
+  TextEditingController get _text => widget.controller ?? (_owned ??= TextEditingController());
   bool _sending = false;
 
   @override
   void dispose() {
-    _text.dispose();
+    _owned?.dispose();
     super.dispose();
   }
 
   Future<void> _send() async {
-    final text = _text.text.trim();
+    final controller = _text, draft = controller.text;
+    final text = draft.trim();
     if (text.isEmpty && !widget.sendEmpty || _sending) return;
     Feel.tap();
     setState(() => _sending = true);
     final taken = await widget.onSend(text);
     if (!mounted) return;
     setState(() => _sending = false);
-    if (taken) _text.clear();
+    // A receipt that lands after the person kept typing leaves their newer words.
+    if (taken && controller == _text && controller.text == draft) controller.clear();
   }
 
   @override
