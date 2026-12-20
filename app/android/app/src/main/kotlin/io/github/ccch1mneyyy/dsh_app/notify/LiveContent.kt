@@ -105,12 +105,20 @@ data class LiveContent(
                 text = str("text", TEXT_MAX).orEmpty(),
                 chip = str("chip", CHIP_MAX),
                 publicText = str("publicText", TEXT_MAX) ?: title.take(TITLE_MAX),
-                sinceMs = (m["sinceMs"] as? Number)?.toLong()?.takeIf { it > 0 },
+                sinceMs = (raw("sinceMs") as? Number)?.toLong()?.takeIf { it > 0 },
                 sessionId = str("sessionId", 200),
                 host = str("host", 400),
                 eventId = str("eventId", 200),
                 iconApp = str("iconApp", 256),
+                focusChip = trimmed("focusChip", FOCUS_CHIP_MAX),
+                requestId = if (kind == Kind.WAITING) trimmed("requestId", 200) else null,
+                approveLabel = trimmed("approveLabel", ACTION_LABEL_MAX),
+                declineLabel = trimmed("declineLabel", ACTION_LABEL_MAX),
+                hasActiveRuns = (raw("hasActiveRuns") as? Boolean) ?: (kind == Kind.RUNNING),
+                accentArgb = (raw("accentArgb") as? Number)?.toInt(),
+                badgeCount = (raw("badgeCount") as? Number)?.toInt()?.coerceAtLeast(0) ?: 0,
                 locale = AppStrings.supportedLanguage(trimmed("locale", 16)),
+                stopAllowed = (raw("canStop") as? Boolean) ?: true,
             )
         }
 

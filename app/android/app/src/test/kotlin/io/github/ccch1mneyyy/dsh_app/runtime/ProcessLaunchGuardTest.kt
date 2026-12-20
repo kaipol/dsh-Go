@@ -126,11 +126,8 @@ class ProcessLaunchGuardTest {
         updateJavaOwner,
     )
     private val localHelper = "app/lib/remote/ssh/remote_shell.dart"
-    // Desktop-only Dart launchers (never invoked on Android, so outside API 26 fd-closing scope).
-    private val allowedDesktopDart = setOf(
-        "app/lib/desktop/local_computer.dart",
-        "app/lib/desktop/native/files_channel.dart",
-    )
+    // Android has no desktop Dart launchers; keep this set empty.
+    private val allowedDesktopDart = emptySet<String>()
 
     private fun nativeCalls(source: String, language: String): List<Token> {
         val t = Code(source, language).read()
