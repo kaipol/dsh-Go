@@ -18,7 +18,7 @@ class LiveContentTest {
         "publicText" to "DSH 正在工作",
         "sinceMs" to 1_793_000_000_000L,
         "sessionId" to "s1",
-        "host" to "local",
+        "host" to "{\"kind\":\"local\",\"id\":\"local\"}",
         "iconApp" to "com.example.chat",
     )
 
