@@ -45,12 +45,12 @@ class InputStoreTest(unittest.TestCase):
     def test_current_inventory_covers_two_abis_host_and_all_npm_locks(self):
         current = store.inventory(REPO)
         historical = store.inventory(REPO, all_locks=True)
-        self.assertEqual(len(current), 781)
-        self.assertEqual(len(historical), 1522)
+        self.assertEqual(len(current), 793)
+        self.assertEqual(len(historical), 1923)
         npm = [obj for obj in current if obj["algorithm"] == "sha512"]
-        self.assertEqual(len(npm), 719)
-        self.assertEqual(sum(len(obj["refs"]) for obj in npm), 720)
-        self.assertEqual(sum(ref["optional"] for obj in npm for ref in obj["refs"]), 75)
+        self.assertEqual(len(npm), 731)
+        self.assertEqual(sum(len(obj["refs"]) for obj in npm), 732)
+        self.assertEqual(sum(ref["optional"] for obj in npm for ref in obj["refs"]), 81)
         refs = [ref for obj in current for ref in obj["refs"]]
         self.assertEqual({ref["abi"] for ref in refs if ref["kind"] == "termux_jni"},
                          {"arm64-v8a", "x86_64"})

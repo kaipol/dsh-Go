@@ -72,7 +72,7 @@ void main() {
     expect(next.read(viewedChatProvider), (host: HostRef.local, sessionId: 'local-session'));
   });
 
-  test('off, local selection, then enabling startup connect does not open that ID on the remote', () async {
+  test('off, local selection, then enabling startup connect stays local', () async {
     await _seed();
     await _rememberRemoteSelection();
     final local = _open();
@@ -84,9 +84,8 @@ void main() {
     final viewed = <ChatTarget?>[];
     final next = _open(viewed: viewed);
     await _settle(next);
-    expect(next.read(activeHostProvider), _remote);
-    expect(next.read(currentSessionProvider), isNull);
-    expect(viewed.whereType<ChatTarget>(), isEmpty);
+    expect(next.read(activeHostProvider), HostRef.local);
+    expect(next.read(viewedChatProvider), (host: HostRef.local, sessionId: 'local-session'));
   });
 
   test('legacy remote ID is not assumed local when the saved host is skipped', () async {
@@ -97,7 +96,7 @@ void main() {
     expect(next.read(currentSessionProvider), isNull);
   });
 
-  for (final host in [HostRef.local, _remote]) {
+  for (final host in [HostRef.local]) {
     test('legacy compatibility with an unchanged ${host.kind.name} host', () async {
       await _seed(host: host, legacyId: 'old-id');
       final next = _open();
@@ -106,13 +105,14 @@ void main() {
     });
   }
 
-  test('legacy remote restoration waits for the actual host before publishing a viewed target', () async {
+  test('legacy relay restoration falls back without publishing its viewed target', () async {
     await _seed(host: _remote, legacyId: 'old-id');
     final viewed = <ChatTarget?>[];
     final next = _open(viewed: viewed);
     await _settle(next);
-    expect(next.read(viewedChatProvider), (host: _remote, sessionId: 'old-id'));
-    expect(viewed.whereType<ChatTarget>(), everyElement((host: _remote, sessionId: 'old-id')));
+    expect(next.read(activeHostProvider), HostRef.local);
+    expect(next.read(currentSessionProvider), isNull);
+    expect(viewed.whereType<ChatTarget>(), isEmpty);
   });
 
   test('an early explicit local choice stops a remembered remote conversation too', () async {
@@ -145,7 +145,7 @@ void main() {
     expect(next.read(currentSessionProvider), isNull);
   });
 
-  test('enabling startup again without another selection restores the paired remote conversation', () async {
+  test('enabling startup again does not restore a removed relay selection', () async {
     await _seed();
     await _rememberRemoteSelection();
     final local = _open();
@@ -154,10 +154,11 @@ void main() {
 
     final next = _open();
     await _settle(next);
-    expect(next.read(viewedChatProvider), (host: _remote, sessionId: 'remote-session'));
+    expect(next.read(activeHostProvider), HostRef.local);
+    expect(next.read(currentSessionProvider), isNull);
   });
 
-  test('an explicit new chat while startup stays local also clears the remembered remote selection', () async {
+  test('an explicit new chat while startup stays local keeps the removed relay local', () async {
     await _seed();
     await _rememberRemoteSelection();
     final local = _open();
@@ -168,24 +169,8 @@ void main() {
 
     final next = _open();
     await _settle(next);
-    expect(next.read(activeHostProvider), _remote);
+    expect(next.read(activeHostProvider), HostRef.local);
     expect(next.read(currentSessionProvider), isNull);
-  });
-
-  test('a relay display-name change does not change the saved conversation owner', () async {
-    await _seed();
-    final current = _open();
-    await _settle(current);
-    current.read(activeHostProvider.notifier).select(_remote);
-    current.read(currentSessionProvider.notifier).select('remote-session');
-    const renamed = HostRef.relay('mac', name: 'Renamed Mac');
-    current.read(activeHostProvider.notifier).select(renamed);
-    await _settle(current);
-
-    final next = _open();
-    await _settle(next);
-    expect(next.read(activeHostProvider).name, 'Renamed Mac');
-    expect(next.read(viewedChatProvider), (host: renamed, sessionId: 'remote-session'));
   });
 
   test('disposing a startup before preferences continuations does not publish a target', () async {

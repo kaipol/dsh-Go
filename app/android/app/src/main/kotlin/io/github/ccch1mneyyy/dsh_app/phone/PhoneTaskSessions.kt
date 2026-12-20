@@ -530,7 +530,6 @@ class PhoneTaskSessions(
                         screens.filter { it.releasing }.forEach { it.closeRequested = true }
                         val holders = if (task.sessionId == null) emptyList() else backgroundHolders.filter { other ->
                             other !== task && other.sessionId == task.sessionId &&
-                                other.companionDomain === task.companionDomain &&
                                 !other.resourcesReleased && other.cleanupFailed &&
                                 !other.closing && !other.running && other.pending == 0 && !other.cancelling && !other.ending
                         }.map { (it.retired ?: it.tasks.snapshot()).id }
@@ -661,14 +660,12 @@ class PhoneTaskSessions(
     private fun hasClosingSessionBackgroundHolder(task: Task): Boolean = task.sessionId != null &&
         backgroundHolders.any { other ->
             other !== task && other.sessionId == task.sessionId &&
-                other.companionDomain === task.companionDomain &&
                 !other.resourcesReleased && other.closing && !other.running && other.pending == 0 && !other.cancelling && !other.ending
         }
 
     private fun hasFailedSessionBackgroundHolder(task: Task): Boolean = task.sessionId != null &&
         backgroundHolders.any { other ->
             other !== task && other.sessionId == task.sessionId &&
-                other.companionDomain === task.companionDomain &&
                 !other.resourcesReleased && other.cleanupFailed && !other.closing && !other.running && other.pending == 0 && !other.cancelling && !other.ending
         }
 
